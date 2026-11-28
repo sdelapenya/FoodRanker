@@ -90,8 +90,13 @@ código nativo propio; los `.so` son de AndroidX y llegan sin símbolos). Ignora
    (24 nov, en *Completadas*), y la v28 declaraba `BILLING` mientras la v29 no.
    ⚠️ **Si "Contiene anuncios" sigue con la v29 ya en producción, no quedan explicaciones
    benignas: tocará mirar lo de las DOS APPS de la consola**, que ya mordió una vez.
-3. **Archivar el producto de suscripción** — es la otra mitad de "Compras en la
-   aplicación" y es independiente del lanzamiento.
+3. ~~**Archivar el producto de suscripción**~~ — ✅ **NO EXISTE, comprobado el 2026-11-28.**
+   *Monetizar con Play → Productos → Suscripciones* **no se puede ni abrir**: *"Debes
+   configurar una cuenta de comercio de Google Payments para acceder a esta página"*. Y sin
+   cuenta de comercio Play no deja crear productos de pago, asi que **nunca hubo
+   suscripcion que archivar** — el Premium se llego a anunciar en la ficha, pero nunca
+   existio como producto de Play. **La pagina estaba bloqueada, no vacia**, que no es lo
+   mismo y es lo que lo aclara.
 4. **Crashlytics**, cuando haya instalaciones de la v29.
 5. `avisarASeguidores` **se ejecutará por primera vez en producción** cuando alguien
    publique un plato (no corre desde el 1 de noviembre). Ya tiene prueba, pero es su
@@ -235,7 +240,7 @@ Las dos dejaron de ser ciertas con la v28.
 | Etiqueta | De donde sale | Que hacer |
 |---|---|---|
 | **Contiene anuncios** | la declaracion de *Contenido de la app → Anuncios* | ponerla a "no contiene anuncios". El 2026-11-24 quedo "lista para enviar", asi que o no se envio o no se aplico |
-| **Compras en la aplicacion** | **dos causas, hacen falta las dos** | (a) archivar el producto de suscripcion; (b) promover la v29 |
+| **Compras en la aplicacion** | se daban **dos** causas; queda **una** | (a) ~~archivar el producto~~ **no existe, no hay cuenta de comercio**; (b) promover la v29 — **la unica que queda** |
 
 Lo de (b) esta comprobado sobre los binarios: el manifest fusionado de la **v29 tiene 0**
 referencias a `com.android.vending.BILLING` (`billing-ktx` salio en `32383c0`), pero la
