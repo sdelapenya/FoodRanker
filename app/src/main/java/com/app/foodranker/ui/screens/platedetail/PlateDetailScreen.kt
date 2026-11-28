@@ -298,6 +298,10 @@ fun PlateDetailScreen(
                                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                                 Text(plate.categoryType.emoji, fontSize = 72.sp)
                                                 Spacer(Modifier.height(8.dp))
+                                                // contraste-ok: va sobre `categoryGradient()`, que
+                                                // el checker no sabe resolver, asi que lo empareja con
+                                                // un `divider` anterior y da 1,19. El fondo de verdad
+                                                // es el degradado saturado de la categoria.
                                                 Text(plate.name, color = Color.White.copy(alpha = 0.8f), fontSize = 16.sp, fontWeight = FontWeight.Medium)
                                             }
                                         }
@@ -459,22 +463,26 @@ fun PlateDetailScreen(
                                 Surface(
                                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                                     shape = RoundedCornerShape(12.dp),
-                                    color = SuccessGreen.copy(alpha = 0.1f)
+                                    // Los tokens del tema, no `SuccessGreen` con alpha: el
+                                    // verde de marca sobre su propio tinte al 10 % da 2,21 de
+                                    // contraste, y el alpha fijo encima se calcula contra el
+                                    // fondo, asi que en oscuro salia otro color distinto.
+                                    color = FoodTheme.colors.successSoft
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = SuccessGreen)
+                                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = FoodTheme.colors.successStrong)
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Text(
                                             stringResource(R.string.det_already_rated),
-                                            color = SuccessGreen,
+                                            color = FoodTheme.colors.onSuccessSoft,
                                             fontWeight = FontWeight.Medium,
                                             modifier = Modifier.weight(1f)
                                         )
                                         TextButton(onClick = { showEditRatingSheet = true }) {
-                                            Text(stringResource(R.string.det_edit), color = OrangePrimary, fontWeight = FontWeight.Bold)
+                                            Text(stringResource(R.string.det_edit), color = FoodTheme.colors.orangeStrong, fontWeight = FontWeight.Bold)
                                         }
                                     }
                                 }

@@ -365,7 +365,9 @@ fun AddPlateScreen(
                                 .computeAverage(flavorScore, presentationScore, satisfactionScore).toFloat()
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = OrangePrimary.copy(alpha = 0.1f)
+                                // Los 22 sp en ExtraBold cuentan como texto grande, asi que
+                                // el minimo es 3,0 -- y el naranja sobre su tinte da 2,44.
+                                color = FoodTheme.colors.accentSoft
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -377,7 +379,7 @@ fun AddPlateScreen(
                                         "★ ${"%.1f".format(avg)}/10",
                                         fontWeight = FontWeight.ExtraBold,
                                         fontSize = 22.sp,
-                                        color = OrangePrimary
+                                        color = FoodTheme.colors.onAccentSoft
                                     )
                                 }
                             }

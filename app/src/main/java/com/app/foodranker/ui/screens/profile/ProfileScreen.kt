@@ -76,6 +76,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -95,6 +96,11 @@ import com.app.foodranker.utils.formatCompact
 import com.app.foodranker.viewmodel.AuthViewModel
 import com.app.foodranker.viewmodel.ProfileViewModel
 import androidx.compose.ui.text.style.TextOverflow
+
+// El arranque del degradado de la cabecera. Esta aqui, y no suelto dentro de
+// ProfileHero, porque la barra superior lo reutiliza al bajar: si cada uno llevara su
+// propio literal, cambiar el degradado dejaria la barra de otro color sin avisar.
+private val CabeceraOscura = Color(0xFF1A0A00)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -147,6 +153,32 @@ fun ProfileScreen(
         snackbarHostState.showSnackbar(msg)
         viewModel.clearError()
     }
+
+    // El estado de la lista vive AQUI, no dentro del contenido, porque la barra superior
+    // tiene que saber si ya se ha bajado: se declara antes del Scaffold porque `topBar`
+    // se evalua antes que el cuerpo.
+    val listState = rememberLazyListState()
+
+    // La barra es transparente sobre la cabecera y se vuelve opaca al bajar. El umbral
+    // es menor que los 156.dp que tarda la cabecera en descubrirla, para que el color ya
+    // este puesto cuando las fotos de los platos pasen por debajo.
+    val umbral = with(LocalDensity.current) { 120.dp.toPx() }
+    val hayCabeceraDetras = !uiState.hayBloqueo && !uiState.isLoading
+    val barraSobreContenido by remember(umbral) {
+        derivedStateOf {
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > umbral
+        }
+    }
+    // Se tine con el oscuro de la cabecera y NO con `surface` a proposito: los iconos son
+    // blancos y la pantalla fuerza los de la barra de estado en claro con
+    // LightStatusBarIcons(). Un fondo claro aqui arreglaria los iconos de la app y
+    // dejaria los del sistema blancos sobre blanco. Asi los dos siguen siendo correctos.
+    // Sin cabecera detras (perfil bloqueado o cargando) va opaca desde el principio: ahi
+    // el fondo es `background`, y en tema claro el boton de volver atras desaparecia.
+    val fondoBarra by animateColorAsState(
+        targetValue = if (barraSobreContenido || !hayCabeceraDetras) CabeceraOscura else Color.Transparent,
+        label = "fondoBarraPerfil"
+    )
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -218,7 +250,7 @@ fun ProfileScreen(
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = fondoBarra)
             )
         }
     ) { paddingValues ->
@@ -289,7 +321,6 @@ fun ProfileScreen(
                 }
             }
         } else {
-            val listState = rememberLazyListState()
             // Volver al inicio al cambiar de tab para evitar posición obsoleta
             LaunchedEffect(uiState.activeTab) { listState.scrollToItem(0) }
             LazyColumn(
@@ -1103,7 +1134,7 @@ private fun ProfileHero(
         modifier = Modifier
             .fillMaxWidth()
             .height(220.dp + paddingTop)
-            .background(Brush.verticalGradient(listOf(Color(0xFF1A0A00), OrangePrimary, Color(0xFFFF8C42))))
+            .background(Brush.verticalGradient(listOf(CabeceraOscura, OrangePrimary, Color(0xFFFF8C42))))
     ) {
         // Brillo tipo "historias" detrás del avatar y scrim superior legible sobre la barra
         Box(
@@ -1417,7 +1448,10 @@ private fun LevelCard(xp: Int, badges: List<String>, leagueWins: Int = 0) {
                         if (badge != null) {
                             Surface(
                                 shape = RoundedCornerShape(20.dp),
-                                color = OrangePrimary.copy(alpha = 0.12f),
+                                // `accentSoft`/`onAccentSoft` y no el naranja de marca con
+                                // alpha: a 12 sp el texto naranja sobre su propio tinte se
+                                // queda en 2,39 de contraste.
+                                color = FoodTheme.colors.accentSoft,
                                 tonalElevation = 0.dp,
                                 modifier = Modifier.clickable { badgeDetail = badge }
                             ) {
@@ -1430,7 +1464,7 @@ private fun LevelCard(xp: Int, badges: List<String>, leagueWins: Int = 0) {
                                             "${badge.emoji} " + stringResource(badge.nameRes), leagueWins)
                                     else "${badge.emoji} " + stringResource(badge.nameRes),
                                     fontSize = 12.sp,
-                                    color = OrangePrimary,
+                                    color = FoodTheme.colors.onAccentSoft,
                                     fontWeight = FontWeight.Medium,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                                 )

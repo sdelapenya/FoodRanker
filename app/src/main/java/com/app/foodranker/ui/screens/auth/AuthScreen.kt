@@ -326,6 +326,9 @@ private fun FeaturePill(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
+                // contraste-ok: la pastilla es translucida sobre el degradado oscuro del
+                // login, no sobre `background`. El checker compone su alpha contra el fondo
+                // del tema y saca 1,05, que es de otra pantalla.
                 tint = Color.White.copy(alpha = 0.92f),
                 modifier = Modifier.size(18.dp)
             )

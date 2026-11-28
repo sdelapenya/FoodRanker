@@ -492,8 +492,13 @@ private fun PodiumSlot(
         // Antes cortaba a 8 caracteres a pelo, así que "Sergio De La Peña" salía como
         // "Sergio D" incluso con la fuente normal. Se deja que sea el ancho disponible
         // quien decida, y lo que sobre se marca con puntos suspensivos.
+        // contraste-ok: el checker arrastra el `Color.White @0.24` del circulo del avatar,
+        // que es el bloque ANTERIOR, y da 1,04. Estos dos textos van sobre el fondo del
+        // podio -- blanco al 12 % sobre la cabecera oscura (0xFF20241F) --, no sobre el avatar.
         Text(
             entry.userName,
+            // contraste-ok: ver arriba. La marca va pegada al `color =` porque el checker
+            // corta la busqueda en la primera linea que no es comentario.
             color = Color.White,
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
@@ -504,6 +509,7 @@ private fun PodiumSlot(
         )
         Text(
             "${entry.xp} XP",
+            // contraste-ok: mismo fondo que el nombre, el del podio sobre la cabecera oscura.
             color = Color.White.copy(alpha = 0.8f),
             fontSize = 10.sp,
             fontWeight = FontWeight.Medium

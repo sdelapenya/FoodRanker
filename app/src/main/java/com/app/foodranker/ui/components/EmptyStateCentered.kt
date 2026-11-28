@@ -51,7 +51,9 @@ fun EmptyStateCentered(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = OrangePrimary.copy(alpha = 0.85f),
+                // `orangeStrong` con el mismo alpha: mantiene el adorno suave y
+                // sube de 2,22 el contraste sobre `surfaceMuted`.
+                tint = FoodTheme.colors.orangeStrong.copy(alpha = 0.85f),
                 modifier = Modifier.size(36.dp)
             )
         }
