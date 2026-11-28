@@ -500,13 +500,17 @@ function getLevel(xp: number): number {
   return 1;
 }
 
-async function awardXP(userId: string, amount: number): Promise<void> {
+// `export` solo para poder probarla: no es una Cloud Function y el CLI la ignora,
+// porque solo despliega los exports con `__endpoint`.
+export async function awardXP(userId: string, amount: number): Promise<void> {
   if (!userId || userId.startsWith("seed")) return;
   const ref = db.collection("users").doc(userId);
   try {
-    const subioA = await db.runTransaction(async (tx) => {
+    const { existia, subioA } = await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
-      if (!snap.exists) return null;
+      // Sin documento no hay a quien sumarle nada. Se devuelve el dato en vez de
+      // releerlo despues: la transaccion ya ha mirado, y este camino corre en cada voto.
+      if (!snap.exists) return { existia: false, subioA: null as number | null };
       const current = (snap.get("xp") as number) || 0;
       // amount puede ser negativo (revertAuthorXP al borrar un plato). El suelo en 0
       // evita que un usuario acabe con XP negativo si el historial no cuadra.
@@ -515,9 +519,17 @@ async function awardXP(userId: string, amount: number): Promise<void> {
       const despues = getLevel(updated);
       tx.update(ref, { xp: updated, level: despues });
       // Solo interesa SUBIR: amount puede ser negativo y bajar de nivel no se anuncia.
-      return despues > antes ? despues : null;
+      return { existia: true, subioA: despues > antes ? despues : null };
     });
-    logger.debug(`XP +${amount} → ${userId}`);
+    // Este log estaba FUERA de la transaccion y se escribia siempre, tambien cuando no
+    // se habia concedido nada por no existir el usuario: decia "XP +15" justo cuando lo
+    // contrario era cierto. Un log que miente sobre lo unico que mirarias para
+    // diagnosticar una perdida de XP es peor que no tener log.
+    if (!existia) {
+      logger.warn(`XP +${amount} NO concedido: users/${userId} no existe`);
+    } else {
+      logger.debug(`XP +${amount} → ${userId}`);
+    }
 
     if (subioA) {
       // Id determinista por nivel: si el XP baja y vuelve a subir, se reescribe el mismo
