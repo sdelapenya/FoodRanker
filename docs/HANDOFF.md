@@ -220,8 +220,12 @@ npx firebase-tools apps:sdkconfig ANDROID --project foodranker-51270
 ```
 
 No rompia nada (la validacion la hace Google contra el proyecto, no contra el fichero),
-pero como no esta versionado nadie lo revisa y **la copia del servidor (Cursor) puede
-estar igual de vieja**. Actualizado en el PC el 2026-11-28.
+pero como no esta versionado nadie lo revisa. Actualizado en el PC el 2026-11-28, con los
+**5** hashes.
+
+✅ **Comprobado el 2026-11-28: en el servidor ese fichero NO EXISTE.** La sospecha de que
+la copia de alla estuviera igual de vieja era infundada — no hay copia, porque el servidor
+nunca ha compilado la app Android. **No hay nada que actualizar ahi.**
 
 ### ⚠️ LA FICHA DECLARA ANUNCIOS Y COMPRAS, Y LAS DOS SON FALSAS (2026-11-28)
 
