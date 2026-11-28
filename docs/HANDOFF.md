@@ -122,11 +122,24 @@ para que cambiar el degradado no deje la barra de otro color sin avisar.
 anotación pasó a aplicarse **a la constante**. El error sale en la línea del `TopAppBar`,
 a 90 líneas de la causa.
 
-⚠️ **NO SE HA VISTO EN PANTALLA.** Compila y el razonamiento está arriba, pero el fallo
-necesita **platos en el perfil para poder bajar**, y `plates` está vacío en producción a
-propósito. La lección de las v24/v25 fue justo esta: *un arreglo de layout no vale hasta
-verlo reproducido*. Queda por ver en el banco (`wm size 720x1640`, `wm density 320`,
-overlay `navbar.threebutton`).
+✅ **VISTO EN PANTALLA**, en el banco a 720x1640 y densidad 320, **con control**: al bajar
+la barra se tiñe de oscuro y los cuatro iconos se leen; al subir vuelve a transparente. Sin
+el arreglo serían blancos sobre `#F5F7FA`. **No hacían falta platos**: las tarjetas blancas
+de la ficha del perfil reproducen el fallo igual de bien que las fotos, que es lo que lo
+daba por imposible de ver con `plates` sin contenido propio.
+
+#### 1-bis. Y mirando esa pantalla salió otro: la pestaña "Guardados" partida
+
+Las tres pestañas del perfil se repartían ~88 dp cada una, y a 14 sp **"Guardados (0)" no
+cabía: Compose la partía en mitad de palabra** — *"Guardado"* arriba y *"s (0)"* abajo.
+Es el mismo fallo que la pastilla "Comp" del login, en otro sitio.
+
+⚠️ **El primer arreglo fue peor y se vio al mirarlo:** con `maxLines = 1` y `softWrap =
+false` ya no partía, pero recortaba *"Mis platos (…"* y *"Guardados …"* — **se comía el
+contador, que es justo el dato que informa**. A 12 sp la palabra sí cabe, así que con dos
+líneas parte por el espacio natural y el contador se sigue viendo. *Verificado en pantalla
+las dos veces; con mirar solo la primera, habría dado por bueno un cambio que escondía
+información.*
 
 #### 2. El contraste: de 18 pares a 10, y **0 sin triar**
 
@@ -160,9 +173,13 @@ a mano. Mismo tipo de fallo que el que se arregló ayer en esa misma función.
 **0 críticos y 0 sin triar**, i18n con paridad (el `en=604 es=603` es
 `default_web_client_id`, que no es texto traducible).
 
-⚠️ **PENDIENTE DE DESPLEGAR:** el arreglo del log de `awardXP` está en el repo y **no en
-producción**. Es el desfase código/desplegado que este fichero acaba de documentar. No
-cambia comportamiento, solo el log, pero conviene no dejarlo así.
+✅ **DESPLEGADO** el 2026-11-28: `deploy --only functions` entero, **las 18 actualizadas**
+(no `--only functions:X`, que es lo que dejó a `awardAdXp` viva sin fuente). Comprobado
+antes y después: **18 en el código y 18 en producción, sin huérfanas ni faltantes.**
+
+⚠️ **Al comparar, la cabecera de la tabla cuela.** `functions:list` imprime una fila
+`Function` que el recuento se traga: salían 19 contra 18 y la "huérfana" era el título de
+la columna.
 
 ### ✅ ENTRAR CON GOOGLE, PROBADO CON LA FIRMA DE PLAY (2026-11-28)
 

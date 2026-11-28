@@ -476,18 +476,45 @@ fun ProfileScreen(
                                 selected = uiState.activeTab == com.app.foodranker.viewmodel.ProfileTab.MY_PLATES,
                                 onClick = { viewModel.setTab(com.app.foodranker.viewmodel.ProfileTab.MY_PLATES) },
                                 text = { Text(stringResource(R.string.prof_tab_my_plates, uiState.plates.size), fontWeight = FontWeight.Medium,
+                                    // Tres pestanas en 360.dp dejan ~88.dp utiles por una, y
+                                    // "Guardados (0)" a 14 sp no cabe: Compose la partia en
+                                    // mitad de palabra ("Guardado" / "s (0)"). A 12 sp la
+                                    // palabra si cabe, asi que en dos lineas parte por el
+                                    // espacio y el contador se sigue viendo -- con una sola
+                                    // linea se perdia, que es justo el dato que informa.
+                                    // El Ellipsis queda de red por si crece la fuente.
+                                    fontSize = 12.sp, maxLines = 2, textAlign = TextAlign.Center,
+                                    overflow = TextOverflow.Ellipsis,
                                     color = if (uiState.activeTab == com.app.foodranker.viewmodel.ProfileTab.MY_PLATES) FoodTheme.colors.orangeStrong else FoodTheme.colors.textSecondary) }
                             )
                             Tab(
                                 selected = uiState.activeTab == com.app.foodranker.viewmodel.ProfileTab.SAVED,
                                 onClick = { viewModel.setTab(com.app.foodranker.viewmodel.ProfileTab.SAVED) },
                                 text = { Text(stringResource(R.string.prof_tab_saved, uiState.savedPlates.size), fontWeight = FontWeight.Medium,
+                                    // Tres pestanas en 360.dp dejan ~88.dp utiles por una, y
+                                    // "Guardados (0)" a 14 sp no cabe: Compose la partia en
+                                    // mitad de palabra ("Guardado" / "s (0)"). A 12 sp la
+                                    // palabra si cabe, asi que en dos lineas parte por el
+                                    // espacio y el contador se sigue viendo -- con una sola
+                                    // linea se perdia, que es justo el dato que informa.
+                                    // El Ellipsis queda de red por si crece la fuente.
+                                    fontSize = 12.sp, maxLines = 2, textAlign = TextAlign.Center,
+                                    overflow = TextOverflow.Ellipsis,
                                     color = if (uiState.activeTab == com.app.foodranker.viewmodel.ProfileTab.SAVED) FoodTheme.colors.orangeStrong else FoodTheme.colors.textSecondary) }
                             )
                             Tab(
                                 selected = uiState.activeTab == com.app.foodranker.viewmodel.ProfileTab.COLLECTIONS,
                                 onClick = { viewModel.setTab(com.app.foodranker.viewmodel.ProfileTab.COLLECTIONS) },
                                 text = { Text(stringResource(R.string.prof_tab_lists, uiState.collections.size), fontWeight = FontWeight.Medium,
+                                    // Tres pestanas en 360.dp dejan ~88.dp utiles por una, y
+                                    // "Guardados (0)" a 14 sp no cabe: Compose la partia en
+                                    // mitad de palabra ("Guardado" / "s (0)"). A 12 sp la
+                                    // palabra si cabe, asi que en dos lineas parte por el
+                                    // espacio y el contador se sigue viendo -- con una sola
+                                    // linea se perdia, que es justo el dato que informa.
+                                    // El Ellipsis queda de red por si crece la fuente.
+                                    fontSize = 12.sp, maxLines = 2, textAlign = TextAlign.Center,
+                                    overflow = TextOverflow.Ellipsis,
                                     color = if (uiState.activeTab == com.app.foodranker.viewmodel.ProfileTab.COLLECTIONS) FoodTheme.colors.orangeStrong else FoodTheme.colors.textSecondary) }
                             )
                         }
