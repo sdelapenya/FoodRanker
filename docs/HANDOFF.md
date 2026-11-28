@@ -65,6 +65,7 @@ El 2026-08-04 se mergeó una rama del servidor que divergía 13 commits (10 conf
 | 3 | ~~El borrado de cuenta deja subcolecciones huérfanas~~ | — | ✅ **ARREGLADO Y DESPLEGADO el 2026-11-28.** Ver abajo |
 | 4 | **Completar la migración de tokens FCM** | media | ✅ confirmado, pero **no es un descuido**: es la fase 1 de una migración *documentada en el propio código*. Ver abajo |
 | 5 | Comprobar el alta completa de un usuario nuevo | media | 0 invitaciones registradas y 10 de 15 perfiles sin ciudad |
+| 6 | `firebase-functions` desactualizada | baja | el despliegue del 28 avisa: *"package.json indicates an outdated version of firebase-functions"*. Está en `^7.2.5`. No corre prisa, pero subirla toca las 18 funciones, así que conviene hacerlo solo cuando se pueda probar entero |
 
 #### ✅ El 3, arreglado: `deleteUserAccount` ya limpia las dos puntas
 
