@@ -54,6 +54,71 @@ El 2026-08-04 se mergeó una rama del servidor que divergía 13 commits (10 conf
 
 ## LO SIGUIENTE (retomar aquí)
 
+### 📋 PENDIENTES ABIERTOS, tras revisar el informe de Codex (2026-11-28)
+
+**Codex acierta en casi todo. Verificado uno a uno contra el código, no dado por bueno.**
+
+| # | Pendiente | Prioridad | Estado de la comprobación |
+|---|---|---|---|
+| 1 | **Denunciar a un USUARIO** (no solo su contenido) | alta | ✅ confirmado: existen `reportPlate`, `reportRating` y `reportComment`; **no existe `reportUser`**. La política de contenido generado por usuarios de Play enumera denuncia de contenido **y de usuarios** por separado |
+| 2 | **Aceptación de los términos** al registrarse | alta | ✅ confirmado: en `AuthScreen` hay un `TextButton` suelto que pone solo *"Términos"*. **No hay casilla ni frase de aceptación**, ni siquiera implícita. Se arregla con una línea de texto ("Al continuar aceptas…") |
+| 3 | **El borrado de cuenta deja subcolecciones huérfanas** | alta | ✅ confirmado: `deleteUserAccount` tiene 7 pasos y **ninguno toca `bloqueados`, `bloqueadoPor` ni `dispositivos`**. En Firestore borrar el documento padre NO borra sus subcolecciones |
+| 4 | **Completar la migración de tokens FCM** | media | ✅ confirmado, pero **no es un descuido**: es la fase 1 de una migración *documentada en el propio código*. Ver abajo |
+| 5 | Comprobar el alta completa de un usuario nuevo | media | 0 invitaciones registradas y 10 de 15 perfiles sin ciudad |
+
+#### Por qué el 3 es más grave de lo que parece
+
+No es solo basura invisible. `dispositivos` guarda **tokens FCM**, que son identificadores
+de dispositivo: **dato personal que sobrevive al borrado de la cuenta**, justo lo que el
+borrado promete y lo que exigen Play y el RGPD.
+
+Y hay un efecto **visible para otra persona**, que el informe no menciona: los bloqueos
+tienen espejo en el otro perfil. Si A borra su cuenta, `users/B/bloqueados/A` sigue en el
+perfil de B — que **sí existe** —, así que a B le queda en *Usuarios bloqueados* una
+entrada de una cuenta que ya no existe.
+
+#### Y por qué el 4 está a medias a propósito
+
+El cliente escribe el token en **los dos sitios**: `users/{uid}.fcmToken` (campo único) y
+`users/{uid}/dispositivos/{idInstalacion}`. El servidor **solo lee el campo**. El comentario
+de `FoodRankerMessagingService` lo dice con todas las letras: *"El servidor sigue leyendo de
+aquí, así que esto NO se puede quitar hasta que la v22 esté repartida y las funciones lean
+de la subcolección"*.
+
+⚠️ **Nada está roto hoy** — los avisos llegan. Pero **el comentario de `firestore.rules`
+afirma que `dispositivos` ya arregla lo de los dos móviles, y es falso**: mientras el envío
+vaya al campo único, quien use dos teléfonos sigue perdiendo los avisos en uno.
+**La condición que puso el propio código (v22 repartida) se cumple de sobra: vamos por la v29.**
+
+#### ❌ Lo único en lo que Codex se equivoca: la ficha pública
+
+Afirma que consultó las variantes española, británica y estadounidense y **no encontró**
+"Contiene anuncios" ni "Compras en la aplicación", y concluye que eso contradice este
+fichero. **No lo contradice: no lo pudo leer.**
+
+Comprobado trayendo la misma página: Google Play devuelve **un esqueleto de 199 caracteres**
+—el título y tres enlaces de categoría— y monta el resto con JavaScript. Las etiquetas no
+están ausentes, **están fuera del alcance de la consulta**.
+
+> ⚠️ **Es el mismo "cero que miente" que este fichero lleva documentando toda la semana**,
+> esta vez en un informe automático. Frente a eso está la observación **directa, en el móvil
+> y con los ojos**, que es la que vale. **Para comprobar la ficha hay que abrirla en un
+> navegador o en el móvil; un `fetch` no sirve y responde que no hay nada.**
+
+#### Lo que Codex acierta y conviene no perder de vista
+
+- **El APK local es MÁS NUEVO que el AAB enviado a revisión.** La barra del perfil, la
+  pestaña "Guardados" y los contrastes **NO van en la v29**. Son para la siguiente.
+- 87 pruebas unitarias y 0 fallos (verificado), 24 reglas, 5 suites de emulador.
+- 18 funciones en producción y `awardAdXp` fuera del listado (coincide).
+- 59 platos, 69 valoraciones, 15 perfiles (coincide con la consulta directa).
+
+**Sobre `awardAdXp` y los clientes antiguos**: cierto que una versión vieja llamaría a un
+endpoint que ya no existe, pero el riesgo es **prácticamente nulo** — los bloques de AdMob
+están eliminados, así que no hay anuncio que mostrar y no se llega a la llamada. En toda la
+vida de la app **un solo usuario** recibió ese XP, hace 72 días.
+
+
 ### 🚀 V29 (1.12) ENVIADA A REVISION PARA PRODUCCION (2026-11-28)
 
 **100 %, todos los paises de destino, notas en los 3 idiomas.** Producción pasa de la v28

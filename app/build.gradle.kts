@@ -215,9 +215,6 @@ dependencies {
     // arrastrarlo, mejor que falle aquí y no en tiempo de ejecución.
     implementation("com.google.firebase:firebase-installations")
 
-    // AdMob
-    // CMP certificada de Google para el consentimiento del EEE y Reino Unido. Sin ella
-    // AdMob limita los anuncios en Europa, que es donde está casi todo el público.
 
     // Cloudinary. Se excluye Fresco: entra por cloudinary-android-download, que la app
     // no usa (solo MediaManager para subir; las imágenes se muestran con Coil), y sus
