@@ -2292,6 +2292,36 @@ async function deleteQueryBatch(query: admin.firestore.Query): Promise<void> {
 }
 
 /**
+ * Deshace TODOS los bloqueos de un usuario, por los dos lados, y vacia sus dos listas.
+ *
+ * Esta separada de `deleteUserAccount` para poder probarla: no es una Cloud Function y el
+ * CLI la ignora, porque solo despliega los exports que traen `__endpoint`.
+ *
+ * Lo que la hace distinta de "borrar mis subcolecciones" es el espejo: cada bloqueo vive
+ * en DOS sitios, y el de enfrente cuelga de un perfil que sigue existiendo. Si solo se
+ * limpia el propio, a la otra persona le queda en su lista de bloqueados una entrada de
+ * una cuenta que ya no existe y que nadie puede quitar.
+ */
+export async function limpiarBloqueosDeUsuario(uid: string): Promise<void> {
+  const mios = db.collection("users").doc(uid);
+
+  // Lo que YO bloquee: el espejo vive en users/{otro}/bloqueadoPor/{uid}.
+  const bloqueados = await mios.collection("bloqueados").get();
+  for (const d of bloqueados.docs) {
+    await db.collection("users").doc(d.id).collection("bloqueadoPor").doc(uid).delete();
+  }
+  // Quien me bloqueo A MI: su lista viva es users/{otro}/bloqueados/{uid}. Esta es la que
+  // se le queda a la vista si no se limpia.
+  const bloqueadoPor = await mios.collection("bloqueadoPor").get();
+  for (const d of bloqueadoPor.docs) {
+    await db.collection("users").doc(d.id).collection("bloqueados").doc(uid).delete();
+  }
+
+  await deleteQueryBatch(mios.collection("bloqueados"));
+  await deleteQueryBatch(mios.collection("bloqueadoPor"));
+}
+
+/**
  * Devuelve al autor el XP que se le concedió por un plato que acaba de borrarse.
  *
  * Sin esto, publicar y borrar en bucle era farming de XP: los 50 por publicar y los 5
@@ -2675,9 +2705,9 @@ export const deleteUserAccount = onCall(
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError("unauthenticated", "Must be authenticated");
 
-    // Pasos 1-5 son limpieza de datos asociados: cada uno corre best-effort (loguea y
+    // Pasos 1-6 son limpieza de datos asociados: cada uno corre best-effort (loguea y
     // sigue) para que un fallo puntual en una colección no impida borrar el perfil y
-    // la cuenta de Auth (pasos 6-7, los críticos para el derecho al olvido). El peor
+    // la cuenta de Auth (pasos 7-8, los críticos para el derecho al olvido). El peor
     // caso pasa de "cuenta a medio borrar que sigue activa" a "algún dato huérfano de
     // bajo impacto" — ya documentado como limitación conocida de Firestore.
     // Los pasos que fallen se apuntan aquí. Antes solo se logueaban: la función seguía,
@@ -2737,6 +2767,34 @@ export const deleteUserAccount = onCall(
       await db.collection("notifications").doc(uid).delete();
     });
 
+    // 6. Subcolecciones de users/{uid} Y SUS ESPEJOS EN OTROS PERFILES.
+    //
+    // Borrar `users/{uid}` NO borra sus subcolecciones: en Firestore un documento y sus
+    // subcolecciones son independientes, asi que el paso 7 dejaba vivas `bloqueados`,
+    // `bloqueadoPor` y `dispositivos` colgando de un documento que ya no existe.
+    //
+    // Importa por dos motivos, y el segundo no es invisible:
+    //
+    //   a) `dispositivos` guarda TOKENS FCM, que identifican el movil. Es un dato
+    //      personal sobreviviendo al borrado de la cuenta -- justo lo que el borrado
+    //      promete que no pasa, y lo que exigen Play y el RGPD.
+    //
+    //   b) El bloqueo tiene espejo en el OTRO perfil, que sigue existiendo. Si A se da
+    //      de baja habiendo bloqueado a B, o B a A, a B le queda en su lista de
+    //      "Usuarios bloqueados" una entrada de una cuenta que ya no existe, y no la
+    //      puede quitar nadie. Por eso no basta con vaciar lo de uno: hay que deshacer
+    //      las dos puntas de cada bloqueo.
+    //
+    // Va ANTES del paso 7 a proposito: necesita leer las subcolecciones, y para eso el
+    // uid todavia tiene que ser localizable.
+    await step("bloqueos y sus espejos", () => limpiarBloqueosDeUsuario(uid));
+
+    // 6-bis. Los tokens de este usuario. Aparte del paso anterior para que un fallo al
+    // reconciliar bloqueos no deje los tokens sin borrar, que es la parte de datos
+    // personales.
+    await step("dispositivos", () =>
+      deleteQueryBatch(db.collection("users").doc(uid).collection("dispositivos")));
+
     // Antes de tocar la cuenta de Auth, dejar constancia de lo que no se pudo limpiar.
     // Va primero porque después del paso 7 ya no hay a quién preguntarle: el uid deja de
     // existir y los datos huérfanos no tienen nada que los enlace de vuelta.
@@ -2760,10 +2818,10 @@ export const deleteUserAccount = onCall(
     }
 
     try {
-      // 6. User document
+      // 7. User document
       await db.collection("users").doc(uid).delete();
 
-      // 7. Delete Firebase Auth account (Admin SDK bypasses rules)
+      // 8. Delete Firebase Auth account (Admin SDK bypasses rules)
       await admin.auth().deleteUser(uid);
 
       if (fallidos.length > 0) {

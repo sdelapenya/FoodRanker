@@ -62,11 +62,35 @@ El 2026-08-04 se mergeó una rama del servidor que divergía 13 commits (10 conf
 |---|---|---|---|
 | 1 | **Denunciar a un USUARIO** (no solo su contenido) | alta | ✅ confirmado: existen `reportPlate`, `reportRating` y `reportComment`; **no existe `reportUser`**. La política de contenido generado por usuarios de Play enumera denuncia de contenido **y de usuarios** por separado |
 | 2 | **Aceptación de los términos** al registrarse | alta | ✅ confirmado: en `AuthScreen` hay un `TextButton` suelto que pone solo *"Términos"*. **No hay casilla ni frase de aceptación**, ni siquiera implícita. Se arregla con una línea de texto ("Al continuar aceptas…") |
-| 3 | **El borrado de cuenta deja subcolecciones huérfanas** | alta | ✅ confirmado: `deleteUserAccount` tiene 7 pasos y **ninguno toca `bloqueados`, `bloqueadoPor` ni `dispositivos`**. En Firestore borrar el documento padre NO borra sus subcolecciones |
+| 3 | ~~El borrado de cuenta deja subcolecciones huérfanas~~ | — | ✅ **ARREGLADO Y DESPLEGADO el 2026-11-28.** Ver abajo |
 | 4 | **Completar la migración de tokens FCM** | media | ✅ confirmado, pero **no es un descuido**: es la fase 1 de una migración *documentada en el propio código*. Ver abajo |
 | 5 | Comprobar el alta completa de un usuario nuevo | media | 0 invitaciones registradas y 10 de 15 perfiles sin ciudad |
 
-#### Por qué el 3 es más grave de lo que parece
+#### ✅ El 3, arreglado: `deleteUserAccount` ya limpia las dos puntas
+
+**Antes de tocar nada se midió el daño en producción, y no había ninguno:**
+
+```
+bloqueados: 0        de un perfil inexistente: 0
+bloqueadoPor: 0      de un perfil inexistente: 0
+dispositivos: 10     de un perfil inexistente: 0
+borradosIncompletos: 0
+```
+
+⚠️ **Esos ceros tienen control interno**: la misma consulta que devuelve 0 bloqueos
+devuelve **10 dispositivos**, así que no son un fallo de la consulta. *Hay 10 tokens de
+perfiles vivos: el primero que se diera de baja dejaba el suyo huérfano.*
+
+El arreglo son **dos pasos nuevos** antes de borrar el perfil, y la parte de los bloqueos
+vive en `limpiarBloqueosDeUsuario`, aparte **solo para poder probarla** (no es Cloud
+Function; comprobado que siguen siendo 18 endpoints).
+
+`functions/scripts/pruebaBorradoBloqueos.js`, **9 casos**, y **vista fallar**: quitando la
+reconciliación de espejos caen exactamente los 2 casos del espejo y los otros 7 siguen en
+verde. Incluye dos casos de **montaje** —que A tenga de verdad a B bloqueado antes de
+empezar— porque sin ellos un verde podría venir de que no había nada que borrar.
+
+#### Por qué el 3 era más grave de lo que parecía
 
 No es solo basura invisible. `dispositivos` guarda **tokens FCM**, que son identificadores
 de dispositivo: **dato personal que sobrevive al borrado de la cuenta**, justo lo que el
