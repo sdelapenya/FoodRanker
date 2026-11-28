@@ -525,10 +525,13 @@ export async function awardXP(userId: string, amount: number): Promise<void> {
     // se habia concedido nada por no existir el usuario: decia "XP +15" justo cuando lo
     // contrario era cierto. Un log que miente sobre lo unico que mirarias para
     // diagnosticar una perdida de XP es peor que no tener log.
+    // El signo se escribe a mano porque `amount` es negativo en revertAuthorXP y
+    // "+-500" no se lee: el mismo tipo de log confuso que esta funcion ya tuvo.
+    const cuanto = (amount >= 0 ? "+" : "") + amount;
     if (!existia) {
-      logger.warn(`XP +${amount} NO concedido: users/${userId} no existe`);
+      logger.warn(`XP ${cuanto} NO concedido: users/${userId} no existe`);
     } else {
-      logger.debug(`XP +${amount} → ${userId}`);
+      logger.debug(`XP ${cuanto} → ${userId}`);
     }
 
     if (subioA) {

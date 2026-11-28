@@ -1,6 +1,6 @@
 # HANDOFF — FoodRanker (Play Store + producto)
 
-**Actualizado:** 2026-11-27
+**Actualizado:** 2026-11-28
 **Código (PC):** `e:\FoodRanker` · **Código (servidor):** `/home/sergio/lab/apps/FoodRanker`
 **GitHub:** https://github.com/sdelapenya/FoodRanker (público)
 **Gitea:** ssh://git@192.168.1.19:222/sdelapenya/foodranker.git — **por SSH puerto 222**, el HTTP 3000 solo escucha en loopback
@@ -97,10 +97,72 @@ código nativo propio; los `.so` son de AndroidX y llegan sin símbolos). Ignora
    publique un plato (no corre desde el 1 de noviembre). Ya tiene prueba, pero es su
    estreno real.
 
-#### Detalle cosmético, sin prisa
+### ✅ LA BARRA DEL PERFIL Y EL CONTRASTE, CERRADOS (2026-11-28)
 
-En `ProfileScreen`, al bajar, los iconos de la barra superior quedan **encima de las
-tarjetas de platos** y se leen mal sobre las fotos. No rompe nada.
+**Tres arreglos, y dos de ellos encontraron algo que no estaba en la lista.**
+
+#### 1. La barra superior del perfil
+
+Era transparente con iconos blancos: se leen sobre la cabecera naranja, pero al bajar la
+cabecera se va y debajo pasan **las fotos de los platos**. Ahora se tiñe al bajar.
+
+⚠️ **Y mirándolo salió un segundo fallo que el parte no mencionaba:** cuando el perfil
+está **bloqueado o cargando** no hay cabecera detrás, así que el botón de *volver atrás*
+era **blanco sobre el fondo claro del tema** — invisible. Va opaca desde el principio en
+esos dos estados.
+
+**Se tiñe con el oscuro de la cabecera (`CabeceraOscura`) y NO con `surface`**, que era lo
+obvio: la pantalla fuerza los iconos del sistema en claro con `LightStatusBarIcons()`, así
+que un fondo claro arreglaría los iconos de la app y dejaría **los del sistema blancos
+sobre blanco**. El literal del degradado se subió a una constante que usan los dos sitios,
+para que cambiar el degradado no deje la barra de otro color sin avisar.
+
+⚠️ **Trampa de Kotlin que costó una compilación:** la constante se insertó entre
+`@OptIn(ExperimentalMaterial3Api::class)` y `@Composable fun ProfileScreen(`, y la
+anotación pasó a aplicarse **a la constante**. El error sale en la línea del `TopAppBar`,
+a 90 líneas de la causa.
+
+⚠️ **NO SE HA VISTO EN PANTALLA.** Compila y el razonamiento está arriba, pero el fallo
+necesita **platos en el perfil para poder bajar**, y `plates` está vacío en producción a
+propósito. La lección de las v24/v25 fue justo esta: *un arreglo de layout no vale hasta
+verlo reproducido*. Queda por ver en el banco (`wm size 720x1640`, `wm density 320`,
+overlay `navbar.threebutton`).
+
+#### 2. El contraste: de 18 pares a 10, y **0 sin triar**
+
+La lista de este fichero decía **6 `OrangePrimary sobre surface`** pendientes. **Eran 4, y
+los 4 ya estaban triados** con su `// contraste-ok:` y el motivo escrito. *Otra vez la
+lección de no fiarse de la lista de pendientes sin comprobarla contra el código.*
+
+Lo que sí había, en los 11 que nadie había mirado:
+
+| | |
+|---|---|
+| **4 fallos reales**, arreglados | la pastilla *"Ya valorado"* (verde sobre verde al 10 %, 2,21), la pastilla de logro del perfil (2,39), la nota media de AddPlate (2,44) y el icono del estado vacío (2,22) |
+| **4 falsos positivos**, marcados con el motivo | el nombre del plato va sobre `categoryGradient()`; los dos textos del podio van sobre la cabecera **oscura** `0xFF20241F`, no sobre el círculo del avatar; el icono de la pastilla del login va sobre el degradado del login |
+
+Los reales tenían el arreglo ya inventado en el tema: **`accentSoft`/`onAccentSoft` y
+`successSoft`/`onSuccessSoft`/`successStrong`**, verificados en los dos modos. El patrón
+roto era siempre el mismo: **color de marca puro sobre su propio tinte al 10 %**.
+
+⚠️ **Dónde va la marca `// contraste-ok:` importa.** El checker señala la línea del
+`color =` y busca hacia arriba **cortando en la primera línea que no sea comentario**. En
+un `Text(` de varias líneas, el comentario puesto encima del `Text(` **no cuenta**: hay que
+pegarlo al `color =`. Dos marcas se escribieron mal por esto y no eximían nada.
+
+#### 3. El log del XP, otra vez
+
+`XP +${amount}` escribía **`XP +-500`** cuando lo llama `revertAuthorXP`. El signo se pone
+a mano. Mismo tipo de fallo que el que se arregló ayer en esa misma función.
+
+**Verificado:** compila; **5 suites del emulador en verde** (XP 6/6, avisos 7/7, bloqueo
+11/11, carreras 12/12, lote), reglas **24/24**, cliente del bloqueo 0 sin cubrir, contraste
+**0 críticos y 0 sin triar**, i18n con paridad (el `en=604 es=603` es
+`default_web_client_id`, que no es texto traducible).
+
+⚠️ **PENDIENTE DE DESPLEGAR:** el arreglo del log de `awardXP` está en el repo y **no en
+producción**. Es el desfase código/desplegado que este fichero acaba de documentar. No
+cambia comportamiento, solo el log, pero conviene no dejarlo así.
 
 ### ✅ ENTRAR CON GOOGLE, PROBADO CON LA FIRMA DE PLAY (2026-11-28)
 
@@ -711,7 +773,14 @@ gemelas. Es el fallo clásico de "me dejé una".
 de tarjeta de plato que llevaban apuntados sin fecha, más la ciudad del feed, el banner de
 reto, la tarjeta de compartir y tres del perfil. **Quedan 0.**
 
-#### ⏳ QUEDAN 16 SITIOS POR TRIAR — y NO todos son fallos
+#### ✅ RESUELTO EL 2026-11-28 — los 16 ya están triados
+
+> **Esta sección se deja como registro de lo que se encontró, pero ya no es una lista de
+> pendientes.** Ver *"LA BARRA DEL PERFIL Y EL CONTRASTE, CERRADOS"* arriba: 4 eran fallos
+> reales y están arreglados, el resto tienen su motivo escrito en el código. **Dos de los
+> que esta tabla daba por pendientes ya no existían.**
+
+#### ⏳ Lo que se encontró entonces — y NO todos eran fallos
 
 El checker arreglado encuentra 16 sitios más. **No aplicarlos a ciegas**: hay al menos un
 falso positivo identificado y algunos son decisiones de diseño.
