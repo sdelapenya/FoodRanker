@@ -87,9 +87,17 @@ tráfico: **50 ms**. La CDN de Firebase sirve la copia cacheada y Googlebot ni d
 función. *(Lo que sí tiene arranque en frío es `paginaPlato`: 2,5 s la primera, 0,1 s
 después. No es crítico, pero conviene saberlo.)*
 
-**Lo que queda por hacer y no depende de la cuota de Google:** que la portada liste los
-platos con enlaces, para que dejen de ser huérfanas. Hoy `index.html` solo tiene el logo,
-la frase y enlaces legales — y los únicos `<a>` salen del dominio.
+✅ **RESUELTO el mismo día: la portada ya es el índice de platos.** `index.html` era
+estático y sus únicos `<a>` salían del dominio; ahora la sirve `paginaInicio` con **los 24
+platos mejor valorados, cada uno con su enlace, su foto y su nota**. Verificado en vivo:
+**24 enlaces a `/plate/`**, los 3 enlaces legales intactos, el botón de Play, y
+**0 menciones de `addedByUserName`**. Googlebot recibe 200 en 0,34 s.
+
+El `index.html` estático **se retiró** (está en el historial de git): mientras existiera,
+Firebase lo serviría antes que el rewrite y la portada nueva no se vería nunca.
+
+La portada va además **la primera del sitemap y con `priority` 1.0** — son 60 URLs ahora:
+es contenido propio y la única página que enlaza a las demás.
 
 ### ⚠️ LA RESEÑA SE PEDÍA EN EL PEOR MOMENTO (2026-11-29)
 

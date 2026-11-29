@@ -39,6 +39,13 @@
     ],
     "rewrites": [
       {
+        "source": "/",
+        "function": {
+          "functionId": "paginaInicio",
+          "region": "europe-west1"
+        }
+      },
+      {
         "source": "/sitemap.xml",
         "function": {
           "functionId": "sitemap",

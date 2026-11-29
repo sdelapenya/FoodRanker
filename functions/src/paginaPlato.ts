@@ -133,6 +133,7 @@ ${o.jsonLd ? `<script type="application/ld+json">${o.jsonLd}</script>` : ""}
     min-height:100vh; padding:32px 16px;
   }
   .card{width:100%; max-width:460px}
+  body:has(.rejilla) .card{max-width:760px}
   .foto{
     width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:18px;
     display:block; margin-bottom:20px; background:var(--border);
@@ -157,6 +158,25 @@ ${o.jsonLd ? `<script type="application/ld+json">${o.jsonLd}</script>` : ""}
   .btn-secondary{background:transparent; color:var(--orange); border:1.5px solid var(--border)}
   footer{margin-top:30px; font-size:12px; color:var(--muted); text-align:center}
   footer a{color:var(--muted)}
+  /* Portada: el indice de platos. La rejilla se adapta sola, sin consultas de medios. */
+  .lema{color:var(--text); font-weight:600; font-size:17px; text-align:center; margin:0 0 20px}
+  .about{text-align:center}
+  h2{font-size:19px; margin:36px 0 16px; letter-spacing:-.01em}
+  .rejilla{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:14px}
+  .plato{
+    display:block; text-decoration:none; color:inherit;
+    border:1px solid var(--border); border-radius:14px; overflow:hidden; background:var(--bg);
+  }
+  .plato img{width:100%; aspect-ratio:1/1; object-fit:cover; display:block; background:var(--border)}
+  .plato .info{padding:10px 12px 12px}
+  .plato h3{font-size:14px; margin:0 0 4px; line-height:1.3}
+  .plato p{font-size:12px; color:var(--muted); margin:0 0 7px; line-height:1.35}
+  .plato .nota{font-size:12px; font-weight:700; color:var(--orange)}
+  .links{
+    border-top:1px solid var(--border); margin-top:34px; padding-top:22px;
+    display:flex; flex-wrap:wrap; gap:8px 20px; justify-content:center;
+  }
+  .links a{color:var(--muted); text-decoration:none; font-size:14px}
 </style>
 </head>
 <body>
@@ -322,10 +342,19 @@ export const sitemap = onRequest(
         })
         .join("\n");
 
+      // La portada va la primera y con prioridad: desde el 2026-11-29 es el indice de
+      // platos, o sea contenido propio, y ademas es la unica pagina que enlaza a las
+      // demas. Si Google solo rastrea una, que sea esta.
+      const inicio = `  <url>
+    <loc>https://foodranker.web.app/</loc>
+    <priority>1.0</priority>
+  </url>`;
+
       res.set("Content-Type", "application/xml; charset=utf-8");
       res.set("Cache-Control", "public, max-age=3600, s-maxage=21600");
       res.status(200).send(`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${inicio}
 ${urls}
 </urlset>`);
     } catch (err) {
@@ -335,5 +364,127 @@ ${urls}
         '<?xml version="1.0" encoding="UTF-8"?>\n' +
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>');
     }
+  }
+);
+
+/**
+ * La portada, con los platos mejor valorados y un enlace a cada uno.
+ *
+ * ## Por que dejo de ser un fichero estatico
+ *
+ * El 2026-11-29 la Inspeccion de URL de Search Console lo dijo con todas las letras
+ * sobre una pagina de plato:
+ *
+ *     Pagina de referencia   No se ha detectado ninguna
+ *     Ultimo rastreo         N/D
+ *
+ * Las 59 paginas eran **huerfanas**: el sitemap era lo unico que las mencionaba y
+ * **ningun enlace apuntaba a ellas**. El `index.html` de antes solo tenia el logo, la
+ * frase y los enlaces legales, y sus unicos `<a>` salian del dominio. Google rastrea
+ * tarde y posiciona poco una pagina a la que nadie enlaza, por mucho sitemap que haya:
+ * el sitemap dice que existe, los enlaces dicen que importa.
+ *
+ * Asi que la portada pasa a ser el indice: da a cada plato una pagina de referencia de
+ * verdad y de paso ofrece contenido propio en vez de una pagina de aterrizaje vacia.
+ *
+ * Mantiene **todo** lo que tenia la anterior (titulo, descripcion, boton de Play,
+ * enlaces legales y contacto) y cambia el idioma en el servidor en vez de con
+ * JavaScript, que para un rastreador es mas fiable.
+ */
+export const paginaInicio = onRequest(
+  { region: "europe-west1", invoker: "public" },
+  async (req, res) => {
+    const es = /^es/i.test(req.get("accept-language") || "es");
+    const url = "https://foodranker.web.app/";
+
+    const T = es ? {
+      titulo: "FoodRanker: qué pedir en cada restaurante",
+      desc: "Rankings de platos concretos, puntuados por quien se los ha comido. Mira los mejor valorados y descubre qué pedir.",
+      lema: "Rankings de platos hechos por quien se los come.",
+      sobre: "Google Maps ya te dice si un restaurante es bueno. FoodRanker responde la otra pregunta: qué pedir cuando ya estás sentado. Cada plato se puntúa por separado, con su foto y el sitio donde te lo sirvieron.",
+      mejores: "Los platos mejor valorados",
+      boton: "Descargar en Google Play",
+      privacidad: "Privacidad", terminos: "Términos",
+      borrar: "Eliminar cuenta", contacto: "Contacto",
+      voto: "voto", votos: "votos",
+      sinPlatos: "Todavía no hay platos publicados.",
+    } : {
+      titulo: "FoodRanker: what to order at any restaurant",
+      desc: "Rankings of individual dishes, rated by the people who ate them. See the best rated ones and find out what to order.",
+      lema: "Dish rankings made by the people who eat them.",
+      sobre: "Google Maps already tells you whether a restaurant is good. FoodRanker answers the other question: what to order once you are sitting down. Every dish is rated on its own, with its photo and the place that served it.",
+      mejores: "Best rated dishes",
+      boton: "Get it on Google Play",
+      privacidad: "Privacy", terminos: "Terms",
+      borrar: "Delete account", contacto: "Contact",
+      voto: "rating", votos: "ratings",
+      sinPlatos: "No dishes published yet.",
+    };
+
+    const sufijo = es ? "" : "-en";
+    const pie = `  <nav class="links">
+    <a href="https://sdelapenya.github.io/FoodRanker/privacy${sufijo}.html">${T.privacidad}</a>
+    <a href="https://sdelapenya.github.io/FoodRanker/terms${sufijo}.html">${T.terminos}</a>
+    <a href="https://sdelapenya.github.io/FoodRanker/delete-account.html">${T.borrar}</a>
+    <a href="mailto:foodranker.app@gmail.com">${T.contacto}</a>
+  </nav>
+  <footer>FoodRanker · <a href="mailto:foodranker.app@gmail.com">foodranker.app@gmail.com</a></footer>`;
+
+    let listado = "";
+    try {
+      const snap = await db().collection("plates")
+        .where("status", "==", "approved")
+        .orderBy("rankingScore", "desc")
+        .limit(24)
+        .get();
+
+      const filas = snap.docs
+        .filter((d) => ((d.get("reportCount") as number) || 0) < UMBRAL_DENUNCIAS)
+        .map((d) => {
+          const nombre = String(d.get("name") || "");
+          const local = String(d.get("restaurantName") || "");
+          const ciudad = String(d.get("city") || "");
+          const img = String(d.get("imageUrl") || "");
+          const votos = (d.get("totalRatings") as number) || 0;
+          const donde = [local, ciudad].filter(Boolean).join(" · ");
+          const etqVotos = votos === 1 ? T.voto : T.votos;
+          // Sin `addedByUserName`: lo publico es el plato, no quien lo subio.
+          return `    <a class="plato" href="/plate/${esc(encodeURIComponent(d.id))}">
+${img ? `      <img src="${esc(img)}" alt="${esc(nombre)}" loading="lazy">` : ""}
+      <div class="info">
+        <h3>${esc(nombre)}</h3>
+${donde ? `        <p>${esc(donde)}</p>` : ""}
+        <span class="nota">&#9733; ${esc(nota(d.get("averageScore"), es))} · ${votos} ${etqVotos}</span>
+      </div>
+    </a>`;
+        });
+
+      listado = filas.length > 0
+        ? `  <h2>${T.mejores}</h2>
+  <div class="rejilla">
+${filas.join("\n")}
+  </div>`
+        : `  <p class="about">${T.sinPlatos}</p>`;
+    } catch (err) {
+      // La portada tiene que salir aunque Firestore falle: sin listado, pero entera.
+      logger.warn("paginaInicio: no se pudo traer el listado:", err);
+    }
+
+    res.set("Cache-Control", "public, max-age=600, s-maxage=600");
+    res.set("Vary", "Accept-Language");
+    res.status(200).send(pagina({
+      lang: es ? "es" : "en",
+      titulo: T.titulo,
+      descripcion: T.desc,
+      imagen: "",
+      url,
+      cuerpo: `  <div class="mark">&#127869;</div>
+  <h1>FoodRanker</h1>
+  <p class="lema">${T.lema}</p>
+  <p class="about">${T.sobre}</p>
+  <a class="btn btn-primary" href="${PLAY}">${T.boton}</a>
+${listado}
+${pie}`,
+    }));
   }
 );
