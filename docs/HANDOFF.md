@@ -54,6 +54,69 @@ El 2026-08-04 se mergeó una rama del servidor que divergía 13 commits (10 conf
 
 ## LO SIGUIENTE (retomar aquí)
 
+### 📊 LOS NÚMEROS DE PLAY, Y LA RESEÑA QUE NADIE PEDÍA (2026-11-29)
+
+**Las estadísticas de Play dicen que el problema es visibilidad, no conversión:**
+
+| | |
+|---|---|
+| **Impresiones de la ficha** | **~1-2 al día** en 28 días, con dos picos sueltos (9 el día 16, **16 el 19**) |
+| **Usuarios con la app** | entre **10 y 13**, completamente PLANO todo el mes |
+| **Reseñas** | **ninguna** — el gráfico de valoración media sale vacío |
+| **Países** | 100 % España |
+
+La ficha **aparece menos de dos veces al día**: con ese volumen da igual lo buena que
+sea, porque casi nadie llega a verla. Y la base instalada lleva un mes igual, así que
+las pocas altas se compensan con bajas.
+
+⚠️ **Esto confirma dos cosas que se dijeron antes de tener los datos:** los *experimentos
+de ficha* de Play nunca habrían alcanzado significancia (47 impresiones al mes), y el
+**SEO web era la dirección correcta**, porque es lo único que trae gente de fuera de Play
+— dentro es un círculo cerrado: pocas descargas, pocas señales, menos impresiones.
+
+⚠️ **El pico de 16 impresiones del 19 de noviembre no está explicado.** Sergio no sabe a
+qué corresponde. Es la única señal de algo que funcionó; si alguna vez se averigua, es
+el dato más valioso del gráfico.
+
+#### La reseña: cero, y la app no la pedía NUNCA
+
+No había ni API integrada ni enlace. Penaliza dos veces: las valoraciones son de los
+pocos factores de posicionamiento que nadie discute, y quien ve una ficha sin reseñas
+desconfía. Con 11 personas que ya tienen la app, que cinco valoren cambia la ficha.
+
+`utils/GestorDeResenas.kt` + `review-ktx:2.0.2`, disparado **al publicar un plato** (el
+mejor momento: acaba de conseguir algo y le ha costado). No al primero —quien acaba de
+llegar no sabe aún si le sirve— y como mucho una vez cada 60 días.
+
+**Se usa la API de Play y no un enlace porque lo exigen sus políticas**: está prohibido
+preguntar antes ("¿te gusta?") para filtrar a quién se le enseña, ponerlo en un botón, o
+insistir. El diálogo lo decide Google.
+
+⚠️ **Esto no se puede medir desde la app.** La API no dice si se mostró ni si el usuario
+valoró, a propósito. Lo único que lo dirá es el número de reseñas en Play.
+
+**Dos fallos propios que costaron el doble de trabajo, y los dos salieron al probar:**
+
+1. **Bloqueaba la navegación.** La petición es `suspend` y estaba *antes* del
+   `onSuccess()` que vuelve al feed: una llamada lenta a Play dejaba al usuario mirando
+   la pantalla de subir **después** de publicar — justo lo que ya se evitó quitando de
+   ahí el interstitial. Y ponerla después tampoco vale: la composición se destruye y la
+   corrutina **se cancela**. Va al `lifecycleScope` de la Activity.
+2. ⚠️ **`compileReleaseKotlin` pasaba y `assembleRelease` NO.** R8 abortaba con
+   `Missing class com.google.android.gms.common.annotation.NoNullnessRewrite`, que
+   `review-ktx` referencia de una versión de play-services más nueva. Es una anotación de
+   compilación, así que basta el `-dontwarn` que el propio R8 propone — pero **compilar
+   no es construir**: esto solo aparece al minificar.
+
+**Verificado:** 97 pruebas unitarias (eran 87) y **las 10 nuevas vistas fallar** quitando
+el mínimo de platos — caen exactamente 3. APK de release construido con R8, instalado, la
+pantalla de publicar abre sin un solo `NoClassDefFound`.
+
+⚠️ **Lo que NO está probado, dicho claro:** el diálogo en sí. Necesita Play Store con
+cuenta y la cuota de Google, y no se puede forzar. Si fallara, falla en silencio por
+diseño y no rompe nada.
+
+
 ### 🔴 LA PAGINA DE PLATO TRAIA UN XSS, Y ERA MIO (2026-11-29)
 
 **El bloque de datos estructurados metia `JSON.stringify` crudo dentro de un `<script>`.**

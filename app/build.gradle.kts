@@ -198,6 +198,11 @@ dependencies {
     // diferencia del findCurrentPlace legacy que las resolvía por su cuenta.
     implementation("com.google.android.gms:play-services-location:21.3.0")
 
+    // Peticion de reseña dentro de la app. Es la via que exigen las politicas de Play:
+    // el dialogo lo decide y lo enseña Google, no se puede disparar con un boton ni
+    // filtrar a quien se le ofrece. Ver GestorDeResenas.
+    implementation("com.google.android.play:review-ktx:2.0.2")
+
     // Hilt (inyección de dependencias)
     implementation("com.google.dagger:hilt-android:2.58")
     ksp("com.google.dagger:hilt-android-compiler:2.58")

@@ -29,3 +29,16 @@
 
 # Mantener nombres de modelos de datos (Firestore usa reflexión)
 -keep class com.app.foodranker.data.model.** { *; }
+# review-ktx (peticion de resena) referencia una anotacion de una version de
+# play-services mas nueva que la del proyecto, y R8 aborta la build de release:
+#
+#   Missing class com.google.android.gms.common.annotation.NoNullnessRewrite
+#   (referenced from com.google.android.play.core.ktx.ReviewManagerKtxKt...)
+#
+# Es una anotacion de tiempo de compilacion y no existe en ejecucion, asi que no falta
+# nada de verdad: solo hay que decirle a R8 que no avise. Es la regla que propone el
+# propio R8 en missing_rules.txt.
+#
+# Ojo: esto NO se ve compilando con `compileReleaseKotlin`, que pasa sin rechistar.
+# Solo aparece en `assembleRelease`, al minificar.
+-dontwarn com.google.android.gms.common.annotation.NoNullnessRewrite
