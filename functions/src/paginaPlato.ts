@@ -51,6 +51,30 @@ const UMBRAL_DENUNCIAS = 3;
 
 const PLAY = "https://play.google.com/store/apps/details?id=com.app.foodranker";
 
+/**
+ * Serializa un objeto para meterlo dentro de `<script type="application/ld+json">`.
+ *
+ * ⚠️ **`JSON.stringify` NO basta.** Escapa comillas, pero deja `</script>` tal cual, asi
+ * que un plato llamado `</script><script>alert(1)</script>` cerraba la etiqueta antes de
+ * tiempo y ejecutaba codigo en una pagina publica. Era inyeccion de verdad, y el nombre
+ * del plato lo escribe cualquier usuario. Lo encontro una revision el 2026-11-29, el
+ * mismo dia que se escribio esto.
+ *
+ * La defensa es escapar `<`, `>` y `&` como secuencias unicode: dentro de una cadena
+ * JSON significan exactamente lo mismo, asi que el dato no cambia, pero el analizador de
+ * HTML ya no ve ninguna etiqueta que cerrar.
+ */
+function jsonParaScript(o: unknown): string {
+  // ⚠ La barra va DOBLADA. Con una sola, "\u003c" ES el caracter "<" para
+  // JavaScript y el reemplazo no hace nada: el agujero sigue abierto y el codigo parece
+  // correcto. Paso exactamente eso al escribir este arreglo, y solo se vio probando la
+  // salida en vez de leerla.
+  return JSON.stringify(o)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026");
+}
+
 /** Escapa para HTML y para atributos entre comillas dobles. */
 function esc(v: unknown): string {
   return String(v ?? "")
@@ -147,8 +171,17 @@ export const paginaPlato = onRequest(
   { region: "europe-west1", invoker: "public" },
   async (req, res) => {
     // El hosting reescribe /plate/** aqui, asi que el id es lo que va detras.
+    //
+    // ⚠️ `decodeURIComponent` LANZA con una ruta mal formada (un `%ZZ` suelto basta), y
+    // esto corre FUERA del try de abajo: una URL cualquiera devolvia un 500 en vez de la
+    // pagina generica. Se captura aqui mismo.
     const partes = req.path.split("/").filter(Boolean);
-    const id = partes.length > 1 ? decodeURIComponent(partes.slice(1).join("/")) : "";
+    let id = "";
+    try {
+      id = partes.length > 1 ? decodeURIComponent(partes.slice(1).join("/")) : "";
+    } catch {
+      id = "";
+    }
     const es = /^es/i.test(req.get("accept-language") || "es");
     const url = `https://foodranker.web.app/plate/${encodeURIComponent(id)}`;
 
@@ -156,6 +189,7 @@ export const paginaPlato = onRequest(
       // Sin plato que ensenar no se inventa nada: la pagina de siempre, y `noindex`
       // para no llenar Google de paginas vacias que ademas competirian con la ficha.
       res.set("Cache-Control", "public, max-age=300");
+      res.set("Vary", "Accept-Language");
       res.set("X-Robots-Tag", "noindex");
       res.status(200).send(pagina({
         lang: es ? "es" : "en",
@@ -203,7 +237,7 @@ export const paginaPlato = onRequest(
 
       // Datos estructurados: es lo que deja a Google ensenar la nota en el resultado.
       // `ratingCount` solo si hay votos -- declarar 0 valoraciones es invalido.
-      const jsonLd = votos > 0 ? JSON.stringify({
+      const jsonLd = votos > 0 ? jsonParaScript({
         "@context": "https://schema.org",
         "@type": "Review",
         itemReviewed: {
@@ -219,7 +253,15 @@ export const paginaPlato = onRequest(
         author: { "@type": "Organization", name: "FoodRanker" },
       }) : undefined;
 
-      res.set("Cache-Control", "public, max-age=600, s-maxage=3600");
+      // ⚠️ `Vary` no es opcional aqui: la pagina se sirve en castellano o en ingles segun
+      // `Accept-Language`, y sin esto una cache compartida le daria a un ingles la copia
+      // en castellano que guardo del anterior.
+      //
+      // `s-maxage` baja de 3600 a 600: lo que estaba en juego era cuanto sigue visible un
+      // plato retirado por moderacion. Una hora era demasiado para contenido que se quita
+      // justamente por ser problematico.
+      res.set("Cache-Control", "public, max-age=600, s-maxage=600");
+      res.set("Vary", "Accept-Language");
       res.status(200).send(pagina({
         lang: es ? "es" : "en", titulo, descripcion, imagen, url, jsonLd,
         cuerpo: `${imagen ? `  <img class="foto" src="${esc(imagen)}" alt="${esc(nombre)}">` : `  <div class="mark">&#127869;</div>`}

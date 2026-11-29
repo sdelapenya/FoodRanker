@@ -54,6 +54,40 @@ El 2026-08-04 se mergeó una rama del servidor que divergía 13 commits (10 conf
 
 ## LO SIGUIENTE (retomar aquí)
 
+### 🔴 LA PAGINA DE PLATO TRAIA UN XSS, Y ERA MIO (2026-11-29)
+
+**El bloque de datos estructurados metia `JSON.stringify` crudo dentro de un `<script>`.**
+Lo encontro una revision el mismo dia de escribirlo, y tenia razon: **`JSON.stringify` NO
+escapa `</script>`**. Un plato llamado `</script><script>alert(1)</script>` —y el nombre
+lo escribe cualquier usuario— cerraba la etiqueta antes de tiempo y ejecutaba codigo en
+una pagina publica.
+
+```
+JSON.stringify  -> {"name":"</script><script>alert(1)</script>"}   <- cierra el script
+jsonParaScript  -> {"name":"</script><script>..."}  <- no cierra nada
+```
+
+Dentro de una cadena JSON `<` significa exactamente `<`, asi que el dato no cambia:
+`JSON.parse` devuelve el nombre intacto. Lo que cambia es que el analizador de HTML ya no
+ve ninguna etiqueta.
+
+⚠️ **Y el primer intento de arreglo NO ARREGLABA NADA, pero lo parecia.** Se escribio
+`.replace(/</g, "<")` con **una sola barra**, y `"<"` con una barra **es el
+caracter `<`** para JavaScript: el reemplazo cambiaba `<` por `<`. Compilaba, se leia
+bien, y el agujero seguia abierto. **Solo se vio ejecutando la funcion y mirando la
+salida.** Leer el codigo no bastaba.
+
+Otros dos del mismo informe, tambien ciertos:
+
+- **`Vary: Accept-Language`**, que faltaba. La pagina se sirve en castellano o ingles
+  segun esa cabecera, y sin declararlo una cache compartida le daria a un ingles la copia
+  en castellano. Puesto en las dos respuestas.
+- **La cache de un plato retirado.** `s-maxage` baja de 3600 a 600: una hora era demasiado
+  para que siguiera visible algo que se quita justo por ser problematico.
+- **`decodeURIComponent` fuera del try.** Se captura ya, aunque medido resulta que
+  **Express falla antes** y devuelve un 400 limpio, no un 500: el try es defensa en
+  profundidad, no el punto de fallo que se temia.
+
 ### 🚀 EL CANAL GRATUITO QUE ESTABA APAGADO (2026-11-29)
 
 **Las URLs compartidas no vendían nada y Google no indexaba ni un plato.** Comprobado
