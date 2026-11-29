@@ -179,10 +179,24 @@ comprobar la pantalla no cancela nada. El razonamiento se arrastró de un diseñ
 sin revisarlo.
 
 Ahora `pideSiProcede` recibe un `sigueEnLaPantalla` y **vuelve a preguntar DESPUÉS de que
-Play conteste**, no solo antes. ⚠️ **No vale mirar el ciclo de vida de la Activity:** la
-navegación es Compose dentro de la MISMA Activity, así que sigue `RESUMED` aunque la
-pantalla haya cambiado. Lo decide la composición del perfil con un `DisposableEffect`,
-que es quien sabe si sigue viva.
+Play conteste**, no solo antes.
+
+⚠️ **No vale mirar el ciclo de vida de la Activity:** la navegación es Compose dentro de
+la MISMA Activity, así que sigue `RESUMED` aunque la pantalla haya cambiado.
+
+⚠️ **Y un `DisposableEffect` que marque "ya no estoy" TAMPOCO basta** — fue el primer
+intento y lo encontró la siguiente revisión. Deja dos huecos: **la app anima la salida
+durante 200 ms**, así que entre pulsar Atrás y morir la composición hay una ventana en la
+que seguiría diciendo que sí; y **con la app en segundo plano la composición no muere**.
+
+La condición buena es el **ciclo de vida del DESTINO** (`LocalLifecycleOwner`, que en
+Compose Navigation es el del `NavBackStackEntry`, no el de la Activity): deja de estar en
+`RESUMED` al empezar a salir y al irse la app atrás, así que cubre los dos casos.
+
+⚠️ **Sin prueba automática.** Haría falta retrasar la respuesta de Play, navegar en medio
+y comprobar que no se llama a `launchReview`: es una prueba instrumentada y la
+infraestructura no compensa para esto. El criterio de cuándo pedirla sí está cubierto
+(10 casos en `GestorDeResenasTest`).
 
 ### ⚠️ LA RESEÑA SE PEDÍA EN EL PEOR MOMENTO (2026-11-29)
 

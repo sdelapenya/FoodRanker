@@ -179,8 +179,10 @@ object GestorDeResenas {
             //
             // No vale mirar el ciclo de vida de la Activity: la navegacion es Compose
             // dentro de la MISMA Activity, asi que sigue RESUMED aunque la pantalla haya
-            // cambiado. Por eso lo decide quien llama, que es quien sabe si su
-            // composicion sigue viva.
+            // cambiado. Lo decide quien llama. En el perfil, la condicion es que el
+            // ciclo de vida de SU destino siga en RESUMED, lo que descarta ademas los dos
+            // huecos de una comprobacion mas ingenua: los 200 ms que dura la animacion de
+            // salida, y la app mandada a segundo plano.
             if (!sigueEnLaPantalla()) {
                 Log.d(TAG, "La pantalla ya no esta: no se enseña la reseña")
                 return

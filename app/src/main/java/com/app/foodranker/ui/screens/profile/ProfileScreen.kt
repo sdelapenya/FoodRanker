@@ -162,20 +162,24 @@ fun ProfileScreen(
     // también los pendientes a propósito (para que tu plato recién subido no parezca
     // perdido), así que contar la lista entera volvería a meter los no aprobados.
     //
-    // El `enPantalla` es para que el diálogo no salga encima de otra pantalla: la
-    // petición a Play tarda, y en ese rato el usuario puede haberse ido del perfil.
-    // Mirar el ciclo de vida de la Activity no sirve —la navegación es Compose dentro de
-    // la misma Activity—, así que lo decide esta composición, que sabe si sigue viva.
-    val enPantalla = remember { mutableStateOf(true) }
-    DisposableEffect(Unit) { onDispose { enPantalla.value = false } }
-
+    // El diálogo no debe salir encima de otra pantalla: la petición a Play tarda, y en
+    // ese rato el usuario puede haberse ido. La condición mira el ciclo de vida de ESTE
+    // destino, que es el `LocalLifecycleOwner` de arriba —en Compose Navigation cada
+    // destino tiene el suyo—, y no el de la Activity, que seguiría en RESUMED aunque la
+    // pantalla hubiese cambiado.
+    //
+    // ⚠️ Un `DisposableEffect` que marque "ya no estoy" NO basta, y fue el primer
+    // intento: la app anima la salida durante 200 ms, así que entre pulsar Atrás y morir
+    // la composición hay una ventana en la que seguiría diciendo que sí. Y con la app en
+    // segundo plano la composición tampoco muere. El estado del destino cubre los dos:
+    // deja de ser RESUMED al empezar a salir y al irse la app atrás.
     LaunchedEffect(uiState.isOwnProfile, uiState.plates) {
         if (!uiState.isOwnProfile) return@LaunchedEffect
         val aprobados = uiState.plates.count {
             it.status == com.app.foodranker.data.model.PlateStatus.APPROVED
         }
         com.app.foodranker.utils.GestorDeResenas.pideSiProcedeDesde(context, aprobados) {
-            enPantalla.value
+            lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
         }
     }
 
