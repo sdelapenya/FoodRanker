@@ -162,6 +162,18 @@ Producción: **20 funciones, y el código tiene 20.**
    el rewrite `**`**, igual que con `robots.txt`. Si alguien cambia esa regla, revisar
    esto. Comprobado en vivo: HTTP 200 con el contenido correcto.
    Después: **Sitemaps → añadir `sitemap.xml`**.
+
+   ⚠️ **Search Console dijo "No se ha podido obtener" nada más enviarlo (2026-11-29), y
+   NO es un fallo.** Se comprobó todo y está correcto: Googlebot recibe **HTTP 200 en
+   0,2 s** con `application/xml`, el XML está bien formado y con su espacio de nombres,
+   **59 URLs todas con `lastmod`**, 9.359 bytes, y el `robots.txt` no lo bloquea.
+   **La pista está en la columna "Última lectura", que sale VACÍA**: no es que fallara al
+   leerlo, es que todavía no lo había leído. Ese estado es el que Search Console enseña
+   por defecto las primeras horas.
+   **Plan B si pasadas 48 h sigue igual:** lo más plausible sería el **arranque en frío**
+   — el sitemap comparte bundle con las otras 19 funciones, Cloud Vision incluida, y un
+   arranque desde cero puede pasarse del tiempo que espera Googlebot. Se arreglaría
+   sirviéndolo como fichero estático en `hosting/public/`, que no arranca nada.
 2. ~~Que la v30 comparta la URL del plato~~ — ✅ **ya lo hace, comprobado.**
    `buildShareText` usa `DeepLinks.plate(id)`, que es
    `https://foodranker.web.app/plate/{id}`: **justo la URL que ahora sirve la función**.
