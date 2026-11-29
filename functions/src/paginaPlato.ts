@@ -184,13 +184,29 @@ ${o.jsonLd ? `<script type="application/ld+json">${o.jsonLd}</script>` : ""}
   }
   .hero h1 em{font-style:italic; color:var(--acento-texto)}
   .hero .about{
-    color:var(--tinta-suave); font-size:clamp(16px,2.1vw,19px); margin:0 0 30px; max-width:580px;
+    color:var(--tinta-suave); font-size:clamp(16px,2.1vw,19px); margin:0 0 26px; max-width:580px;
+  }
+  /* Cifras de verdad, sacadas de los mismos platos que se listan debajo. Dan la medida
+     del catalogo sin prometer nada que no haya. */
+  .cifras{
+    display:flex; flex-wrap:wrap; gap:0 26px; list-style:none; padding:0;
+    margin:0 0 30px; font-size:14px; color:var(--tinta-suave);
+  }
+  .cifras b{
+    display:block; font-family:Fraunces,Georgia,serif; font-size:25px;
+    color:var(--tinta); font-weight:700; font-variant-numeric:tabular-nums; line-height:1.2;
   }
   .btn{
     display:inline-block; padding:14px 26px; border-radius:10px; text-decoration:none;
     font-weight:600; font-size:16px; background:var(--tinta); color:var(--fondo);
   }
-  .btn:hover{background:var(--acento-texto); color:#fff}
+  /* El hover NO invierte a blanco sobre naranja: en tema oscuro --acento-texto es un
+     naranja claro y el blanco encima se queda en 2,21 de contraste. Se oscurece el fondo
+     manteniendo el texto del color del papel, que es lo que ya cumple en reposo. */
+  .btn:hover{background:var(--acento-texto); color:var(--fondo)}
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]) .btn:hover{background:#FFB38C; color:#11122E}
+  }
 
   .titular-seccion{
     display:flex; align-items:baseline; justify-content:space-between; gap:16px;
@@ -199,31 +215,45 @@ ${o.jsonLd ? `<script type="application/ld+json">${o.jsonLd}</script>` : ""}
   .titular-seccion h2{font-size:clamp(23px,3.4vw,31px); letter-spacing:-.025em; margin:0}
   .titular-seccion .sub{color:var(--tinta-suave); font-size:14px; margin:0}
 
-  /* La rejilla no es uniforme a proposito: los tres primeros ocupan el doble. Una
-     cuadricula de 24 celdas identicas es justo lo que delata una plantilla; un ranking
-     de verdad tiene jerarquia, y el puesto va numerado porque la app se llama asi. */
-  .rejilla{display:grid; grid-template-columns:repeat(6,1fr); gap:24px 20px; margin-top:26px}
+  /* La rejilla tiene jerarquia pero NO deja huecos: 6 columnas, los DOS primeros ocupan
+     media fila (3+3) y el resto un tercio (2+2+2). Con tres destacados de 3 columnas la
+     tercera fila se quedaba coja --3+2 de 6-- y la cuadricula salia descuadrada, que es
+     justo lo que se veia en la primera version. */
+  .rejilla{display:grid; grid-template-columns:repeat(6,1fr); gap:30px 22px; margin-top:28px}
   .plato{grid-column:span 2; display:flex; flex-direction:column; text-decoration:none; color:inherit}
   .plato.destacado{grid-column:span 3}
-  .marco{position:relative; overflow:hidden; border-radius:4px; background:var(--borde)}
-  .plato img{width:100%; aspect-ratio:1/1; object-fit:cover; display:block; transition:transform .5s ease}
-  .plato.destacado img{aspect-ratio:4/3}
-  .plato:hover img{transform:scale(1.035)}
-  .puesto{
-    position:absolute; left:0; top:0; background:var(--fondo); color:var(--tinta);
-    font-family:Fraunces,Georgia,serif; font-weight:700; font-size:15px;
-    min-width:34px; height:30px; display:flex; align-items:center; justify-content:center;
-    border-bottom-right-radius:4px; font-variant-numeric:tabular-nums;
-  }
+  .marco{overflow:hidden; border-radius:5px; background:var(--borde)}
+  .plato img{width:100%; aspect-ratio:1/1; object-fit:cover; display:block; transition:transform .55s cubic-bezier(.2,.6,.2,1)}
+  .plato.destacado img{aspect-ratio:3/2}
+  .plato:hover img{transform:scale(1.04)}
+
+  /* El numero va en la linea del titulo, NO encima de la foto. Superpuesto recortaba la
+     esquina de la imagen y parecia un fallo de maquetacion; aqui se lee como un ranking
+     de revista. */
+  /* El titulo se corta a dos lineas (tres en los destacados). Sin esto, un nombre de seis
+     lineas --"torrija de brioche a las tres leches con helado de banana y chocolate"--
+     empujaba su tarjeta hacia abajo, dejaba las notas de la misma fila a alturas
+     distintas y descuadraba la siguiente. Con altura previsible, la rejilla se lee. */
   .plato h3{
-    font-size:17px; line-height:1.25; letter-spacing:-.015em; margin:12px 0 3px;
+    font-size:17px; line-height:1.3; letter-spacing:-.015em; margin:13px 0 4px;
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
+    overflow:hidden; min-height:2.6em;
   }
-  .plato.destacado h3{font-size:20px}
-  .plato .local{font-size:13px; color:var(--tinta-suave); margin:0}
+  .plato.destacado h3{font-size:21px; -webkit-line-clamp:3; min-height:0}
+  .plato .local{
+    display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden;
+  }
+  .puesto{
+    color:var(--acento-texto); font-weight:600; font-variant-numeric:tabular-nums;
+    font-size:.82em; margin-right:7px;
+  }
+  .plato .local{font-size:13.5px; color:var(--tinta-suave); margin:0; min-height:1.4em}
   .plato .puntos{
-    font-size:13px; font-weight:600; color:var(--acento-texto); margin-top:6px;
-    font-variant-numeric:tabular-nums; letter-spacing:.01em;
+    font-size:13px; font-weight:600; color:var(--tinta); margin-top:7px;
+    font-variant-numeric:tabular-nums;
   }
+  .plato .puntos b{font-weight:700}
+  .plato .puntos i{font-style:normal; color:var(--tinta-suave); font-weight:400}
 
   /* Ficha de plato */
   .ficha{padding:34px 0 0}
@@ -256,17 +286,19 @@ ${o.jsonLd ? `<script type="application/ld+json">${o.jsonLd}</script>` : ""}
   footer a{color:var(--tinta-suave)}
 
   /* En movil la rejilla baja a dos columnas y el destacado ocupa la fila entera. */
-  @media (max-width:720px){
-    .rejilla{grid-template-columns:repeat(4,1fr); gap:20px 16px}
+  /* En tablet, 2 por fila; en movil tambien 2, con los destacados a fila entera. En los
+     tres casos las filas quedan completas. */
+  @media (max-width:860px){
+    .rejilla{grid-template-columns:repeat(4,1fr); gap:26px 18px}
+    .plato{grid-column:span 2}
     .plato.destacado{grid-column:span 4}
-    .plato.destacado img{aspect-ratio:16/10}
-    .hero{padding:44px 0 6px}
+    .plato.destacado img{aspect-ratio:16/9}
   }
-  @media (max-width:430px){
-    .rejilla{grid-template-columns:repeat(2,1fr)}
-    .plato{grid-column:span 1}
-    .plato.destacado{grid-column:span 2}
+  @media (max-width:560px){
+    .hero{padding:42px 0 6px}
+    .rejilla{gap:24px 14px}
     .plato h3{font-size:16px}
+    .plato.destacado h3{font-size:18px}
   }
 </style>
 </head>
@@ -511,6 +543,7 @@ export const paginaInicio = onRequest(
       sobre: "Google Maps ya te dice si un restaurante es bueno. FoodRanker responde la otra pregunta: qué pedir cuando ya estás sentado. Cada plato se puntúa por separado, con su foto y el sitio donde te lo sirvieron.",
       mejores: "Los platos mejor valorados",
       subMejores: "Puntuados por quien se los ha comido, plato a plato.",
+      cPlatos: "platos", cLocales: "locales", cCiudades: "ciudades",
       boton: "Descargar en Google Play",
       privacidad: "Privacidad", terminos: "Términos",
       borrar: "Eliminar cuenta", contacto: "Contacto",
@@ -523,6 +556,7 @@ export const paginaInicio = onRequest(
       sobre: "Google Maps already tells you whether a restaurant is good. FoodRanker answers the other question: what to order once you are sitting down. Every dish is rated on its own, with its photo and the place that served it.",
       mejores: "Best rated dishes",
       subMejores: "Rated by the people who actually ate them, dish by dish.",
+      cPlatos: "dishes", cLocales: "venues", cCiudades: "towns",
       boton: "Get it on Google Play",
       privacidad: "Privacy", terminos: "Terms",
       borrar: "Delete account", contacto: "Contact",
@@ -540,15 +574,28 @@ export const paginaInicio = onRequest(
   <footer>FoodRanker · <a href="mailto:foodranker.app@gmail.com">foodranker.app@gmail.com</a></footer>`;
 
     let listado = "";
+    let cifras = "";
+    let falloAlLeer = false;
     try {
       const snap = await db().collection("plates")
         .where("status", "==", "approved")
         .orderBy("rankingScore", "desc")
-        .limit(24)
+        // Todos, no una muestra. Con 24 los otros 35 no se podian alcanzar desde ningun
+        // sitio: ni una ficha enlaza a otra, asi que quedaban tan huerfanos como antes de
+        // que existiera esta pagina. Cuando el catalogo crezca habra que paginar; el tope
+        // esta por seguridad, no por diseño.
+        .limit(120)
         .get();
 
-      const filas = snap.docs
-        .filter((d) => ((d.get("reportCount") as number) || 0) < UMBRAL_DENUNCIAS)
+      const visibles = snap.docs
+        .filter((d) => ((d.get("reportCount") as number) || 0) < UMBRAL_DENUNCIAS);
+
+      // Las cifras salen de los MISMOS platos que se listan debajo, no de una consulta
+      // aparte: asi no pueden contradecir a lo que el visitante tiene delante.
+      const locales = new Set(visibles.map((d) => String(d.get("venueId") || d.get("restaurantName") || "")).filter(Boolean));
+      const ciudades = new Set(visibles.map((d) => String(d.get("city") || "")).filter(Boolean));
+
+      const filas = visibles
         .map((d, i) => {
           const nombre = String(d.get("name") || "");
           const local = String(d.get("restaurantName") || "");
@@ -558,16 +605,21 @@ export const paginaInicio = onRequest(
           const donde = [local, ciudad].filter(Boolean).join(" · ");
           const etqVotos = votos === 1 ? T.voto : T.votos;
           // Sin `addedByUserName`: lo publico es el plato, no quien lo subio.
-          return `    <a class="plato${i < 3 ? " destacado" : ""}" href="/plate/${esc(encodeURIComponent(d.id))}">
+          return `    <a class="plato${i < 2 ? " destacado" : ""}" href="/plate/${esc(encodeURIComponent(d.id))}">
       <div class="marco">
-        <span class="puesto">${i + 1}</span>
 ${img ? `        <img src="${esc(img)}" alt="${esc(nombre)}" loading="lazy">` : ""}
       </div>
-      <h3>${esc(nombre)}</h3>
+      <h3><span class="puesto">${i + 1}</span>${esc(nombre)}</h3>
 ${donde ? `      <p class="local">${esc(donde)}</p>` : ""}
-      <span class="puntos">${esc(nota(d.get("averageScore"), es))} · ${votos} ${etqVotos}</span>
+      <span class="puntos"><b>${esc(nota(d.get("averageScore"), es))}</b> <i>· ${votos} ${etqVotos}</i></span>
     </a>`;
         });
+
+      cifras = filas.length > 0 ? `  <ul class="cifras">
+    <li><b>${visibles.length}</b>${T.cPlatos}</li>
+    <li><b>${locales.size}</b>${T.cLocales}</li>
+    <li><b>${ciudades.size}</b>${T.cCiudades}</li>
+  </ul>` : "";
 
       listado = filas.length > 0
         ? `  <div class="titular-seccion">
@@ -580,10 +632,16 @@ ${filas.join("\n")}
         : `  <p class="about">${T.sinPlatos}</p>`;
     } catch (err) {
       // La portada tiene que salir aunque Firestore falle: sin listado, pero entera.
+      falloAlLeer = true;
       logger.warn("paginaInicio: no se pudo traer el listado:", err);
     }
 
-    res.set("Cache-Control", "public, max-age=600, s-maxage=600");
+    // No cachear una portada rota. Un fallo momentaneo de Firestore devolvia un 200 con
+    // CERO platos y permiso para guardarlo diez minutos: un parpadeo de la base de datos
+    // dejaba la portada vacia para todo el que entrase en ese rato, y para el rastreador.
+    res.set("Cache-Control", falloAlLeer
+      ? "no-store"
+      : "public, max-age=600, s-maxage=600");
     res.set("Vary", "Accept-Language");
     res.status(200).send(pagina({
       lang: es ? "es" : "en",
@@ -598,6 +656,7 @@ ${filas.join("\n")}
          un <em> a proposito. No viene de ningun usuario. -->
     <h1>${T.titular}</h1>
     <p class="about">${T.sobre}</p>
+${cifras}
     <a class="btn" href="${PLAY}">${T.boton}</a>
   </section>
 ${listado}

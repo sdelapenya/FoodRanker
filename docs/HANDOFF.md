@@ -145,8 +145,36 @@ veces** en el fichero (sitemap y portada), así que un reemplazo a ciegas fallab
 emulador abortó una vez con *"Cannot determine backend specification. Timeout after
 10000"* sin que el código tuviera nada — reiniciarlo bastó.
 
-**Visto en Chrome, otra vez:** el titular, los tres destacados con foto apaisada y la
-rejilla numerada.
+**Visto en Chrome, otra vez:** el titular, los destacados con foto apaisada y la rejilla
+numerada.
+
+#### Segunda pasada: los fallos que se vieron al mirarla de verdad
+
+| Qué | Por qué |
+|---|---|
+| **La rejilla dejaba huecos** | con 6 columnas y **tres** destacados de 3, la tercera fila se quedaba en 3+2 de 6 y todo salía descuadrado. Ahora son **dos** destacados: 3+3 arriba y 2+2+2 debajo, sin huecos nunca |
+| **El número recortaba la foto** | iba superpuesto en la esquina y parecía un fallo de maquetación. Ahora va **en la línea del título**, como un ranking de revista |
+| **Los títulos largos descuadraban las filas** | *"torrija de brioche a las tres leches con helado de banana y chocolate"* ocupaba seis líneas y dejaba las notas de su fila a alturas distintas. Acotados a 2 líneas (3 en destacados) con `-webkit-line-clamp` |
+| **Faltaba contexto** | se añadió una fila de cifras reales — **59 platos · 35 locales · 23 ciudades** —, sacadas de los mismos platos que se listan debajo para que no puedan contradecirlos |
+
+#### Y tres cosas que señaló una revisión, las tres ciertas
+
+1. ⚠️ **Un fallo de Firestore dejaba la portada vacía diez minutos.** Si la consulta
+   fallaba, se devolvía un **200 con cero platos** y `max-age=600`: un parpadeo de la base
+   de datos vaciaba la portada para todo el que entrase en ese rato, y para el rastreador.
+   Ahora un fallo responde **`no-store`**.
+2. ⚠️ **El botón al pasar el puntero no llegaba al contraste mínimo.** Medido:
+   **2,84** en claro y **2,21** en oscuro, con 4,5 de mínimo. Ahora **5,69 y 10,50**.
+   *(En reposo ya estaba bien, 17,38: el rediseño lo había pasado a tinta sobre papel.)*
+3. ⚠️ **Solo 24 de los 59 platos eran alcanzables.** Los otros 35 seguían tan huérfanos
+   como antes de que existiera la portada, porque **ninguna ficha enlaza a otra**. Ahora
+   se listan **los 59**. Cuando el catálogo crezca habrá que paginar.
+
+**Lo que esa revisión apuntó y NO se cambió**, con su motivo: que la petición de reseña
+vaya al `lifecycleScope` significa que, si alguien sale del perfil justo mientras Play
+responde, el diálogo puede salir en la pantalla siguiente. Es verdad — pero atarlo a la
+pantalla lo cancelaría casi siempre, que es el fallo que ya se corrigió una vez. El
+diálogo lo pinta Play por encima de lo que haya, así que molesta poco.
 
 ### ⚠️ LA RESEÑA SE PEDÍA EN EL PEOR MOMENTO (2026-11-29)
 
