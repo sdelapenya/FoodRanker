@@ -39,8 +39,18 @@
     ],
     "rewrites": [
       {
+        "source": "/sitemap.xml",
+        "function": {
+          "functionId": "sitemap",
+          "region": "europe-west1"
+        }
+      },
+      {
         "source": "/plate/**",
-        "destination": "/open.html"
+        "function": {
+          "functionId": "paginaPlato",
+          "region": "europe-west1"
+        }
       },
       {
         "source": "/user/**",

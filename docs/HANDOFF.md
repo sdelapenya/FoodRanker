@@ -54,6 +54,77 @@ El 2026-08-04 se mergeó una rama del servidor que divergía 13 commits (10 conf
 
 ## LO SIGUIENTE (retomar aquí)
 
+### 🚀 EL CANAL GRATUITO QUE ESTABA APAGADO (2026-11-29)
+
+**Las URLs compartidas no vendían nada y Google no indexaba ni un plato.** Comprobado
+pidiendo la URL de un plato real:
+
+```
+ANTES                                   AHORA
+<title>FoodRanker</title>               <title>Arroz illa — Arrocería ... · Peníscola</title>
+og:title = "FoodRanker"                 og:title = el plato, el local y la ciudad
+og:image = NO EXISTE                    og:image = su foto de Cloudinary
+                                        + JSON-LD de Review con la nota
+```
+
+⚠️ **El `open.html` SÍ personalizaba el texto, pero con JavaScript.** Y los rastreadores
+—WhatsApp, Google— **no ejecutan JavaScript para leer los `og:`**. Por eso parecía
+resuelto y no lo estaba. Las cuatro rutas devolvían la misma página.
+
+Rompía dos cosas a la vez:
+
+1. **Compartir**, que ya estaba en la app: quien recibía el enlace veía "FoodRanker" sin
+   foto ni nombre del plato. Nadie pulsa eso.
+2. **Google**: 59 platos con foto propia, nota y local, y para el buscador **una sola
+   página**. Nadie busca "FoodRanker"; sí "mejores nachos en Alcázar de San Juan".
+
+**Lo que se hizo**, en `functions/src/paginaPlato.ts` (fichero aparte para no engordar más
+`index.ts`):
+
+| | |
+|---|---|
+| `paginaPlato` | sirve `/plate/**` con el HTML ya montado en el servidor |
+| `sitemap` | sirve `/sitemap.xml` — **59 URLs en vivo** |
+| `hosting/public/robots.txt` | apunta al sitemap y deja fuera `/user/` e `/invite/` |
+
+⚠️ **El sitemap no es un extra: sin él esto solo arregla compartir.** Nadie enlaza a
+`foodranker.web.app` desde fuera, así que un rastreador no tiene por dónde descubrir las
+URLs. Se genera al vuelo y no como fichero estático porque un estático se queda viejo en
+cuanto alguien publica y nadie se acuerda de regenerarlo.
+
+**Tres decisiones que conviene no deshacer sin pensarlo:**
+
+- **El nombre de quien sube el plato NO sale.** Es coherente con haber cerrado la lectura
+  pública de Firestore el mismo día: el contenido es público, las personas no. Verificado
+  en la página en vivo: **0 menciones** de `addedByUserName`.
+- **Solo se publica lo `approved` y por debajo del umbral de denuncias**, el mismo
+  criterio que `soloPublicos()`. Un plato rechazado no debe acabar en Google. Lo que no
+  pasa el filtro cae en la página genérica **con `X-Robots-Tag: noindex`**.
+- **Todo lo que viene de un usuario pasa por `esc()`.** `name` y `restaurantName` los
+  escribe gente: sin escapar, un plato llamado `"><script>` sería inyección en una página
+  pública. Probado con un plato así: sale `&lt;test&gt;`.
+
+⚠️ **Trampa que se evitó por poco:** `paginaPlato.ts` no puede llamar a
+`admin.firestore()` a nivel de módulo. Los `import` se evalúan **antes** del cuerpo de
+`index.ts`, donde está el `initializeApp()`, así que reventaría al desplegar. Por eso
+`db()` es una función.
+
+⚠️ **Y una del emulador, que costó un rato:** el de Functions **cachea el código y
+reinicia Firestore por su cuenta**. Dos veces pareció un fallo del código —datos que
+desaparecían, un arreglo que no se aplicaba— y las dos era el emulador. **Sembrar justo
+antes de cada petición, y reiniciar entero para comprobar un cambio.**
+
+Producción: **20 funciones, y el código tiene 20.**
+
+#### Lo que falta para que esto dé fruto
+
+1. **Dar de alta el sitio en Google Search Console** y enviarle el sitemap. Sin eso Google
+   puede tardar semanas en pasar. Es gratis y es lo único que queda por hacer a mano.
+2. **Que la v30 comparta la URL del plato**, no una genérica — comprobar qué enlace genera
+   hoy `ShareManager`.
+3. Medir dentro de unas semanas: si entra tráfico por buscador, esto funciona.
+
+
 ### 🔴 LOS DATOS DE LOS USUARIOS ESTABAN PUBLICOS — CERRADO (2026-11-29)
 
 **Hasta hoy, cualquiera sin cuenta podia descargarse los datos de tus usuarios.** No es

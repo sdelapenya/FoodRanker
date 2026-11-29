@@ -1,0 +1,17 @@
+# Las paginas de plato (/plate/**) las sirve la funcion `paginaPlato`, con su titulo, su
+# foto y su nota. Son las unicas que vale la pena indexar: cada una es contenido propio.
+#
+# /user/ e /invite/ se dejan fuera a proposito. No publican nada (devuelven la pagina
+# generica), asi que indexarlas solo llenaria Google de copias de la misma pagina vacia
+# compitiendo entre si y con la ficha de Play. La funcion ya las marca `noindex`; esto lo
+# dice antes, para que el rastreador no gaste la visita.
+#
+# Un fichero estatico aqui gana al rewrite `**`: Firebase Hosting sirve lo que existe en
+# `public/` antes de reescribir nada.
+
+User-agent: *
+Allow: /plate/
+Disallow: /user/
+Disallow: /invite/
+
+Sitemap: https://foodranker.web.app/sitemap.xml

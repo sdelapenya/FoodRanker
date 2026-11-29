@@ -32,6 +32,12 @@ const CLOUDINARY_API_SECRET = defineSecret("CLOUDINARY_API_SECRET");
 
 admin.initializeApp();
 
+// La pagina publica de un plato. Va al final del fichero en cuanto a lectura, pero el
+// re-export tiene que estar aqui para que el CLI la despliegue. Su modulo NO toca
+// `admin.firestore()` al cargarse, justo porque esto se evalua antes que la linea de
+// arriba (ver el comentario de `db()` alli).
+export { paginaPlato, sitemap } from "./paginaPlato";
+
 setGlobalOptions({ region: "europe-west1", maxInstances: 10 });
 
 let _visionClient: ImageAnnotatorClient | null = null;
