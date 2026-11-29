@@ -99,6 +99,30 @@ Firebase lo serviría antes que el rewrite y la portada nueva no se vería nunca
 La portada va además **la primera del sitemap y con `priority` 1.0** — son 60 URLs ahora:
 es contenido propio y la única página que enlaza a las demás.
 
+#### Y luego se rehízo el diseño, con el logo de verdad
+
+El primer intento salió con **un fallo visible a simple vista**: la nota de cada tarjeta
+era *una pastilla naranja sin texto*. La clase `.nota` ya existía para la ficha de plato
+—pastilla de fondo naranja con texto blanco— y al reutilizarla cambiando solo el color
+del texto a naranja, quedaba **naranja sobre naranja**. El mismo fallo de contraste que se
+había arreglado esa misma mañana en la app. Ahora la rejilla usa su propia clase
+`.puntos`, y el color es `--acento-texto` (#C2410C), no el naranja de marca.
+
+⚠️ **Y un acento grave dentro de un comentario del CSS rompió la compilación**, porque la
+plantilla entera vive en un template literal y un acento grave lo cierra. El error salía
+en otra línea (`Property 'nota' does not exist on type 'string'`), lejos de la causa.
+
+**El logo es el oficial, el mismo de la ficha de Play**: `ic_launcher-playstore.png`
+copiado a `hosting/public/logo.png`. Sale en la cabecera, en el hero, como favicon, como
+apple-touch-icon y como `og:image` por defecto —antes compartir la portada no enseñaba
+ninguna imagen—.
+
+⚠️ **La cabecera no es solo estética: el logo enlaza a la portada desde CADA página de
+plato**, y cada ficha lleva además un *"Ver más platos"*. Son ~118 enlaces internos más,
+en los dos sentidos, que es exactamente lo que faltaba.
+
+**Visto en pantalla**, en Chrome dentro del emulador, no solo en el HTML.
+
 ### ⚠️ LA RESEÑA SE PEDÍA EN EL PEOR MOMENTO (2026-11-29)
 
 **Lo encontró una revisión y tenía razón.** El disparador estaba al publicar, y
