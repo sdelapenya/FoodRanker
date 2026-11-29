@@ -1,11 +1,12 @@
 // Reintenta la limpieza de las cuentas que se borraron a medias.
 //
-// Contexto: `deleteUserAccount` (functions/src/index.ts) borra en siete pasos. Los cinco
+// Contexto: `deleteUserAccount` (functions/src/index.ts) borra en ocho pasos. Los seis
 // primeros son datos asociados (valoraciones, platos, comentarios, follows, guardados,
-// colecciones, denuncias, entradas de liga, avisos) y corren best-effort: si uno falla, se
-// apunta y se sigue. Eso es deliberado — los pasos 6 y 7, que borran el perfil y la cuenta
-// de Firebase Auth, son los que exige Google Play, y un fallo al limpiar valoraciones no
-// puede dejar la cuenta viva. El precio es que pueden quedar datos huérfanos.
+// colecciones, denuncias, entradas de liga, avisos, bloqueos y dispositivos) y corren
+// best-effort: si uno falla, se apunta y se sigue. Eso es deliberado — los pasos 7 y 8, que
+// borran el perfil y la cuenta de Firebase Auth, son los que exige Google Play, y un fallo
+// al limpiar valoraciones no puede dejar la cuenta viva. El precio es que pueden quedar
+// datos huérfanos.
 //
 // Desde el 2026-11-18 esos fallos quedan anotados en `borradosIncompletos/{uid}`, con la
 // lista de pasos que no salieron. Este script los relee y los vuelve a ejecutar. El
@@ -92,6 +93,34 @@ function pasosPara(uid) {
       await db.collection("notifications").doc(uid).delete();
       return items.size;
     },
+    // ⚠️ Esto repite lo que hace `limpiarBloqueosDeUsuario` en index.ts, y no por gusto:
+    // este script inicializa Admin con sus propias credenciales, asi que importar
+    // `lib/index.js` dispararia un segundo `initializeApp`. Las dos copias tienen que
+    // cambiar a la vez — lo vigila `tools/rules/check_pasos_borrado.py`, que compara las
+    // etiquetas de los dos ficheros.
+    "bloqueos y sus espejos": async () => {
+      const mios = db.collection("users").doc(uid);
+      let n = 0;
+      // Cada bloqueo vive en DOS sitios y el de enfrente cuelga de un perfil que sigue
+      // existiendo: si solo se limpia el propio, al otro le queda una entrada de una
+      // cuenta que ya no existe y que no puede quitar nadie.
+      const bloqueados = await mios.collection("bloqueados").get();
+      for (const d of bloqueados.docs) {
+        await db.collection("users").doc(d.id).collection("bloqueadoPor").doc(uid).delete();
+        n++;
+      }
+      const bloqueadoPor = await mios.collection("bloqueadoPor").get();
+      for (const d of bloqueadoPor.docs) {
+        await db.collection("users").doc(d.id).collection("bloqueados").doc(uid).delete();
+        n++;
+      }
+      n += await deleteQueryBatch(mios.collection("bloqueados"));
+      n += await deleteQueryBatch(mios.collection("bloqueadoPor"));
+      return n;
+    },
+    // Tokens FCM: dato personal, asi que esto es lo que no puede quedarse sin reintentar.
+    "dispositivos": () =>
+      deleteQueryBatch(db.collection("users").doc(uid).collection("dispositivos")),
   };
 }
 

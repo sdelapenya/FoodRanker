@@ -2322,6 +2322,18 @@ export async function limpiarBloqueosDeUsuario(uid: string): Promise<void> {
 }
 
 /**
+ * Borra los tokens FCM de un usuario: `users/{uid}/dispositivos`.
+ *
+ * Una linea, pero va aparte por lo mismo que `limpiarBloqueosDeUsuario`: **para poder
+ * probarla**. Es la parte de datos personales del borrado de cuenta, y era justo la que
+ * no cubria ninguna prueba. No es Cloud Function; el CLI solo despliega los exports con
+ * `__endpoint`.
+ */
+export async function borrarDispositivosDeUsuario(uid: string): Promise<void> {
+  await deleteQueryBatch(db.collection("users").doc(uid).collection("dispositivos"));
+}
+
+/**
  * Devuelve al autor el XP que se le concedió por un plato que acaba de borrarse.
  *
  * Sin esto, publicar y borrar en bucle era farming de XP: los 50 por publicar y los 5
@@ -2792,8 +2804,7 @@ export const deleteUserAccount = onCall(
     // 6-bis. Los tokens de este usuario. Aparte del paso anterior para que un fallo al
     // reconciliar bloqueos no deje los tokens sin borrar, que es la parte de datos
     // personales.
-    await step("dispositivos", () =>
-      deleteQueryBatch(db.collection("users").doc(uid).collection("dispositivos")));
+    await step("dispositivos", () => borrarDispositivosDeUsuario(uid));
 
     // Antes de tocar la cuenta de Auth, dejar constancia de lo que no se pudo limpiar.
     // Va primero porque después del paso 7 ya no hay a quién preguntarle: el uid deja de

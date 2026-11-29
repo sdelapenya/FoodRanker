@@ -91,6 +91,33 @@ reconciliación de espejos caen exactamente los 2 casos del espejo y los otros 7
 verde. Incluye dos casos de **montaje** —que A tenga de verdad a B bloqueado antes de
 empezar— porque sin ellos un verde podría venir de que no había nada que borrar.
 
+#### ⚠️ Y el arreglo traía su propio hueco, que encontró Codex
+
+**Los dos pasos nuevos no estaban en `retryDeletions.js`.** Las etiquetas de texto son lo
+ÚNICO que une `deleteUserAccount` con su herramienta de recuperación: si un paso falla, se
+anota la etiqueta en `borradosIncompletos` y el script la busca en su mapa. Sin ella, ese
+borrado a medias **no se puede recuperar** — y uno de los dos que faltaban era
+`dispositivos`, o sea los tokens.
+
+> ⚠️ **Lo llamativo: el propio script avisaba de esto por escrito.** *"Las etiquetas son
+> la clave que une este script con la función: si allí se renombra un paso y aquí no, ese
+> paso dejará de reintentarse en silencio."* Se añadieron dos pasos y nadie lo leyó.
+> **Un aviso en un comentario no basta, así que ahora lo comprueba una máquina:**
+> `tools/rules/check_pasos_borrado.py` compara las etiquetas de los dos ficheros y falla
+> si no cuadran. Visto fallar quitando `dispositivos` del script: lo detecta y sale con 1.
+
+⚠️ **La duplicación entre los dos ficheros no se puede evitar**: `retryDeletions.js`
+arranca Admin con credenciales propias, así que importar `lib/index.js` dispararía un
+segundo `initializeApp`. De ahí que haga falta el comprobador.
+
+**También tenía razón en que la prueba no cubría el token.** Ejercitaba solo el helper de
+bloqueos, así que el paso de `dispositivos` —la parte de dato personal— no la tocaba
+nadie. Se extrajo `borrarDispositivosDeUsuario` para poder probarla y la suite pasa de 9 a
+**12 casos**, vista fallar también en ese.
+
+⚠️ **Lo que sigue sin cubrirse, dicho claro:** la prueba ejercita las dos piezas, **no el
+callable `deleteUserAccount` entero**, y el borrado de la cuenta de Auth no se prueba.
+
 #### Por qué el 3 era más grave de lo que parecía
 
 No es solo basura invisible. `dispositivos` guarda **tokens FCM**, que son identificadores

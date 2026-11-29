@@ -15,6 +15,14 @@
  * Por eso la prueba mira SIEMPRE los dos perfiles. Comprobar solo el del borrado habria
  * dado verde con el fallo dentro.
  *
+ * ## Que NO cubre
+ *
+ * Ejercita las dos piezas de limpieza (`limpiarBloqueosDeUsuario` y
+ * `borrarDispositivosDeUsuario`), **no el callable `deleteUserAccount` entero**: eso
+ * pediria tambien el emulador de Functions y de Auth, y el borrado de la cuenta de Auth
+ * no se prueba aqui. Que los pasos del callable y los del script de reintentos sigan
+ * cuadrando lo vigila `tools/rules/check_pasos_borrado.py`.
+ *
  * ## Como se usa
  *
  *   export JAVA_HOME='C:\\Users\\User\\.jdks\\ms-21.0.9'   # ruta Windows, no POSIX
@@ -107,6 +115,14 @@ async function main() {
   // Y que no se haya llevado por delante lo de los demas.
   anota("el dispositivo de B sigue intacto", await hay(QUE_SE_QUEDA, "dispositivos", "instalacion2"));
   anota("el perfil de C sigue existiendo", (await usuario(TERCERO).get()).exists);
+
+  // Los tokens, que son la parte de DATO PERSONAL. Van en su propio paso de
+  // `deleteUserAccount`, asi que hay que ejercitarlos aparte: probar solo el helper de
+  // bloqueos dejaba el token sin cubrir, y es lo que el borrado promete eliminar.
+  anota("montaje: A tenia un token guardado", await hay(QUE_SE_VA, "dispositivos", "instalacion1"));
+  await fns.borrarDispositivosDeUsuario(QUE_SE_VA);
+  anota("a A se le borra el token FCM", !(await hay(QUE_SE_VA, "dispositivos", "instalacion1")));
+  anota("y el de B sigue sin tocarse", await hay(QUE_SE_QUEDA, "dispositivos", "instalacion2"));
 
   // Un usuario sin bloqueos no debe reventar.
   await fns.limpiarBloqueosDeUsuario(TERCERO);
