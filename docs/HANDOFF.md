@@ -152,8 +152,16 @@ Producción: **20 funciones, y el código tiene 20.**
 
 #### Lo que falta para que esto dé fruto
 
-1. **Dar de alta el sitio en Google Search Console** y enviarle el sitemap. Sin eso Google
-   puede tardar semanas en pasar. Es gratis y es lo único que queda por hacer a mano.
+1. **Google Search Console.** La propiedad `https://foodranker.web.app/` se da de alta con
+   el método **Archivo HTML**, que es el mejor aquí: el token va en el NOMBRE del fichero,
+   así que no hay que descargar nada ni tocar el DNS.
+   ⚠️ **`hosting/public/googleb1d5f3243314fcfa.html` NO SE BORRA NUNCA.** Google revalida
+   la propiedad cada cierto tiempo y si el fichero no está, la pierdes y con ella el
+   sitemap. Está versionado a propósito para que no desaparezca en un despliegue.
+   ⚠️ Funciona porque **Firebase Hosting sirve lo que existe en `public/` antes de aplicar
+   el rewrite `**`**, igual que con `robots.txt`. Si alguien cambia esa regla, revisar
+   esto. Comprobado en vivo: HTTP 200 con el contenido correcto.
+   Después: **Sitemaps → añadir `sitemap.xml`**.
 2. ~~Que la v30 comparta la URL del plato~~ — ✅ **ya lo hace, comprobado.**
    `buildShareText` usa `DeepLinks.plate(id)`, que es
    `https://foodranker.web.app/plate/{id}`: **justo la URL que ahora sirve la función**.
