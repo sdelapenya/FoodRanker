@@ -123,6 +123,31 @@ en los dos sentidos, que es exactamente lo que faltaba.
 
 **Visto en pantalla**, en Chrome dentro del emulador, no solo en el HTML.
 
+#### Y después, un rediseño editorial para que no parezca una plantilla
+
+Sergio pidió que no pareciera hecha por IA. Lo que delata eso, buscando referencias, es
+siempre lo mismo: **minimalismo de plantilla** — todo centrado, tarjetas idénticas, la
+fuente del sistema y sombras blandas por todas partes. La versión anterior tenía las
+cuatro cosas. La tendencia real va por lo **editorial**: tipografía con criterio y
+composición con jerarquía.
+
+| | |
+|---|---|
+| **Tipografía** | **Fraunces** (serif de display, cálida) para titulares y nombres de plato + **Inter** para el cuerpo. Una pareja elegida, no la de por defecto |
+| **Composición** | el titular grande **alineado a la izquierda**, no un bloque centrado. Segunda línea en cursiva y en color |
+| **Rejilla** | **NO es uniforme**: los tres primeros ocupan el doble. Una cuadrícula de 24 celdas iguales es justo lo que delata una plantilla |
+| **El puesto va numerado** | tiene sentido en algo llamado FoodRanker, y es un elemento con significado en vez de decorativo |
+| **Color** | fondo **hueso cálido** en vez de blanco puro, tinta `#11122E` (la del logo) y botón en tinta, no en naranja |
+| **Detalles** | `font-variant-numeric: tabular-nums` en las notas, `text-wrap: balance` en el titular, radios pequeños (4-6 px) en vez de 16 px en todo |
+
+⚠️ **Dos tropiezos del montaje, los dos del mismo tipo:** `.map((d) => {` aparece **dos
+veces** en el fichero (sitemap y portada), así que un reemplazo a ciegas fallaba; y el
+emulador abortó una vez con *"Cannot determine backend specification. Timeout after
+10000"* sin que el código tuviera nada — reiniciarlo bastó.
+
+**Visto en Chrome, otra vez:** el titular, los tres destacados con foto apaisada y la
+rejilla numerada.
+
 ### ⚠️ LA RESEÑA SE PEDÍA EN EL PEOR MOMENTO (2026-11-29)
 
 **Lo encontró una revisión y tenía razón.** El disparador estaba al publicar, y

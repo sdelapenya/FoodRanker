@@ -121,112 +121,152 @@ ${o.imagen ? `<meta property="og:image" content="${esc(o.imagen)}">
 <meta name="twitter:title" content="${esc(o.titulo)}">
 <meta name="twitter:description" content="${esc(o.descripcion)}">
 ${o.jsonLd ? `<script type="application/ld+json">${o.jsonLd}</script>` : ""}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-  /* Paleta. El naranja de marca sobre blanco se queda en 2,84 de contraste, asi que el
-     texto naranja usa SIEMPRE --acento-texto, que es el tono oscuro. El claro queda para
-     fondos y para el tema oscuro, donde si se lee. Es el mismo criterio que la app. */
+  /* TIPOGRAFIA. Fraunces (serif de display, calida) para los titulares y los nombres de
+     plato; Inter para todo lo demas. Es una pareja elegida, no la de por defecto: el
+     aspecto "plantilla generica" viene casi siempre de resolverlo todo con la fuente del
+     sistema y centrarlo todo. Aqui manda la tipografia y la composicion va alineada a la
+     izquierda, como una revista.
+
+     COLOR. El marino del propio logo (#11122E) para el texto y un hueso calido de fondo,
+     en vez de blanco puro: da menos aspecto de plantilla y sienta mejor a las fotos de
+     comida. El naranja de marca NO se usa nunca para texto sobre claro -- 2,84 de
+     contraste --, para eso esta --acento-texto. */
   :root{
-    --naranja:#FF6B35; --naranja-oscuro:#E85520; --acento-texto:#C2410C;
-    --marino:#11122E;
-    --fondo:#FFFFFF; --superficie:#FFFFFF; --texto:#11122E; --suave:#5C5C6B;
-    --borde:#E8E8EF; --sombra:0 1px 2px rgba(17,18,46,.05), 0 8px 24px rgba(17,18,46,.06);
+    --naranja:#FF6B35; --naranja-oscuro:#E85520; --acento-texto:#B4380B;
+    --tinta:#11122E; --tinta-suave:#5A5B6E;
+    --fondo:#FBF9F6; --superficie:#FFFFFF; --borde:#E7E3DC;
   }
   @media (prefers-color-scheme: dark){
     :root:not([data-theme="light"]){
-      --acento-texto:#FF8C5A;
-      --fondo:#0E0F1A; --superficie:#171826; --texto:#F2F2F7; --suave:#9A9AA8;
-      --borde:#262736; --sombra:0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25);
+      --acento-texto:#FF9163;
+      --tinta:#F4F2EF; --tinta-suave:#A2A1AE;
+      --fondo:#0D0E16; --superficie:#161721; --borde:#262736;
     }
   }
   *{box-sizing:border-box}
   html{-webkit-text-size-adjust:100%}
   body{
-    margin:0; background:var(--fondo); color:var(--texto);
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
-    line-height:1.55; -webkit-font-smoothing:antialiased;
+    margin:0; background:var(--fondo); color:var(--tinta);
+    font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    font-size:16px; line-height:1.6; -webkit-font-smoothing:antialiased;
   }
   a{color:var(--acento-texto)}
+  h1,h2,h3{font-family:Fraunces,Georgia,"Times New Roman",serif; font-weight:700}
 
-  /* Cabecera comun. Ademas de dar identidad, el logo enlaza a la portada desde CADA
-     pagina de plato: son 59 enlaces internos mas, que es justo lo que le faltaba al
-     sitio cuando Search Console dijo "no se ha detectado ninguna pagina de referencia". */
-  .cabecera{
-    border-bottom:1px solid var(--borde); background:var(--fondo);
-    position:sticky; top:0; z-index:10;
-  }
+  /* Cabecera. Una linea fina, sin sombra ni fondo flotante: la sombra en todo es otro de
+     los tics que hacen que una pagina parezca salida de una plantilla. */
+  .cabecera{border-bottom:1px solid var(--borde)}
   .cabecera .dentro{
-    max-width:960px; margin:0 auto; padding:12px 20px;
-    display:flex; align-items:center; gap:10px;
+    max-width:1020px; margin:0 auto; padding:14px 22px;
+    display:flex; align-items:center; justify-content:space-between; gap:14px;
   }
-  .marca{display:flex; align-items:center; gap:10px; text-decoration:none; color:var(--texto)}
-  .marca img{width:32px; height:32px; border-radius:8px; display:block}
-  .marca span{font-weight:800; font-size:17px; letter-spacing:-.02em}
+  .marca{display:flex; align-items:center; gap:9px; text-decoration:none; color:var(--tinta)}
+  .marca img{width:30px; height:30px; border-radius:7px; display:block}
+  .marca span{font-family:Fraunces,Georgia,serif; font-weight:700; font-size:18px; letter-spacing:-.01em}
+  .cabecera .cta{
+    font-size:14px; font-weight:600; text-decoration:none; color:var(--tinta);
+    border:1px solid var(--borde); padding:7px 14px; border-radius:8px;
+  }
+  .cabecera .cta:hover{border-color:var(--acento-texto); color:var(--acento-texto)}
 
-  .envoltorio{max-width:960px; margin:0 auto; padding:0 20px 56px}
-  .estrecho{max-width:560px; margin:0 auto}
+  .envoltorio{max-width:1020px; margin:0 auto; padding:0 22px 72px}
+  .estrecho{max-width:620px}
 
-  /* Portada */
-  .hero{text-align:center; padding:48px 0 8px}
-  .hero img.sello{width:96px; height:96px; border-radius:24px; box-shadow:var(--sombra)}
-  h1{font-size:34px; line-height:1.15; letter-spacing:-.03em; margin:22px 0 10px}
-  .lema{font-size:18px; font-weight:600; margin:0 0 14px}
-  .about{color:var(--suave); font-size:16px; margin:0 auto 26px; max-width:520px}
+  /* Portada: titular a la izquierda y grande, no un bloque centrado. */
+  .hero{padding:64px 0 10px; max-width:760px}
+  .hero h1{
+    font-size:clamp(38px,7vw,68px); line-height:1.02; letter-spacing:-.035em;
+    margin:0 0 20px; text-wrap:balance;
+  }
+  .hero h1 em{font-style:italic; color:var(--acento-texto)}
+  .hero .about{
+    color:var(--tinta-suave); font-size:clamp(16px,2.1vw,19px); margin:0 0 30px; max-width:580px;
+  }
   .btn{
-    display:inline-block; padding:14px 26px; border-radius:12px; text-decoration:none;
-    font-weight:700; font-size:16px; background:var(--naranja); color:#fff;
-    box-shadow:var(--sombra); border:none;
+    display:inline-block; padding:14px 26px; border-radius:10px; text-decoration:none;
+    font-weight:600; font-size:16px; background:var(--tinta); color:var(--fondo);
   }
-  .btn:hover{background:var(--naranja-oscuro)}
+  .btn:hover{background:var(--acento-texto); color:#fff}
 
-  h2{font-size:21px; letter-spacing:-.02em; margin:44px 0 4px}
-  .sub{color:var(--suave); font-size:14px; margin:0 0 20px}
-
-  .rejilla{display:grid; grid-template-columns:repeat(auto-fill,minmax(168px,1fr)); gap:18px}
-  .plato{
-    display:flex; flex-direction:column; text-decoration:none; color:inherit;
-    background:var(--superficie); border:1px solid var(--borde); border-radius:16px;
-    overflow:hidden; box-shadow:var(--sombra); transition:transform .15s ease;
+  .titular-seccion{
+    display:flex; align-items:baseline; justify-content:space-between; gap:16px;
+    border-top:1px solid var(--borde); margin-top:56px; padding-top:22px; flex-wrap:wrap;
   }
-  .plato:hover{transform:translateY(-2px)}
-  .plato img{width:100%; aspect-ratio:1/1; object-fit:cover; display:block; background:var(--borde)}
-  .plato .info{padding:12px 13px 14px; display:flex; flex-direction:column; gap:5px; flex:1}
-  .plato h3{font-size:14px; line-height:1.3; margin:0; font-weight:700}
-  .plato p{font-size:12px; color:var(--suave); margin:0; line-height:1.4}
-  .plato .puntos{font-size:13px; font-weight:800; color:var(--acento-texto); margin-top:auto; padding-top:4px}
+  .titular-seccion h2{font-size:clamp(23px,3.4vw,31px); letter-spacing:-.025em; margin:0}
+  .titular-seccion .sub{color:var(--tinta-suave); font-size:14px; margin:0}
+
+  /* La rejilla no es uniforme a proposito: los tres primeros ocupan el doble. Una
+     cuadricula de 24 celdas identicas es justo lo que delata una plantilla; un ranking
+     de verdad tiene jerarquia, y el puesto va numerado porque la app se llama asi. */
+  .rejilla{display:grid; grid-template-columns:repeat(6,1fr); gap:24px 20px; margin-top:26px}
+  .plato{grid-column:span 2; display:flex; flex-direction:column; text-decoration:none; color:inherit}
+  .plato.destacado{grid-column:span 3}
+  .marco{position:relative; overflow:hidden; border-radius:4px; background:var(--borde)}
+  .plato img{width:100%; aspect-ratio:1/1; object-fit:cover; display:block; transition:transform .5s ease}
+  .plato.destacado img{aspect-ratio:4/3}
+  .plato:hover img{transform:scale(1.035)}
+  .puesto{
+    position:absolute; left:0; top:0; background:var(--fondo); color:var(--tinta);
+    font-family:Fraunces,Georgia,serif; font-weight:700; font-size:15px;
+    min-width:34px; height:30px; display:flex; align-items:center; justify-content:center;
+    border-bottom-right-radius:4px; font-variant-numeric:tabular-nums;
+  }
+  .plato h3{
+    font-size:17px; line-height:1.25; letter-spacing:-.015em; margin:12px 0 3px;
+  }
+  .plato.destacado h3{font-size:20px}
+  .plato .local{font-size:13px; color:var(--tinta-suave); margin:0}
+  .plato .puntos{
+    font-size:13px; font-weight:600; color:var(--acento-texto); margin-top:6px;
+    font-variant-numeric:tabular-nums; letter-spacing:.01em;
+  }
 
   /* Ficha de plato */
-  .ficha{padding:28px 0 0}
+  .ficha{padding:34px 0 0}
   .ficha .foto{
-    width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:18px;
-    display:block; margin-bottom:22px; background:var(--borde); box-shadow:var(--sombra);
+    width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:6px;
+    display:block; margin-bottom:26px; background:var(--borde);
   }
-  .ficha h1{font-size:27px; margin:0 0 10px}
-  .donde{color:var(--suave); font-size:16px; margin:0 0 16px}
+  .ficha h1{font-size:clamp(27px,4.6vw,38px); line-height:1.08; letter-spacing:-.03em; margin:0 0 12px}
+  .donde{color:var(--tinta-suave); font-size:16px; margin:0 0 18px}
   .nota{
-    display:inline-block; background:var(--naranja); color:#fff; font-weight:800;
-    font-size:17px; padding:8px 16px; border-radius:999px; margin-bottom:22px;
+    display:inline-block; border:1px solid var(--acento-texto); color:var(--acento-texto);
+    font-weight:600; font-size:15px; padding:7px 15px; border-radius:999px;
+    margin-bottom:24px; font-variant-numeric:tabular-nums;
   }
-  .ficha p.texto{color:var(--suave); font-size:15px; margin:0 0 26px}
-  .acciones{display:flex; flex-wrap:wrap; gap:10px; margin-bottom:8px}
+  .ficha p.texto{color:var(--tinta-suave); font-size:16px; margin:0 0 28px; max-width:520px}
+  .acciones{display:flex; flex-wrap:wrap; gap:12px}
   .btn-sec{
-    display:inline-block; padding:14px 22px; border-radius:12px; text-decoration:none;
-    font-weight:700; font-size:15px; color:var(--acento-texto);
-    border:1.5px solid var(--borde); background:transparent;
+    display:inline-block; padding:14px 22px; border-radius:10px; text-decoration:none;
+    font-weight:600; font-size:15px; color:var(--tinta); border:1px solid var(--borde);
   }
+  .btn-sec:hover{border-color:var(--acento-texto); color:var(--acento-texto)}
 
   .links{
-    border-top:1px solid var(--borde); margin-top:46px; padding-top:22px;
-    display:flex; flex-wrap:wrap; gap:8px 20px; justify-content:center;
+    border-top:1px solid var(--borde); margin-top:60px; padding-top:22px;
+    display:flex; flex-wrap:wrap; gap:8px 22px;
   }
-  .links a{color:var(--suave); text-decoration:none; font-size:14px}
-  .links a:hover{color:var(--acento-texto); text-decoration:underline}
-  footer{margin-top:16px; text-align:center; font-size:13px; color:var(--suave)}
-  footer a{color:var(--suave)}
+  .links a{color:var(--tinta-suave); text-decoration:none; font-size:14px}
+  .links a:hover{color:var(--acento-texto)}
+  footer{margin-top:14px; font-size:13px; color:var(--tinta-suave)}
+  footer a{color:var(--tinta-suave)}
 
-  @media (max-width:420px){
-    h1{font-size:28px}
-    .hero{padding:32px 0 4px}
-    .rejilla{grid-template-columns:repeat(auto-fill,minmax(145px,1fr)); gap:14px}
+  /* En movil la rejilla baja a dos columnas y el destacado ocupa la fila entera. */
+  @media (max-width:720px){
+    .rejilla{grid-template-columns:repeat(4,1fr); gap:20px 16px}
+    .plato.destacado{grid-column:span 4}
+    .plato.destacado img{aspect-ratio:16/10}
+    .hero{padding:44px 0 6px}
+  }
+  @media (max-width:430px){
+    .rejilla{grid-template-columns:repeat(2,1fr)}
+    .plato{grid-column:span 1}
+    .plato.destacado{grid-column:span 2}
+    .plato h3{font-size:16px}
   }
 </style>
 </head>
@@ -234,9 +274,10 @@ ${o.jsonLd ? `<script type="application/ld+json">${o.jsonLd}</script>` : ""}
 <header class="cabecera">
   <div class="dentro">
     <a class="marca" href="/">
-      <img src="/logo.png" alt="" width="32" height="32">
+      <img src="/logo.png" alt="" width="30" height="30">
       <span>FoodRanker</span>
     </a>
+    <a class="cta" href="${PLAY}">${o.lang === "es" ? "Descargar" : "Get the app"}</a>
   </div>
 </header>
 <div class="envoltorio${o.ancho ? "" : " estrecho"}">
@@ -466,7 +507,7 @@ export const paginaInicio = onRequest(
     const T = es ? {
       titulo: "FoodRanker: qué pedir en cada restaurante",
       desc: "Rankings de platos concretos, puntuados por quien se los ha comido. Mira los mejor valorados y descubre qué pedir.",
-      lema: "Rankings de platos hechos por quien se los come.",
+      titular: "No preguntes si el sitio es bueno.<br><em>Pregunta qué pedir.</em>",
       sobre: "Google Maps ya te dice si un restaurante es bueno. FoodRanker responde la otra pregunta: qué pedir cuando ya estás sentado. Cada plato se puntúa por separado, con su foto y el sitio donde te lo sirvieron.",
       mejores: "Los platos mejor valorados",
       subMejores: "Puntuados por quien se los ha comido, plato a plato.",
@@ -478,7 +519,7 @@ export const paginaInicio = onRequest(
     } : {
       titulo: "FoodRanker: what to order at any restaurant",
       desc: "Rankings of individual dishes, rated by the people who ate them. See the best rated ones and find out what to order.",
-      lema: "Dish rankings made by the people who eat them.",
+      titular: "Don't ask if the place is good.<br><em>Ask what to order.</em>",
       sobre: "Google Maps already tells you whether a restaurant is good. FoodRanker answers the other question: what to order once you are sitting down. Every dish is rated on its own, with its photo and the place that served it.",
       mejores: "Best rated dishes",
       subMejores: "Rated by the people who actually ate them, dish by dish.",
@@ -508,7 +549,7 @@ export const paginaInicio = onRequest(
 
       const filas = snap.docs
         .filter((d) => ((d.get("reportCount") as number) || 0) < UMBRAL_DENUNCIAS)
-        .map((d) => {
+        .map((d, i) => {
           const nombre = String(d.get("name") || "");
           const local = String(d.get("restaurantName") || "");
           const ciudad = String(d.get("city") || "");
@@ -517,19 +558,22 @@ export const paginaInicio = onRequest(
           const donde = [local, ciudad].filter(Boolean).join(" · ");
           const etqVotos = votos === 1 ? T.voto : T.votos;
           // Sin `addedByUserName`: lo publico es el plato, no quien lo subio.
-          return `    <a class="plato" href="/plate/${esc(encodeURIComponent(d.id))}">
-${img ? `      <img src="${esc(img)}" alt="${esc(nombre)}" loading="lazy">` : ""}
-      <div class="info">
-        <h3>${esc(nombre)}</h3>
-${donde ? `        <p>${esc(donde)}</p>` : ""}
-        <span class="puntos">&#9733; ${esc(nota(d.get("averageScore"), es))} · ${votos} ${etqVotos}</span>
+          return `    <a class="plato${i < 3 ? " destacado" : ""}" href="/plate/${esc(encodeURIComponent(d.id))}">
+      <div class="marco">
+        <span class="puesto">${i + 1}</span>
+${img ? `        <img src="${esc(img)}" alt="${esc(nombre)}" loading="lazy">` : ""}
       </div>
+      <h3>${esc(nombre)}</h3>
+${donde ? `      <p class="local">${esc(donde)}</p>` : ""}
+      <span class="puntos">${esc(nota(d.get("averageScore"), es))} · ${votos} ${etqVotos}</span>
     </a>`;
         });
 
       listado = filas.length > 0
-        ? `  <h2>${T.mejores}</h2>
-  <p class="sub">${T.subMejores}</p>
+        ? `  <div class="titular-seccion">
+    <h2>${T.mejores}</h2>
+    <p class="sub">${T.subMejores}</p>
+  </div>
   <div class="rejilla">
 ${filas.join("\n")}
   </div>`
@@ -550,8 +594,9 @@ ${filas.join("\n")}
       ancho: true,
       tipo: "website",
       cuerpo: `  <section class="hero">
-    <img class="sello" src="/logo.png" alt="FoodRanker" width="96" height="96">
-    <h1>${T.lema}</h1>
+    <!-- Sin esc(): el titular es texto nuestro, fijo en este fichero, y lleva un <br> y
+         un <em> a proposito. No viene de ningun usuario. -->
+    <h1>${T.titular}</h1>
     <p class="about">${T.sobre}</p>
     <a class="btn" href="${PLAY}">${T.boton}</a>
   </section>
