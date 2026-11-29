@@ -170,11 +170,19 @@ numerada.
    como antes de que existiera la portada, porque **ninguna ficha enlaza a otra**. Ahora
    se listan **los 59**. Cuando el catálogo crezca habrá que paginar.
 
-**Lo que esa revisión apuntó y NO se cambió**, con su motivo: que la petición de reseña
-vaya al `lifecycleScope` significa que, si alguien sale del perfil justo mientras Play
-responde, el diálogo puede salir en la pantalla siguiente. Es verdad — pero atarlo a la
-pantalla lo cancelaría casi siempre, que es el fallo que ya se corrigió una vez. El
-diálogo lo pinta Play por encima de lo que haya, así que molesta poco.
+⚠️ **Y lo que se dijo que NO se iba a cambiar, acabó cambiándose: el argumento era de
+otro momento.** Se defendió dejar la reseña atada solo al `lifecycleScope` con que atarla
+a la pantalla "la cancelaría casi siempre" — **y eso valía para el flujo ANTERIOR**, donde
+se pedía al publicar y la app navegaba al feed acto seguido. Desde que el disparo está en
+el perfil, **abrir el perfil no navega a ninguna parte**: el usuario se queda ahí, así que
+comprobar la pantalla no cancela nada. El razonamiento se arrastró de un diseño al otro
+sin revisarlo.
+
+Ahora `pideSiProcede` recibe un `sigueEnLaPantalla` y **vuelve a preguntar DESPUÉS de que
+Play conteste**, no solo antes. ⚠️ **No vale mirar el ciclo de vida de la Activity:** la
+navegación es Compose dentro de la MISMA Activity, así que sigue `RESUMED` aunque la
+pantalla haya cambiado. Lo decide la composición del perfil con un `DisposableEffect`,
+que es quien sabe si sigue viva.
 
 ### ⚠️ LA RESEÑA SE PEDÍA EN EL PEOR MOMENTO (2026-11-29)
 

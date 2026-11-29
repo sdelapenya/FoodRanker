@@ -122,10 +122,16 @@ object GestorDeResenas {
      * Por eso va al `lifecycleScope` de la Activity, que sobrevive al cambio de pantalla
      * y muere con ella.
      */
-    fun pideSiProcedeDesde(context: Context, platosAprobados: Int) {
+    fun pideSiProcedeDesde(
+        context: Context,
+        platosAprobados: Int,
+        sigueEnLaPantalla: () -> Boolean = { true }
+    ) {
         val activity = activityDe(context) ?: return
         val owner = activity as? androidx.lifecycle.LifecycleOwner ?: return
-        owner.lifecycleScope.launch { pideSiProcede(activity, platosAprobados) }
+        owner.lifecycleScope.launch {
+            pideSiProcede(activity, platosAprobados, sigueEnLaPantalla)
+        }
     }
 
     /**
@@ -157,12 +163,28 @@ object GestorDeResenas {
      * despues, un fallo a mitad dejaria el contador sin tocar y volveria a intentarlo en
      * cada publicacion. Mas vale perder una peticion que resultar pesado.
      */
-    suspend fun pideSiProcede(activity: Activity, platosAprobados: Int) {
+    suspend fun pideSiProcede(
+        activity: Activity,
+        platosAprobados: Int,
+        sigueEnLaPantalla: () -> Boolean = { true }
+    ) {
         if (!toca(activity, platosAprobados)) return
         prefs(activity).edit().putLong(KEY_ULTIMA, System.currentTimeMillis()).apply()
         try {
             val manager = ReviewManagerFactory.create(activity)
             val info = manager.requestReview()
+            // ⚠️ Se vuelve a preguntar DESPUES de que Play conteste, no solo antes. Entre
+            // la peticion y la respuesta el usuario puede haberse ido del perfil, y el
+            // dialogo le saldria encima de otra pantalla, sin que venga a cuento.
+            //
+            // No vale mirar el ciclo de vida de la Activity: la navegacion es Compose
+            // dentro de la MISMA Activity, asi que sigue RESUMED aunque la pantalla haya
+            // cambiado. Por eso lo decide quien llama, que es quien sabe si su
+            // composicion sigue viva.
+            if (!sigueEnLaPantalla()) {
+                Log.d(TAG, "La pantalla ya no esta: no se enseña la reseña")
+                return
+            }
             manager.launchReview(activity, info)
         } catch (e: Exception) {
             // Sin Play Services, sin red, cuota agotada... da igual: no se le dice nada al

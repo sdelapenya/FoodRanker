@@ -161,12 +161,22 @@ fun ProfileScreen(
     // Se filtra por `status` y no se usa `uiState.plates.size`: el perfil propio enseña
     // también los pendientes a propósito (para que tu plato recién subido no parezca
     // perdido), así que contar la lista entera volvería a meter los no aprobados.
+    //
+    // El `enPantalla` es para que el diálogo no salga encima de otra pantalla: la
+    // petición a Play tarda, y en ese rato el usuario puede haberse ido del perfil.
+    // Mirar el ciclo de vida de la Activity no sirve —la navegación es Compose dentro de
+    // la misma Activity—, así que lo decide esta composición, que sabe si sigue viva.
+    val enPantalla = remember { mutableStateOf(true) }
+    DisposableEffect(Unit) { onDispose { enPantalla.value = false } }
+
     LaunchedEffect(uiState.isOwnProfile, uiState.plates) {
         if (!uiState.isOwnProfile) return@LaunchedEffect
         val aprobados = uiState.plates.count {
             it.status == com.app.foodranker.data.model.PlateStatus.APPROVED
         }
-        com.app.foodranker.utils.GestorDeResenas.pideSiProcedeDesde(context, aprobados)
+        com.app.foodranker.utils.GestorDeResenas.pideSiProcedeDesde(context, aprobados) {
+            enPantalla.value
+        }
     }
 
     // El estado de la lista vive AQUI, no dentro del contenido, porque la barra superior
