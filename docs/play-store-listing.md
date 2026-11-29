@@ -28,13 +28,13 @@ Las cuentas están comprobadas (`tools/i18n/check_listing.py`).
 ### Nombre
 
 ```
-FoodRanker
+FoodRanker: qué pedir aquí
 ```
 
 ### Descripción breve
 
 ```
-Descubre, puntúa y comparte los mejores platos del mundo, plato a plato.
+Qué pedir en cada restaurante: rankings de platos valorados por quien los come.
 ```
 
 ### Descripción completa
@@ -70,13 +70,13 @@ Entra con tu cuenta de Google o con tu correo y una contraseña, y empieza a con
 ### Nombre
 
 ```
-FoodRanker
+FoodRanker: what to order
 ```
 
 ### Descripción breve
 
 ```
-Discover, rate and share the best dishes in the world, one plate at a time.
+What to order at any restaurant: dish rankings from the people who ate them.
 ```
 
 ### Descripción completa
@@ -114,10 +114,19 @@ variantes en este texto: favourite → favorite y catalogue → catalog. Hay que
 igualmente: si en-US se queda vacío, Play sirve el del idioma por defecto, que es el
 castellano.
 
+⚠️ **La descripción breve va abajo explícita.** Antes solo estaba el "idéntico a en-GB",
+y quien rellenase la consola siguiendo este documento se la dejaba vacía sin notarlo.
+
 ### Nombre
 
 ```
-FoodRanker
+FoodRanker: what to order
+```
+
+### Descripción breve
+
+```
+What to order at any restaurant: dish rankings from the people who ate them.
 ```
 
 ### Descripción completa
