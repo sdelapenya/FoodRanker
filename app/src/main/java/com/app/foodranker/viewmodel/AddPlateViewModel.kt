@@ -298,7 +298,7 @@ class AddPlateViewModel @Inject constructor(
                     }
                     if (todayCount >= maxDaily) {
                         _state.value = AddPlateState.Error(
-                            appContext.getString(R.string.vm_daily_limit, maxDaily)
+                            appContext.resources.getQuantityString(R.plurals.vm_daily_limit, maxDaily, maxDaily)
                         )
                         return@launch
                     }

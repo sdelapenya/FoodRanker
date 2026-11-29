@@ -70,7 +70,10 @@
     <string name="offline_short">Offline</string>
     <string name="mission_title">Daily mission</string>
     <string name="mission_progress">%1$d of %2$d votes · +%3$d XP today</string>
-    <string name="mission_cta">Rate %1$d dishes today and climb the league</string>
+    <plurals name="mission_cta">
+        <item quantity="one">Rate %1$d dish today and climb the league</item>
+        <item quantity="other">Rate %1$d dishes today and climb the league</item>
+    </plurals>
     <string name="league_ends_in">League ends in</string>
     <string name="league_resets_monday">The weekly league restarts every Monday</string>
     <string name="ranking_updates_live">The ranking updates with every vote</string>
@@ -357,7 +360,10 @@
     <string name="ntf_comment_text">%1$s commented on %2$s: %3$s</string>
     <string name="ntf_follow">%1$s started following you</string>
     <string name="ntf_new_plate">%1$s posted %2$s</string>
-    <string name="ntf_new_plates">%1$s posted %2$d new dishes</string>
+    <plurals name="ntf_new_plates">
+        <item quantity="one">%1$s posted %2$d new dish</item>
+        <item quantity="other">%1$s posted %2$d new dishes</item>
+    </plurals>
     <string name="ntf_level_up">You reached %1$s</string>
     <string name="ntf_badge">Achievement unlocked: %1$s</string>
     <string name="ntf_league_win">You won the weekly league 🥇</string>
@@ -556,7 +562,10 @@
     <string name="vm_pick_restaurant">Pick the restaurant first</string>
     <string name="vm_name_required">The dish name is required</string>
     <string name="vm_name_invalid">That dish name is not valid</string>
-    <string name="vm_daily_limit">You have reached the limit of %1$d dishes per day</string>
+    <plurals name="vm_daily_limit">
+        <item quantity="one">You have reached the limit of %1$d dish per day</item>
+        <item quantity="other">You have reached the limit of %1$d dishes per day</item>
+    </plurals>
     <string name="vm_photo_required">The photo is required</string>
     <string name="vm_unsaved">Removed from saved</string>
     <string name="vm_saved">🔖 Saved to your collection</string>

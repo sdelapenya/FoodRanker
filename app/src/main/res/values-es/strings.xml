@@ -69,7 +69,11 @@
     <string name="offline_short">Sin conexión</string>
     <string name="mission_title">Misión diaria</string>
     <string name="mission_progress">%1$d de %2$d votos · +%3$d XP hoy</string>
-    <string name="mission_cta">Vota %1$d platos hoy y sube en la liga</string>
+    <plurals name="mission_cta">
+        <item quantity="one">Vota %1$d plato hoy y sube en la liga</item>
+        <item quantity="other">Vota %1$d platos hoy y sube en la liga</item>
+        <item quantity="many">Vota %1$d platos hoy y sube en la liga</item>
+    </plurals>
     <string name="league_ends_in">La liga acaba en</string>
     <string name="league_resets_monday">La liga semanal reinicia cada lunes</string>
     <string name="ranking_updates_live">El ranking se actualiza con cada voto</string>
@@ -361,7 +365,11 @@
     <string name="ntf_comment_text">%1$s ha comentado %2$s: %3$s</string>
     <string name="ntf_follow">%1$s ha empezado a seguirte</string>
     <string name="ntf_new_plate">%1$s ha publicado %2$s</string>
-    <string name="ntf_new_plates">%1$s ha publicado %2$d platos nuevos</string>
+    <plurals name="ntf_new_plates">
+        <item quantity="one">%1$s ha publicado %2$d plato nuevo</item>
+        <item quantity="other">%1$s ha publicado %2$d platos nuevos</item>
+        <item quantity="many">%1$s ha publicado %2$d platos nuevos</item>
+    </plurals>
     <string name="ntf_level_up">Has subido a %1$s</string>
     <string name="ntf_badge">Logro desbloqueado: %1$s</string>
     <string name="ntf_league_win">Ganaste la liga semanal 🥇</string>
@@ -561,7 +569,11 @@
     <string name="vm_pick_restaurant">Elige primero el restaurante</string>
     <string name="vm_name_required">El nombre del plato es obligatorio</string>
     <string name="vm_name_invalid">Ese nombre de plato no es válido</string>
-    <string name="vm_daily_limit">Has alcanzado el límite de %1$d platos por día</string>
+    <plurals name="vm_daily_limit">
+        <item quantity="one">Has alcanzado el límite de %1$d plato por día</item>
+        <item quantity="other">Has alcanzado el límite de %1$d platos por día</item>
+        <item quantity="many">Has alcanzado el límite de %1$d platos por día</item>
+    </plurals>
     <string name="vm_photo_required">La foto es obligatoria</string>
     <string name="vm_unsaved">Eliminado de guardados</string>
     <string name="vm_saved">🔖 Guardado en tu colección</string>

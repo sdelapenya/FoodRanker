@@ -54,6 +54,107 @@ El 2026-08-04 se mergeó una rama del servidor que divergía 13 commits (10 conf
 
 ## LO SIGUIENTE (retomar aquí)
 
+### 🔴 LOS DATOS DE LOS USUARIOS ESTABAN PUBLICOS — CERRADO (2026-11-29)
+
+**Hasta hoy, cualquiera sin cuenta podia descargarse los datos de tus usuarios.** No es
+una sospecha: se comprobo por REST con la clave de API que viaja dentro del APK.
+
+```
+ANTES                                    DESPUES
+plates  -> LEIDO  (addedByUserName,      plates  -> PERMISSION_DENIED
+           latitude, longitude,          ratings -> PERMISSION_DENIED
+           restaurantName, createdAt,    venues  -> PERMISSION_DENIED
+           likedByUsers)                 users   -> PERMISSION_DENIED
+ratings -> LEIDO  (userName, userId)
+users   -> PERMISSION_DENIED
+```
+
+⚠️ **Proteger `users` no servia de nada.** El nombre de cada persona estaba duplicado en
+`plates` (`addedByUserName`) y en `ratings` (`userName`), **junto a las coordenadas GPS
+del sitio y la fecha**. Juntando las dos colecciones se reconstruia donde y cuando come
+cada usuario, con su nombre real. Y `likedByUsers` publicaba ademas quien dio like a que.
+
+**Antes de cerrarlo se verifico que no rompia nada**, porque un `allow read` suele estar
+abierto por algo:
+
+| | |
+|---|---|
+| modo invitado / login anonimo | **no existe** en la app |
+| onboarding y splash | **no leen Firestore** |
+| deep links | comprueban `isLoggedIn` antes de navegar |
+| `hosting/public/open.html` | solo redirige, no lee datos |
+| Cloud Functions | Admin SDK, se salta las reglas |
+
+**Y despues se verifico en la app real**, no solo en las reglas: feed y detalle de plato
+cargando con foto, local, ciudad, nota y votos.
+
+`tools/rules/check_bloqueo.py` pasa de 24 a **30 casos**: los 3 DENY sin cuenta **con su
+control en ALLOW detras**, porque sin el control los tres pasarian igual si alguien
+rompiera la regla de forma que denegase siempre. Visto fallar devolviendo `ratings` a
+`if true`.
+
+⚠️ **Lo que esto NO arregla:** un usuario registrado cualquiera sigue pudiendo recorrer
+todo. Es inherente a que el ranking sea publico. Si algun dia se quiere cerrar de verdad,
+hay que **sacar `userName`/`addedByUserName` de esos documentos** y resolverlos desde
+`users` — eso ya es cambio de modelo y migracion de datos.
+
+### 🟡 EL RANKING NO ESTA RANKEANDO (2026-11-29)
+
+Medido en produccion, y pesa mas que cualquier bug de esta lista:
+
+| | |
+|---|---|
+| platos con **un solo voto** | **51 de 59** (86 %) |
+| nota media | **8,95** — 17 platos con 9,5 o mas |
+| perfiles que han publicado | **6 de 15** |
+| perfiles que han votado | **6 de 15** |
+| reparto de platos por autor | **37**, 8, 6, 4, 3, 1 |
+
+Un ranking donde el 86 % de las entradas tiene una sola opinion no ordena nada, y con una
+media de 8,95 la escala no discrimina: si casi todo saca un 9, la nota no ayuda a elegir
+—que es justo lo que promete la ficha—. Y **un usuario tiene el 63 % de los platos**.
+
+**No es un fallo de codigo y no tiene arreglo tecnico.** Queda escrito porque cualquier
+plan de captacion choca con esto antes que con la distribucion.
+
+### ✅ LINT Y PLURALES (2026-11-29)
+
+`lintRelease`: **0 errores, 75 avisos**, y 39 de los 75 son estilo de Gradle. Los que
+podian importar se miraron uno a uno y **cuatro son falsos positivos**:
+
+- **`Typos` "Vision"** — es *Google Cloud Vision*, nombre de producto.
+- **`StaticFieldLeak`** en `RemoteConfigManager` — `FirebaseRemoteConfig` guarda el
+  contexto de **aplicacion**, no una Activity. No hay fuga.
+- **`CredentialManagerMisuse`** — pide tratar `NoCredentialException` por su nombre, y el
+  codigo tiene un `catch (Exception)` que **cae al navegador**. Es mejor que lo que pide
+  el lint: sin cuentas en el movil el usuario entra igual.
+- **`notif_league_b_other`** como plural — es un **ordinal** ("Terminaste 1º" es correcto).
+
+⚠️ **Y uno que parecia real y no lo era: `ntf_days_ago`.** Se llego a escribir en un
+informe que mostraba *"hace 1 días"*. **Es falso**: hay un `if (d == 1L)` con un string
+aparte, `ntf_day_ago`. El lint lo marca por la forma, no por el resultado.
+
+Convertidas a plurales las **3 que de verdad no tenian manejo**: `ntf_new_plates`,
+`mission_cta` y `vm_daily_limit`. La importante es la primera — `plateCount` **empieza en
+1**, asi que *"ha publicado 1 platos nuevos"* era el caso **mas comun**, no el raro.
+
+### ✅ LO QUE SE REVISO Y ESTA BIEN (2026-11-29)
+
+No todo son hallazgos, y conviene no volver a mirarlo sin motivo:
+
+- **Integridad de datos impecable**: 59/59 platos aprobados, con `rankingScore` y
+  `venueId`; **0 contadores `totalRatings` descuadrados**, 0 valoraciones huerfanas,
+  0 perfiles con nivel incoherente con su XP, 0 sin nombre.
+- **Codigo**: un solo `catch` vacio en toda la app, **cero `runBlocking`**, ninguna
+  consulta sin `limit` sobre colecciones que crecen, feed paginado con `startAfter`.
+- **Manifest**: 5 permisos y todos justificables, `allowBackup="false"`, sin cleartext, un
+  solo componente exportado. Sube fotos **sin pedir permiso de camara**.
+
+⚠️ **Latente, no roto:** `soloPublicos()` filtra en el cliente **despues** del `limit`, asi
+que una pagina puede devolver menos elementos de los pedidos. Hoy no pasa (59 aprobados,
+0 denunciados); se despertara cuando empiece a haber moderacion.
+
+
 ### 📋 PENDIENTES ABIERTOS, tras revisar el informe de Codex (2026-11-28)
 
 **Codex acierta en casi todo. Verificado uno a uno contra el código, no dado por bueno.**

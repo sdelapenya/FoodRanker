@@ -97,7 +97,7 @@ fun DiscoverScreen(
     // Los textos se leen FUERA del remember: su lambda no es componible y ahí no se puede
     // resolver un recurso. Van como claves para que la lista se rehaga si cambia el idioma.
     val tickerRanking = stringResource(R.string.ranking_updates_live)
-    val tickerVotar = stringResource(R.string.mission_cta, uiState.dailyMissionGoal)
+    val tickerVotar = pluralStringResource(R.plurals.mission_cta, uiState.dailyMissionGoal, uiState.dailyMissionGoal)
     // Prometía un badge que no existe (ver LeagueScreen). Se sustituye por algo cierto.
     val tickerLiga = stringResource(R.string.league_resets_monday)
     val tickerRecord = stringResource(R.string.ticker_city_record)

@@ -32,6 +32,7 @@ import com.app.foodranker.viewmodel.NotificationsViewModel
 import java.text.SimpleDateFormat
 import java.util.*
 import java.util.concurrent.TimeUnit
+import androidx.compose.ui.res.pluralStringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -212,7 +213,7 @@ private fun buildAnnotatedText(n: FoodNotification): String {
         "follow" -> stringResource(R.string.ntf_follow, n.fromUserName)
         // El contador se acumula durante el día aunque solo suene el primero.
         "new_plate" -> if (n.plateCount > 1)
-            stringResource(R.string.ntf_new_plates, n.fromUserName, n.plateCount)
+            pluralStringResource(R.plurals.ntf_new_plates, n.plateCount, n.fromUserName, n.plateCount)
         else
             stringResource(R.string.ntf_new_plate, n.fromUserName, plato)
         // El nombre del nivel y del logro los resuelve RewardManager, no el texto que mandó

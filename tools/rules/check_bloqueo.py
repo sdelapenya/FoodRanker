@@ -245,6 +245,28 @@ CASOS = [
           "resource": {"data": plato(BU, 0, [])}},
          [existe(RUTA_A_B, False), existe(RUTA_B_A, True)], "ALLOW",
          previo=plato(BU, 1, [A])),
+
+    # ── lectura SIN cuenta ────────────────────────────────────────────────────
+    # Hasta el 2026-11-29 estas tres colecciones eran `allow read: if true`, y se
+    # comprobo que cualquiera podia descargarlas por REST con la clave del APK y sin
+    # autenticarse. `plates` lleva addedByUserName, latitude, longitude y likedByUsers;
+    # `ratings` lleva userName y userId. Juntando las dos salia donde y cuando come cada
+    # persona, con su nombre -- y daba igual que `users` exigiera sesion.
+    #
+    # Los tres casos de DENY van con su control en ALLOW justo detras: sin el, estos
+    # pasarian igual si alguien rompiera la regla de forma que denegase SIEMPRE.
+    caso("sin cuenta NO se pueden leer los platos",
+         {"path": PLATO, "method": "get"}, [], "DENY"),
+    caso("con cuenta si  (control del anterior)",
+         {"path": PLATO, "method": "get", "auth": auth(A)}, [], "ALLOW"),
+    caso("sin cuenta NO se pueden leer las valoraciones",
+         {"path": RUTA_VAL, "method": "get"}, [], "DENY"),
+    caso("con cuenta si  (control del anterior)",
+         {"path": RUTA_VAL, "method": "get", "auth": auth(A)}, [], "ALLOW"),
+    caso("sin cuenta NO se pueden leer los locales",
+         {"path": B + "/venues/v1", "method": "get"}, [], "DENY"),
+    caso("con cuenta si  (control del anterior)",
+         {"path": B + "/venues/v1", "method": "get", "auth": auth(A)}, [], "ALLOW"),
 ]
 
 

@@ -213,13 +213,31 @@ service cloud.firestore {
     // ven todos los usuarios, así que si fuera escribible desde la app cualquiera
     // podría renombrar un local para toda la comunidad. Ver docs/VENUES.md.
     match /venues/{venueId} {
-      allow read: if true;
+      // Aqui no hay datos personales --son locales--, pero se cierra igual: la app
+      // siempre los lee con sesion, asi que abrirlo solo servia para que un tercero se
+      // llevase el catalogo de locales gratis, y las lecturas las paga el proyecto.
+      allow read: if isSignedIn();
       allow write: if false;
     }
 
     // ── PLATES ─────────────────────────────────────────────────
     match /plates/{plateId} {
-      allow read: if true;
+      // ⚠️ `isSignedIn()` y no `true`. Hasta el 2026-11-29 esto era lectura ABIERTA, y
+      // con la clave de API que viaja dentro del APK cualquiera podia descargarse la
+      // coleccion entera por REST sin tener cuenta. Comprobado, no supuesto.
+      //
+      // Lo que quedaba expuesto no era solo el ranking: `plates` lleva
+      // `addedByUserName`, `latitude`, `longitude`, `restaurantName`, `createdAt` y
+      // `likedByUsers`, y `ratings` lleva `userName` y `userId`. Juntando las dos se
+      // reconstruye donde y cuando ha comido cada persona, con su nombre. Proteger
+      // `users` con `isSignedIn()` no servia de nada mientras el nombre y la posicion
+      // estuvieran publicados aqui al lado.
+      //
+      // No rompe nada, verificado antes de tocarlo: la app no tiene modo invitado ni
+      // login anonimo, el onboarding y el splash no leen Firestore, los deep links
+      // comprueban `isLoggedIn` antes de navegar, `hosting/public/open.html` solo
+      // redirige y las Cloud Functions van por Admin SDK, que se salta las reglas.
+      allow read: if isSignedIn();
 
       allow create: if isSignedIn()
                     && request.resource.data.addedByUserId == request.auth.uid
@@ -316,7 +334,8 @@ service cloud.firestore {
     // un paso posterior, cuando las instalaciones hayan rotado — hacerlo antes deja sin poder
     // valorar a quien no haya actualizado.
     match /ratings/{ratingId} {
-      allow read: if true;
+      // Ver la nota de `plates`: esto publicaba `userName` y `userId` sin autenticar.
+      allow read: if isSignedIn();
       // ID determinista plateId_userId: un usuario solo puede valorar un plato una vez
       allow create: if isSignedIn()
                     && request.resource.data.userId == request.auth.uid
