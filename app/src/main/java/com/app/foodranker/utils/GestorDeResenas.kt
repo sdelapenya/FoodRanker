@@ -22,14 +22,30 @@ import com.google.android.play.core.ktx.requestReview
  * Con ~11 personas con la app puesta, que cinco dejen una reseña cambia la ficha de "sin
  * valoraciones" a tener nota. Es lo mas barato que se puede hacer por la visibilidad.
  *
+ * ## Cuando se pide, y por que ahi
+ *
+ * **Al abrir el perfil propio teniendo ya 2 o mas platos APROBADOS.**
+ *
+ * ⚠️ El primer intento fue pedirla al publicar, y estaba mal: `AddPlateState.Success` se
+ * emite al GUARDAR, y el plato nace con `status = PENDING`. La moderacion puede
+ * rechazarlo despues, asi que se habria pedido valorar la app por algo que todavia podia
+ * fallar. En el perfil, en cambio, los platos que se cuentan ya estan aprobados.
+ *
  * ## Por que la API de Play y no un enlace a la ficha
  *
- * Porque **las politicas de Play lo exigen**. En concreto prohiben:
+ * Porque este flujo es **automatico**, y para eso la guia de Play pide esta API y
+ * prohibe expresamente:
  *
  *   - Preguntar antes ("¿te gusta la app?") para enseñar el dialogo solo a quien diga
  *     que si. Eso es filtrar opiniones y es motivo de retirada.
- *   - Un boton de "Valoranos" que dispare este flujo. El dialogo lo decide Google.
+ *   - Disparar este dialogo desde un boton, porque la cuota puede impedir que aparezca
+ *     y el usuario se queda sin saber por que no pasa nada.
  *   - Insistir o premiar por valorar.
+ *
+ * ⚠️ Matiz, porque es facil pasarse al resumirlo: lo prohibido es que un boton dispare
+ * ESTE dialogo. **Un boton de "Valorar la app" si esta permitido** — lo que la guia
+ * recomienda entonces es abrir la ficha de Play Store, no este flujo. Aqui no hay boton
+ * porque no hace falta, no porque esa opcion este vetada.
  *
  * Asi que esto se llama solo, tras un buen momento, y nunca se le ofrece al usuario como
  * una accion que pueda pulsar.
@@ -50,18 +66,23 @@ object GestorDeResenas {
 
     private const val TAG = "GestorDeResenas"
     private const val PREFS = "foodranker_prefs"
-    private const val KEY_PLATOS = "resena_platos_publicados"
     private const val KEY_ULTIMA = "resena_ultima_peticion"
 
     /**
-     * Platos que hay que publicar antes de pedir nada.
+     * Platos **aprobados** que hace falta tener antes de pedir nada.
      *
-     * No es al primero a proposito: alguien que acaba de subir su primer plato todavia no
+     * No es con uno a proposito: alguien que acaba de subir su primer plato todavia no
      * sabe si la app le sirve, y la opinion de quien no ha vuelto no es la que interesa.
      */
     private const val PLATOS_MINIMO = 2
 
-    /** Margen entre peticiones. Google ya limita por su cuenta; esto es por educacion. */
+    /**
+     * Margen entre peticiones. Google ya limita por su cuenta; esto es por educacion.
+     *
+     * ⚠️ Se guarda en las preferencias del movil, asi que la espera es **por dispositivo
+     * y no por cuenta**: si dos personas usan la misma instalacion, comparten el margen.
+     * Es lo correcto aqui, porque la cuota de Google tambien va por dispositivo.
+     */
     private const val DIAS_ENTRE_PETICIONES = 60L
     private const val MS_POR_DIA = 24L * 60 * 60 * 1000
 
@@ -101,16 +122,10 @@ object GestorDeResenas {
      * Por eso va al `lifecycleScope` de la Activity, que sobrevive al cambio de pantalla
      * y muere con ella.
      */
-    fun pideSiProcedeDesde(context: Context) {
+    fun pideSiProcedeDesde(context: Context, platosAprobados: Int) {
         val activity = activityDe(context) ?: return
         val owner = activity as? androidx.lifecycle.LifecycleOwner ?: return
-        owner.lifecycleScope.launch { pideSiProcede(activity) }
-    }
-
-    /** Se llama al publicar un plato con exito. Solo cuenta; no enseña nada. */
-    fun registraPlatoPublicado(context: Context) {
-        val p = prefs(context)
-        p.edit().putInt(KEY_PLATOS, p.getInt(KEY_PLATOS, 0) + 1).apply()
+        owner.lifecycleScope.launch { pideSiProcede(activity, platosAprobados) }
     }
 
     /**
@@ -122,20 +137,18 @@ object GestorDeResenas {
      *
      * @param ultimaMs 0 si no se ha pedido nunca.
      */
-    internal fun debePedirse(platosPublicados: Int, ultimaMs: Long, ahoraMs: Long): Boolean {
-        if (platosPublicados < PLATOS_MINIMO) return false
+    internal fun debePedirse(platosAprobados: Int, ultimaMs: Long, ahoraMs: Long): Boolean {
+        if (platosAprobados < PLATOS_MINIMO) return false
         if (ultimaMs <= 0L) return true
         return ahoraMs - ultimaMs >= DIAS_ENTRE_PETICIONES * MS_POR_DIA
     }
 
-    private fun toca(context: Context): Boolean {
-        val p = prefs(context)
-        return debePedirse(
-            platosPublicados = p.getInt(KEY_PLATOS, 0),
-            ultimaMs = p.getLong(KEY_ULTIMA, 0L),
+    private fun toca(context: Context, platosAprobados: Int): Boolean =
+        debePedirse(
+            platosAprobados = platosAprobados,
+            ultimaMs = prefs(context).getLong(KEY_ULTIMA, 0L),
             ahoraMs = System.currentTimeMillis()
         )
-    }
 
     /**
      * Lanza el flujo de reseña si procede. Suspende, y **nunca lanza**.
@@ -144,8 +157,8 @@ object GestorDeResenas {
      * despues, un fallo a mitad dejaria el contador sin tocar y volveria a intentarlo en
      * cada publicacion. Mas vale perder una peticion que resultar pesado.
      */
-    suspend fun pideSiProcede(activity: Activity) {
-        if (!toca(activity)) return
+    suspend fun pideSiProcede(activity: Activity, platosAprobados: Int) {
+        if (!toca(activity, platosAprobados)) return
         prefs(activity).edit().putLong(KEY_ULTIMA, System.currentTimeMillis()).apply()
         try {
             val manager = ReviewManagerFactory.create(activity)

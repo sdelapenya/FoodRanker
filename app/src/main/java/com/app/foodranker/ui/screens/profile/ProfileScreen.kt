@@ -154,6 +154,21 @@ fun ProfileScreen(
         viewModel.clearError()
     }
 
+    // Pedir la reseña aquí y no al publicar: `AddPlateState.Success` se emite al guardar
+    // y el plato nace PENDIENTE, así que la moderación aún puede tumbarlo. Estos ya están
+    // aprobados, o sea que son platos que de verdad salieron bien.
+    //
+    // Se filtra por `status` y no se usa `uiState.plates.size`: el perfil propio enseña
+    // también los pendientes a propósito (para que tu plato recién subido no parezca
+    // perdido), así que contar la lista entera volvería a meter los no aprobados.
+    LaunchedEffect(uiState.isOwnProfile, uiState.plates) {
+        if (!uiState.isOwnProfile) return@LaunchedEffect
+        val aprobados = uiState.plates.count {
+            it.status == com.app.foodranker.data.model.PlateStatus.APPROVED
+        }
+        com.app.foodranker.utils.GestorDeResenas.pideSiProcedeDesde(context, aprobados)
+    }
+
     // El estado de la lista vive AQUI, no dentro del contenido, porque la barra superior
     // tiene que saber si ya se ha bajado: se declara antes del Scaffold porque `topBar`
     // se evalua antes que el cuerpo.

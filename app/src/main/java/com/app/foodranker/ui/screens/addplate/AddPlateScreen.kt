@@ -119,16 +119,11 @@ fun AddPlateScreen(
     // Tras publicar: volver al feed sin interstitial (castigaba la acción más valiosa).
     LaunchedEffect(state) {
         if (state is AddPlateState.Success) {
-            // Publicar un plato es el mejor momento de la app para pedir una reseña: el
-            // usuario acaba de conseguir algo y le ha costado esfuerzo. El gestor decide
-            // si toca (no al primero, y con meses entre peticiones) y se calla si no.
-            //
-            // No suspende: la petición se va al `lifecycleScope` de la Activity, así que
-            // NO retrasa el `onSuccess()` de abajo. Si esperase aquí, una llamada lenta a
-            // Play dejaría al usuario mirando esta pantalla después de publicar —
-            // exactamente lo que se evitó al quitar de aquí el interstitial.
-            com.app.foodranker.utils.GestorDeResenas.registraPlatoPublicado(context)
-            com.app.foodranker.utils.GestorDeResenas.pideSiProcedeDesde(context)
+            // ⚠️ Aquí NO se pide la reseña, aunque fuera lo primero que se intentó.
+            // `Success` se emite al GUARDAR, y el plato nace con `status = PENDING`: la
+            // moderación puede rechazarlo después. Pedir valoración por algo que aún
+            // puede fallar es pedirla en el peor momento posible. Se pide desde el perfil
+            // propio, donde los platos que se cuentan ya están aprobados de verdad.
             onSuccess()
             viewModel.resetState()
         }

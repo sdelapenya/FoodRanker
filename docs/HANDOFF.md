@@ -54,6 +54,70 @@ El 2026-08-04 se mergeó una rama del servidor que divergía 13 commits (10 conf
 
 ## LO SIGUIENTE (retomar aquí)
 
+### ⏰ PARA MAÑANA (30 de noviembre de 2026) — INDEXACIÓN
+
+**Recordarle a Sergio estas dos, que hoy no se pudieron hacer:**
+
+1. **Search Console → Inspección de URL**, pegar una URL de plato y pulsar *Solicitar
+   indexación*. Hoy salió **"Cuota superada"** — el límite diario por propiedad es bajo y
+   en una recién verificada, más. Se reinicia cada día.
+   ```
+   https://foodranker.web.app/plate/ChIJ17p_qV9HoBIRTRSfEBcZuhk__arroz-illa
+   ```
+2. **Mirar el sitemap.** Si sigue en *"No se ha podido obtener"*, borrarlo y volver a
+   añadirlo.
+
+#### ⚠️ Lo que dijo la Inspección de URL, y es el dato importante del día
+
+```
+Página de referencia   No se ha detectado ninguna
+Último rastreo         N/D
+```
+
+**Google confirma por escrito que a las páginas de plato no les apunta ni un enlace.** No
+es que el sitemap falle: es que el sitemap es lo ÚNICO que las menciona, y una página sin
+enlaces entrantes se rastrea tarde y se posiciona poco.
+
+⚠️ **Y el "No se ha podido obtener" NO es un error nuestro**, comprobado entero: el
+sitemap da HTTP 200, el XML es válido con sus 59 URLs y su `lastmod`, **las 59 URLs
+responden 200**, la raíz es indexable, no hay redirecciones y el `robots.txt` lo permite.
+
+⚠️ **La hipótesis del arranque en frío del sitemap era FALSA.** Medido tras horas sin
+tráfico: **50 ms**. La CDN de Firebase sirve la copia cacheada y Googlebot ni despierta la
+función. *(Lo que sí tiene arranque en frío es `paginaPlato`: 2,5 s la primera, 0,1 s
+después. No es crítico, pero conviene saberlo.)*
+
+**Lo que queda por hacer y no depende de la cuota de Google:** que la portada liste los
+platos con enlaces, para que dejen de ser huérfanas. Hoy `index.html` solo tiene el logo,
+la frase y enlaces legales — y los únicos `<a>` salen del dominio.
+
+### ⚠️ LA RESEÑA SE PEDÍA EN EL PEOR MOMENTO (2026-11-29)
+
+**Lo encontró una revisión y tenía razón.** El disparador estaba al publicar, y
+`AddPlateState.Success` **se emite al GUARDAR**: el plato nace con `status = PENDING` y la
+moderación puede rechazarlo después. Se habría pedido valorar la app por algo que todavía
+podía salir mal — y a quien sube lo que la moderación tumba, precisamente.
+
+**Movido al perfil propio**, cuando el usuario tiene **2 o más platos APROBADOS**. Ahí la
+señal es real: son platos que salieron bien.
+
+⚠️ **Se cuenta filtrando por `status`, no con `uiState.plates.size`.** El perfil propio
+enseña también los pendientes a propósito —para que tu plato recién subido no parezca
+perdido—, así que contar la lista entera habría vuelto a meter los no aprobados por la
+puerta de atrás.
+
+⚠️ **Y una corrección al comentario del código, que exageraba la política de Play.** Decía
+que un botón de valorar está prohibido. Lo prohibido es que un botón dispare **este
+diálogo interno** (la cuota puede impedir que aparezca y el usuario se queda sin saber por
+qué no pasa nada). **Un botón de "Valorar la app" sí se puede**, y lo que la guía
+recomienda entonces es abrir la ficha de Play Store. Aquí no hay botón porque no hace
+falta, no porque esté vetado.
+
+**La espera de 60 días va en las preferencias del móvil, así que es por DISPOSITIVO y no
+por cuenta.** Dos personas en la misma instalación comparten el margen. Es lo correcto:
+la cuota de Google también va por dispositivo.
+
+
 ### 📊 LOS NÚMEROS DE PLAY, Y LA RESEÑA QUE NADIE PEDÍA (2026-11-29)
 
 **Las estadísticas de Play dicen que el problema es visibilidad, no conversión:**

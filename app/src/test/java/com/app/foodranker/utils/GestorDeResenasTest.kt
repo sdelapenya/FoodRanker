@@ -7,6 +7,11 @@ import org.junit.Test
 /**
  * El criterio para pedir una reseña.
  *
+ * ⚠️ El numero que entra son platos **APROBADOS**, no enviados. Es la correccion de un
+ * fallo real: al principio contaba publicaciones, y un plato se guarda como PENDIENTE —
+ * la moderacion puede rechazarlo despues, asi que se habria pedido valorar la app por
+ * algo que aun podia salir mal.
+ *
  * Es lo unico comprobable de [GestorDeResenas]: el dialogo lo decide y lo pinta Google,
  * la API no dice si se mostro ni si el usuario valoro, y no hay forma de verlo desde una
  * prueba. Lo que si puede estar mal es CUANDO se pide, y eso es lo que hay aqui.
@@ -20,18 +25,18 @@ class GestorDeResenasTest {
     private val AHORA = 1_800_000_000_000L   // un instante cualquiera, fijo
 
     @Test
-    fun `no se pide al primer plato publicado`() {
-        // Quien acaba de subir su primer plato aun no sabe si la app le sirve.
+    fun `no se pide con un solo plato aprobado`() {
+        // Quien solo tiene un plato aprobado aun no sabe si la app le sirve.
         assertFalse(GestorDeResenas.debePedirse(1, 0L, AHORA))
     }
 
     @Test
-    fun `no se pide sin haber publicado nada`() {
+    fun `no se pide sin ningun plato aprobado`() {
         assertFalse(GestorDeResenas.debePedirse(0, 0L, AHORA))
     }
 
     @Test
-    fun `se pide al segundo plato si no se pidio nunca`() {
+    fun `se pide con dos aprobados si no se pidio nunca`() {
         assertTrue(GestorDeResenas.debePedirse(2, 0L, AHORA))
     }
 
