@@ -120,8 +120,11 @@ Producción: **20 funciones, y el código tiene 20.**
 
 1. **Dar de alta el sitio en Google Search Console** y enviarle el sitemap. Sin eso Google
    puede tardar semanas en pasar. Es gratis y es lo único que queda por hacer a mano.
-2. **Que la v30 comparta la URL del plato**, no una genérica — comprobar qué enlace genera
-   hoy `ShareManager`.
+2. ~~Que la v30 comparta la URL del plato~~ — ✅ **ya lo hace, comprobado.**
+   `buildShareText` usa `DeepLinks.plate(id)`, que es
+   `https://foodranker.web.app/plate/{id}`: **justo la URL que ahora sirve la función**.
+   ⚠️ Eso significa que **esto funciona en las versiones YA INSTALADAS**, sin que nadie
+   actualice la app — el arreglo es de servidor y el cliente ya apuntaba bien.
 3. Medir dentro de unas semanas: si entra tráfico por buscador, esto funciona.
 
 
