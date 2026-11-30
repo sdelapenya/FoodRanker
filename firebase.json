@@ -46,13 +46,6 @@
         }
       },
       {
-        "source": "/sitemap.xml",
-        "function": {
-          "functionId": "sitemap",
-          "region": "europe-west1"
-        }
-      },
-      {
         "source": "/plate/**",
         "function": {
           "functionId": "paginaPlato",

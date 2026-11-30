@@ -397,13 +397,36 @@ Producción: **20 funciones, y el código tiene 20.**
    esto. Comprobado en vivo: HTTP 200 con el contenido correcto.
    Después: **Sitemaps → añadir `sitemap.xml`**.
 
-   ⚠️ **Search Console dijo "No se ha podido obtener" nada más enviarlo (2026-11-29), y
-   NO es un fallo.** Se comprobó todo y está correcto: Googlebot recibe **HTTP 200 en
+   ⚠️ **EL SITEMAP PASÓ A SER UN FICHERO ESTÁTICO (2026-11-30).** Ver abajo: la teoría de
+   que el "No se ha podido obtener" era temporal **resultó equivocada**.
+
+   ⚠️ Search Console dijo "No se ha podido obtener" nada más enviarlo (2026-11-29), y se
+   creyó que era temporal. Se comprobó todo y está correcto: Googlebot recibe **HTTP 200 en
    0,2 s** con `application/xml`, el XML está bien formado y con su espacio de nombres,
    **59 URLs todas con `lastmod`**, 9.359 bytes, y el `robots.txt` no lo bloquea.
    **La pista está en la columna "Última lectura", que sale VACÍA**: no es que fallara al
    leerlo, es que todavía no lo había leído. Ese estado es el que Search Console enseña
    por defecto las primeras horas.
+   ❌ **No lo era: más de 24 h después seguía igual, con *Última lectura* vacía y el tipo
+   en "Desconocido".** Google no lo había leído **ni una vez**, así que no era un estado
+   de transición.
+
+   ⚠️ **Y la medición que descartó el arranque en frío estaba mal hecha.** Se midieron
+   50 ms y se concluyó que la CDN lo servía siempre. Pero la respuesta trae
+   `X-Served-By: cache-toj` y `X-Country-Code: ES`: **eso era el nodo español sirviéndome
+   a mí**. Googlebot rastrea desde Estados Unidos, llega a un nodo sin nada cacheado y
+   ahí la petición **sí despierta la función** — medidos **3,9 s** en una primera
+   petición. *Medir desde España no dice nada sobre lo que ve Googlebot.*
+
+   ✅ **Solución aplicada: `hosting/public/sitemap.xml` estático**, generado por
+   `functions/scripts/generaSitemap.js`, y fuera el rewrite a la función. Ya no hay nada
+   que arrancar: tres peticiones esquivando la caché dan **0,15-0,28 s**.
+   ⚠️ **Hay que regenerarlo a mano** cuando se publiquen platos (~3 al mes). No es grave:
+   desde que la portada enlaza a los 59, el sitemap es el refuerzo y no el camino.
+   ⚠️ **La Cloud Function `sitemap` queda SIN USO** y sigue desplegada. Borrarla cuando se
+   confirme que el estático funciona — y acordarse de `awardAdXp`, que vivió seis días en
+   producción sin fuente justamente por no cerrar estos cabos.
+
    **Plan B si pasadas 48 h sigue igual:** lo más plausible sería el **arranque en frío**
    — el sitemap comparte bundle con las otras 19 funciones, Cloud Vision incluida, y un
    arranque desde cero puede pasarse del tiempo que espera Googlebot. Se arreglaría
