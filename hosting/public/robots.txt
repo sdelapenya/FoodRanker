@@ -8,10 +8,23 @@
 #
 # Un fichero estatico aqui gana al rewrite `**`: Firebase Hosting sirve lo que existe en
 # `public/` antes de reescribir nada.
+#
+# El `Allow: /` va explicito aunque el estandar no lo exija --lo que no esta prohibido se
+# permite--, porque dejar solo un `Allow: /plate/` se puede leer como que el resto no
+# cuenta. No cuesta nada y quita la duda.
+#
+# Hay DOS sitemaps con el mismo contenido a proposito, y es temporal: la entrada de
+# `sitemap.xml` lleva desde el 2026-11-29 en "No se ha podido obtener" con *Ultima
+# lectura* vacia, pese a que el fichero responde 200 en 0,17 s con gzip y es XML valido.
+# `sitemap-platos.xml` sirve de control: si ese SI se lee, el problema estaba en la
+# entrada atascada de Search Console y no en el fichero. Cuando se sepa, se borra el que
+# sobre.
 
 User-agent: *
+Allow: /
 Allow: /plate/
 Disallow: /user/
 Disallow: /invite/
 
+Sitemap: https://foodranker.web.app/sitemap-platos.xml
 Sitemap: https://foodranker.web.app/sitemap.xml
