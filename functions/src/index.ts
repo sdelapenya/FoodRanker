@@ -36,7 +36,11 @@ admin.initializeApp();
 // re-export tiene que estar aqui para que el CLI la despliegue. Su modulo NO toca
 // `admin.firestore()` al cargarse, justo porque esto se evalua antes que la linea de
 // arriba (ver el comentario de `db()` alli).
-export { paginaPlato, sitemap, paginaInicio } from "./paginaPlato";
+// `sitemap` ya NO esta aqui: el sitemap pasa a ser un fichero estatico del hosting, que
+// genera functions/scripts/generaSitemap.js. Googlebot rastrea desde EE.UU., llegaba a un
+// nodo de la CDN sin nada cacheado y despertaba la funcion con varios segundos de
+// arranque en frio, asi que Search Console nunca consiguio leerla. Un fichero no arranca.
+export { paginaPlato, paginaInicio } from "./paginaPlato";
 
 setGlobalOptions({ region: "europe-west1", maxInstances: 10 });
 

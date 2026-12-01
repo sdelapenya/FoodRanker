@@ -54,6 +54,47 @@ El 2026-08-04 se mergeó una rama del servidor que divergía 13 commits (10 conf
 
 ## LO SIGUIENTE (retomar aquí)
 
+### 🚀 LA V29 YA ESTÁ EN PRODUCCIÓN (visto el 2026-12-01)
+
+**Aprobada.** `Activo · Última versión: 29 (1.12) · 2 países o regiones · 17 descargas`.
+Con ella entra por fin el **bloqueo entre usuarios**, que es lo que pedía la política de
+contenido de Play y que la app publicada no cumplía hasta ahora.
+
+⚠️ **Y "2 países o regiones" cierra de paso lo de la API Play Age Signals.** La
+distribución NO es a todos los países: son dos (España y Reino Unido). **Sin EE.UU. ni
+Brasil, las leyes de enero de 2027 no aplican** y no hay que integrar nada. *Antes se leyó
+"disponible en todos los países de destino" en la pantalla de lanzamiento y se dio por
+hecho que podía estar en medio mundo; el dato bueno está aquí.*
+
+**Lo que queda por mirar en la ficha**, ahora que producción ya es la v29: si han caído
+**"Contiene anuncios"** y **"Compras en la aplicación"**. Hay que verlo **en el móvil**.
+
+#### Las 3 acciones recomendadas de Play, revisadas contra el código
+
+| Lo que dice Play | Lo que hay |
+|---|---|
+| *"Es posible que la vista de extremo a extremo no funcione para todos los usuarios"* | `enableEdgeToEdge()` **está** en `MainActivity`. Tres pantallas no tocan insets: `SplashScreen` y `OnboardingScreen` (a pantalla completa, sin problema) y **`AuthScreen`**, que centra el contenido sin `systemBarsPadding` |
+| *"Usa APIs o parámetros obsoletos para la vista de extremo a extremo"* | **No en nuestro código**: no hay `statusBarColor`, `navigationBarColor` ni `SYSTEM_UI_FLAG` — `Theme.kt` lo documenta. Podría venir de una dependencia |
+| *"Mejora la memoria con la optimización de R8"* | `isMinifyEnabled` e `isShrinkResources` activos, y con **AGP 8.10.1 el modo completo de R8 ya es el predeterminado** desde AGP 8.0 |
+
+⚠️ **No se tocó nada**, y es deliberado: lo único con pinta de real es el padding de
+`AuthScreen`, que es **la pantalla más crítica de la app** —si se rompe, nadie entra— y ya
+dio dos sustos (el login muerto por el SHA-1, la pastilla "Comp"). **Hace falta el detalle
+que Play enseña al desplegar cada aviso** antes de cambiar nada ahí.
+
+#### La cuota de "Solicitar indexación"
+
+Sale *"Cuota superada"* **sin haber pedido nada ese día**. El motivo: son ~10-12 URLs al
+día por propiedad y **el contador va por ventana rodante de 24 h**, no por medianoche —
+así que lo gastado ayer por la tarde sigue ocupando hoy por la mañana. Google no publica
+ni la cifra ni el momento exacto.
+
+⚠️ **No merece la pena pelearse con ese botón.** La portada **ya está indexada**; lo que
+se pide con él es solo un re-rastreo más rápido, y la raíz de un sitio se re-rastrea sola
+con frecuencia. Lo que Google tiene guardado es la portada **anterior al rediseño** (la
+del emoji y sin enlaces a platos), así que el cambio llegará cuando vuelva a pasar.
+
+
 ### ⏰ PARA MAÑANA (30 de noviembre de 2026) — INDEXACIÓN
 
 **Recordarle a Sergio estas dos, que hoy no se pudieron hacer:**
@@ -423,9 +464,11 @@ Producción: **20 funciones, y el código tiene 20.**
    que arrancar: tres peticiones esquivando la caché dan **0,15-0,28 s**.
    ⚠️ **Hay que regenerarlo a mano** cuando se publiquen platos (~3 al mes). No es grave:
    desde que la portada enlaza a los 59, el sitemap es el refuerzo y no el camino.
-   ⚠️ **La Cloud Function `sitemap` queda SIN USO** y sigue desplegada. Borrarla cuando se
-   confirme que el estático funciona — y acordarse de `awardAdXp`, que vivió seis días en
-   producción sin fuente justamente por no cerrar estos cabos.
+   ✅ **La Cloud Function `sitemap` BORRADA el 2026-12-01**, del código y de producción.
+   **20 funciones en los dos sitios.** El estático sigue sirviéndose en 0,05 s con sus 60
+   URLs. Se cierra el cabo antes de que se repita lo de `awardAdXp`.
+   ⚠️ Al borrarla del fuente se cortó de más y se llevó por delante `paginaInicio`, que
+   venía justo después en el fichero. **Lo cazó la compilación**, no una revisión.
 
    **Plan B si pasadas 48 h sigue igual:** lo más plausible sería el **arranque en frío**
    — el sitemap comparte bundle con las otras 19 funciones, Cloud Vision incluida, y un

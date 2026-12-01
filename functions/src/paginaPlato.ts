@@ -445,68 +445,6 @@ ${votos > 0 ? `    <div class="nota">&#9733; ${esc(nota(media, es))} · ${esc(vo
 );
 
 /**
- * `sitemap.xml`: la lista de platos, para que Google sepa que existen.
- *
- * Sin esto la pagina de cada plato arregla **compartir**, pero no el buscador: nadie
- * enlaza a foodranker.web.app desde fuera, asi que un rastreador no tiene por donde
- * descubrir las URLs. El sitemap es ese "por donde".
- *
- * Se genera al vuelo en vez de dejarlo escrito en el hosting porque un fichero estatico
- * se queda viejo en cuanto alguien publica un plato, y nadie se acuerda de regenerarlo.
- * Google lo pide de tarde en tarde, asi que la lectura no pesa.
- *
- * Lleva el mismo filtro que la pagina: solo `approved` y por debajo del umbral de
- * denuncias. Un plato que la app no ensena no se le ofrece al buscador.
- */
-export const sitemap = onRequest(
-  { region: "europe-west1", invoker: "public" },
-  async (_req, res) => {
-    try {
-      const snap = await db().collection("plates")
-        .where("status", "==", "approved")
-        .orderBy("rankingScore", "desc")
-        .limit(5000)
-        .get();
-
-      const urls = snap.docs
-        .filter((d) => ((d.get("reportCount") as number) || 0) < UMBRAL_DENUNCIAS)
-        .map((d) => {
-          const act = d.get("priceUpdatedAt") ?? d.get("createdAt");
-          const fecha = typeof act === "number" ? new Date(act).toISOString().slice(0, 10) : null;
-          return `  <url>
-    <loc>https://foodranker.web.app/plate/${esc(encodeURIComponent(d.id))}</loc>${
-      fecha ? `
-    <lastmod>${fecha}</lastmod>` : ""}
-  </url>`;
-        })
-        .join("\n");
-
-      // La portada va la primera y con prioridad: desde el 2026-11-29 es el indice de
-      // platos, o sea contenido propio, y ademas es la unica pagina que enlaza a las
-      // demas. Si Google solo rastrea una, que sea esta.
-      const inicio = `  <url>
-    <loc>https://foodranker.web.app/</loc>
-    <priority>1.0</priority>
-  </url>`;
-
-      res.set("Content-Type", "application/xml; charset=utf-8");
-      res.set("Cache-Control", "public, max-age=3600, s-maxage=21600");
-      res.status(200).send(`<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${inicio}
-${urls}
-</urlset>`);
-    } catch (err) {
-      logger.warn("sitemap: no se pudo generar:", err);
-      res.set("Content-Type", "application/xml; charset=utf-8");
-      res.status(200).send(
-        '<?xml version="1.0" encoding="UTF-8"?>\n' +
-        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>');
-    }
-  }
-);
-
-/**
  * La portada, con los platos mejor valorados y un enlace a cada uno.
  *
  * ## Por que dejo de ser un fichero estatico
