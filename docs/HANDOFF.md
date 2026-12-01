@@ -66,8 +66,30 @@ Brasil, las leyes de enero de 2027 no aplican** y no hay que integrar nada. *Ant
 "disponible en todos los países de destino" en la pantalla de lanzamiento y se dio por
 hecho que podía estar en medio mundo; el dato bueno está aquí.*
 
-**Lo que queda por mirar en la ficha**, ahora que producción ya es la v29: si han caído
-**"Contiene anuncios"** y **"Compras en la aplicación"**. Hay que verlo **en el móvil**.
+✅ **Y LAS DOS ETIQUETAS FALSAS HAN CAÍDO.** Comprobado el 2026-12-01 en la ficha pública:
+bajo el nombre solo quedan **PEGI "Parental guidance"** y **10+ descargas**. Ni *"Contiene
+anuncios"* ni *"Compras en la aplicación"* en ninguna parte de la página.
+
+**Se confirma la hipótesis que se mantuvo cinco días**: esas etiquetas se recalculan con
+el lanzamiento a producción. La declaración de Anuncios ya estaba bien desde el 24 de
+noviembre y el producto de suscripción no existía — lo único que faltaba era que
+producción dejara de ser la v28, que sí declaraba `BILLING`. **No hacía falta tocar nada
+en la consola, y no hay que mirar lo de las dos apps.**
+
+De paso se ve publicado el nombre nuevo (**"FoodRanker: what to order"** en inglés) y las
+notas de la v29.
+
+⚠️ **Cómo mirar la ficha pública sin cuenta, que costó tres intentos.** La app de Play
+Store del emulador **exige iniciar sesión**, y un intent a `play.google.com` lo captura
+ella aunque se le pase el componente de Chrome. La vía que funciona:
+
+```bash
+adb shell pm disable-user --user 0 com.android.vending     # Play Store fuera de juego
+adb shell am start -n com.android.chrome/com.google.android.apps.chrome.Main   -a android.intent.action.VIEW -d "https://play.google.com/store/apps/details?id=com.app.foodranker"
+adb shell pm enable --user 0 com.android.vending           # dejarlo como estaba
+```
+
+⚠️ Y recordar que **un `fetch` a esa URL NO sirve**: devuelve un esqueleto sin la ficha.
 
 #### Las 3 acciones recomendadas de Play, revisadas contra el código
 
