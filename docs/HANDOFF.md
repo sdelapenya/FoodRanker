@@ -288,6 +288,32 @@ por cuenta.** Dos personas en la misma instalación comparten el margen. Es lo c
 la cuota de Google también va por dispositivo.
 
 
+### 📊 EL DATO QUE CIERRA LA DISCUSIÓN: LA FICHA CONVIERTE BIEN (2026-12-01)
+
+*Crecimiento → Presencia en Play Store → Fichas → "Tu rendimiento en Play"*, 28 días:
+
+| | |
+|---|---|
+| **Visitantes a la ficha** | **10** |
+| **Clics de instalación** | **3** |
+| **Tasa de conversión** | **30 %** |
+
+**El 30 % está en la media de Play (25-30 %), o algo por encima.** O sea: **la ficha no es
+el problema**. De cada diez que llegan, tres instalan. El problema es que **solo llegan
+diez al mes**.
+
+⚠️ **Esto zanja tres cosas y conviene no volver sobre ellas:**
+
+1. **Las capturas no son prioritarias.** Mejorarlas subiría ese 30 %, pero el 30 % de 10
+   visitantes siguen siendo 3 instalaciones.
+2. **Los experimentos de ficha quedan descartados**, ahora con dato: con 10 visitantes al
+   mes un test A/B no alcanza significancia ni en un año.
+3. **El SEO era la dirección correcta**, y aquí se ve por qué: es lo único capaz de traer
+   gente que hoy no llega a Play.
+
+⚠️ **Los porcentajes de comparación son ruido** con estos números: el "+900 %" de
+visitantes es pasar de 1 a 10, y el "-70 %" de conversión es pasar de 1 de 1 a 3 de 10.
+
 ### 📊 LOS NÚMEROS DE PLAY, Y LA RESEÑA QUE NADIE PEDÍA (2026-11-29)
 
 **Las estadísticas de Play dicen que el problema es visibilidad, no conversión:**
