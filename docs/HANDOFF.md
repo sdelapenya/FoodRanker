@@ -54,6 +54,43 @@ El 2026-08-04 se mergeó una rama del servidor que divergía 13 commits (10 conf
 
 ## LO SIGUIENTE (retomar aquí)
 
+### ⚠️ UN DESPLIEGUE QUE NO SE EJECUTÓ, Y UN 200 QUE NO PROBABA NADA (2026-12-01)
+
+Lo encontró una revisión: **`/sitemap-platos.xml` devolvía HTTP 200 con el HTML de la
+portada**, no XML. Y el `robots.txt` público anunciaba un sitemap mientras el del repo
+anunciaba dos.
+
+**Causa: el `deploy --only hosting` que debía publicarlos NO llegó a ejecutarse.** Los
+ficheros estaban en el repo y nunca en producción.
+
+⚠️ **Y no se detectó por comprobar el código de estado en vez del contenido.** La
+comprobación de entonces fue:
+
+```
+/sitemap.xml           HTTP 200
+/sitemap-platos.xml    HTTP 200   <- el rewrite `**`, no el fichero
+/robots.txt            HTTP 200
+```
+
+**Los tres daban 200 porque el rewrite `**` sirve la portada para cualquier ruta.** Un 200
+en este hosting no prueba que el fichero exista. *Hay que mirar el `Content-Type` y los
+primeros bytes.* Es el mismo error que esta sesión lleva días evitando —el cero que
+miente—, cometido en la comprobación propia.
+
+⚠️ **La otra mitad del fallo: el comando de despliegue no imprimió nada** y se dio por
+bueno. El `grep` solo buscaba *"Deploy complete|Error"*, así que un despliegue que no
+ocurre y uno correcto se veían igual: sin salida.
+
+**Resuelto:** desplegado de verdad, y **el `sitemap-platos.xml` de control se retira** sin
+llegar a usarse. Ya no hacía falta: se sabe que el sitemap bueno responde bien (XML,
+60 URLs) y que la portada está indexada. Verificado ahora por contenido:
+
+```
+sitemap.xml   Content-Type: application/xml   <?xml version="1.0" ...   60 URLs
+robots.txt    anuncia UN sitemap, con Allow: / explícito
+```
+
+
 ### 🚀 LA V29 YA ESTÁ EN PRODUCCIÓN (visto el 2026-12-01)
 
 **Aprobada.** `Activo · Última versión: 29 (1.12) · 2 países o regiones · 17 descargas`.

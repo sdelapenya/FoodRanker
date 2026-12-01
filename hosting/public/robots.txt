@@ -13,12 +13,11 @@
 # permite--, porque dejar solo un `Allow: /plate/` se puede leer como que el resto no
 # cuenta. No cuesta nada y quita la duda.
 #
-# Hay DOS sitemaps con el mismo contenido a proposito, y es temporal: la entrada de
-# `sitemap.xml` lleva desde el 2026-11-29 en "No se ha podido obtener" con *Ultima
-# lectura* vacia, pese a que el fichero responde 200 en 0,17 s con gzip y es XML valido.
-# `sitemap-platos.xml` sirve de control: si ese SI se lee, el problema estaba en la
-# entrada atascada de Search Console y no en el fichero. Cuando se sepa, se borra el que
-# sobre.
+# Hubo un `sitemap-platos.xml` de control, para distinguir si el "No se ha podido obtener"
+# venia del fichero o de la entrada atascada de Search Console. Se retiro sin llegar a
+# usarse: el despliegue que lo publicaba NO se ejecuto, asi que esa URL devolvia el HTML
+# de la portada por el rewrite `**` -- un 200 que no probaba nada. Para entonces ya se
+# sabia que el sitemap bueno responde bien y que la portada esta indexada.
 
 User-agent: *
 Allow: /
@@ -26,5 +25,4 @@ Allow: /plate/
 Disallow: /user/
 Disallow: /invite/
 
-Sitemap: https://foodranker.web.app/sitemap-platos.xml
 Sitemap: https://foodranker.web.app/sitemap.xml
