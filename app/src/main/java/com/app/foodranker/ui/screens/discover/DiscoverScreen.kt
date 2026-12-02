@@ -237,15 +237,6 @@ fun DiscoverScreen(
                     )
                 }
 
-                // Challenge banner
-                if (uiState.selectedTab == 0 && uiState.plates.isNotEmpty()) {
-                    item(key = "challenge") {
-                        com.app.foodranker.ui.screens.challenge.ChallengeBanner(
-                            onParticipate = onNavigateToAddPlate
-                        )
-                    }
-                }
-
                 // Empty / loading state
                 if (currentTabPlates.isEmpty()) {
                     item(key = "empty") {

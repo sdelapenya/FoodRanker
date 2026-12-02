@@ -64,6 +64,17 @@ class NearbyDishesViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(NearbyDishesUiState())
     val uiState: StateFlow<NearbyDishesUiState> = _uiState
 
+    /**
+     * El usuario ha dicho que no a la ubicación.
+     *
+     * Hace falta porque `noLocationPermission` solo se ponía DENTRO de `load()`, y al
+     * denegar el permiso `load()` no llegaba a llamarse: el estado se quedaba como recién
+     * creado y la pantalla enseñaba "no hay platos por aquí" sin haber consultado nada.
+     */
+    fun sinPermiso() {
+        _uiState.value = NearbyDishesUiState(noLocationPermission = true)
+    }
+
     fun load() {
         _uiState.value = NearbyDishesUiState(isLoading = true)
         viewModelScope.launch {

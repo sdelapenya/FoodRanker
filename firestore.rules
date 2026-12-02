@@ -437,6 +437,16 @@ service cloud.firestore {
     }
 
     // ── CHALLENGES ─────────────────────────────────────────────
+    // ⚠️ ESTA REGLA SE QUEDA AUNQUE LA FUNCIONALIDAD YA NO EXISTA (2026-12-02).
+    //
+    // Los retos se retiraron del codigo: nunca los creo nadie y la coleccion lleva vacia
+    // desde el primer dia. Pero **la v29 esta en produccion y su codigo lee
+    // `challenges` en tres sitios**, asi que quitar el `allow read` haria fallar esas
+    // lecturas en los moviles ya instalados. No romperia nada visible --van dentro de
+    // try/catch-- pero llenaria los registros de errores de permisos por una
+    // funcionalidad que ya no existe.
+    //
+    // Se borra cuando la v30 este repartida. Mismo criterio que el campo `fcmToken`.
     match /challenges/{challengeId} {
       allow read: if isSignedIn();
       allow create: if false;

@@ -30,6 +30,12 @@ import com.app.foodranker.ui.components.PlateCardHorizontal
 import com.app.foodranker.ui.theme.*
 import com.app.foodranker.viewmodel.NearbyDishesViewModel
 
+/** Las dos variantes de ubicación. Ver el comentario de `permisoUbicacion`. */
+private val PERMISOS_UBICACION = arrayOf(
+    Manifest.permission.ACCESS_FINE_LOCATION,
+    Manifest.permission.ACCESS_COARSE_LOCATION
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NearbyDishesScreen(
@@ -43,15 +49,27 @@ fun NearbyDishesScreen(
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 
-    val locationPermission = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted -> if (granted) viewModel.load() }
+    // ⚠️ Se piden las DOS, precisa y aproximada, y no solo la precisa.
+    //
+    // Android pide que vayan juntas desde Android 12: si solo se solicita
+    // ACCESS_FINE_LOCATION, el sistema no puede ofrecer el botón de "Aproximada" y hay
+    // versiones que directamente ignoran la petición. El manifest ya declara las dos.
+    // Con la aproximada basta de sobra aquí: el radio de búsqueda es de kilómetros.
+    val permisoUbicacion = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { concedidos ->
+        // ⚠️ El `else` NO estaba, y ese era el fallo: al denegar no se llamaba a nada, el
+        // estado se quedaba recién creado (sin resultados y sin el aviso de permiso) y la
+        // pantalla caía en la rama de lista vacía. Le decía al usuario "no hay platos por
+        // aquí" SIN HABER MIRADO, que es justo lo contrario de lo que pasaba.
+        if (concedidos.values.any { it }) viewModel.load() else viewModel.sinPermiso()
+    }
 
     LaunchedEffect(Unit) {
-        val granted = ContextCompat.checkSelfPermission(
-            context, Manifest.permission.ACCESS_FINE_LOCATION
-        ) == PackageManager.PERMISSION_GRANTED
-        if (granted) viewModel.load() else locationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+        val tienePermiso = PERMISOS_UBICACION.any {
+            ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+        }
+        if (tienePermiso) viewModel.load() else permisoUbicacion.launch(PERMISOS_UBICACION)
     }
 
     LaunchedEffect(uiState.error) {
@@ -85,7 +103,7 @@ fun NearbyDishesScreen(
                     title = stringResource(R.string.nrb_need_loc),
                     message = stringResource(R.string.nrb_need_loc_d),
                     actionLabel = stringResource(R.string.nrb_enable),
-                    onAction = { locationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION) }
+                    onAction = { permisoUbicacion.launch(PERMISOS_UBICACION) }
                 )
 
                 uiState.results.isEmpty() -> Column {

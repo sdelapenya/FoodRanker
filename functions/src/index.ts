@@ -2210,56 +2210,6 @@ export const closeWeeklyLeague = onSchedule(
   }
 );
 
-// ── onChallengeUpdated ──────────────────────────────────────────────────────
-
-/**
- * Fires when a challenge document is updated. Awards xpReward XP to any
- * newly added participant. firestore.rules only allows a client update to
- * add exactly one uid to participantIds, but this handles any number of
- * new participants defensively.
- */
-export const onChallengeUpdated = onDocumentUpdated(
-  "challenges/{challengeId}",
-  async (event) => {
-    const before = event.data?.before.data();
-    const after = event.data?.after.data();
-    if (!before || !after) return;
-
-    const beforeIds: string[] = before.participantIds ?? [];
-    const afterIds: string[] = after.participantIds ?? [];
-    const newParticipants = afterIds.filter((id) => !beforeIds.includes(id));
-    if (newParticipants.length === 0) return;
-
-    const xpReward: number = after.xpReward ?? 0;
-    const challengeId = event.params.challengeId;
-
-    await Promise.all(
-      newParticipants.map(async (userId) => {
-        try {
-          // Idempotency marker per participant, in case the trigger retries.
-          const markerRef = db
-            .collection("challenges")
-            .doc(challengeId)
-            .collection("awardedXp")
-            .doc(userId);
-          const shouldAward = await db.runTransaction(async (tx) => {
-            const markerSnap = await tx.get(markerRef);
-            if (markerSnap.exists) return false;
-            tx.set(markerRef, { awardedAt: Date.now() });
-            return true;
-          });
-
-          if (shouldAward && xpReward > 0) {
-            await awardXP(userId, xpReward);
-          }
-        } catch (err) {
-          logger.warn(`onChallengeUpdated: failed to award XP to ${userId} for challenge ${challengeId}:`, err);
-        }
-      })
-    );
-  }
-);
-
 // ── getLeagueId ──────────────────────────────────────────────────────────
 
 /**

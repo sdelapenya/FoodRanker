@@ -54,6 +54,46 @@ El 2026-08-04 se mergeó una rama del servidor que divergía 13 commits (10 conf
 
 ## LO SIGUIENTE (retomar aquí)
 
+### 🐛 EL "CERCA DE TI" MENTÍA AL DENEGAR EL PERMISO (2026-12-02)
+
+**Lo encontró una revisión leyendo el código, y era un fallo de verdad.** Dos cosas en
+seis líneas de `NearbyDishesScreen`:
+
+| | |
+|---|---|
+| **Al denegar, no pasaba nada** | el callback era `if (granted) load()`, **sin `else`**. `noLocationPermission` solo se activa DENTRO de `load()`, que nunca llegaba a ejecutarse: el estado se quedaba recién creado y la pantalla caía en la rama de lista vacía. **Le decía al usuario "no hay platos por aquí" SIN HABER MIRADO** |
+| **Pedía solo la ubicación precisa** | Android exige solicitar precisa y aproximada **juntas** desde Android 12; con solo `ACCESS_FINE_LOCATION` el sistema no puede ofrecer el botón "Aproximada". El manifest ya declaraba las dos |
+
+**Verificado en pantalla las dos cosas**, revocando el permiso en el emulador: el diálogo
+ahora ofrece **"Precise" y "Approximate"**, y al pulsar *Don't allow* sale *"Necesitamos
+tu ubicación"* con su botón, en vez del mensaje falso.
+
+⚠️ **Le pasaba a cada persona nueva que pulsara el icono de ubicación y dudara.** No es
+una mejora: era un bug en la primera impresión.
+
+### 🗑️ RETIRADOS LOS RETOS SEMANALES: NUNCA EXISTIERON (2026-12-02)
+
+`challenges` llevaba **vacía desde el primer día** y **nadie los creaba** — no había
+función en el servidor que los generase, solo código que los leía. Había un modelo, un
+ViewModel, un banner, una Cloud Function y trozos de `AddPlateViewModel` y
+`DiscoverScreen` sosteniendo algo que no funcionó jamás.
+
+**Borrado:** `WeeklyChallenge.kt`, `ChallengeBanner.kt`, `ChallengeViewModel.kt`,
+`WeeklyChallengeTest.kt`, el banner de `DiscoverScreen`, `checkAndCompleteChallenge` de
+`AddPlateViewModel`, los 4 textos `ch_*` en los dos idiomas y la función
+`onChallengeUpdated`. **19 funciones en producción y 19 en el código.**
+
+⚠️ **LA REGLA DE `firestore.rules` SE QUEDA, Y ES DELIBERADO.** La **v29 está en
+producción y su código lee `challenges` en tres sitios**: quitar el `allow read` haría
+fallar esas lecturas en los móviles ya instalados. No rompería nada visible —van dentro de
+`try/catch`— pero llenaría los registros de errores de permisos por algo que ya no existe.
+**Se borra cuando la v30 esté repartida**, mismo criterio que el campo `fcmToken`.
+
+**Verificado:** compila, **91 pruebas** (eran 97: se van las 6 de los retos) con 0 fallos,
+i18n en paridad, reglas 30/30, contraste 0 críticos, pasos de borrado 12/12, APK de
+release construido, y la web sigue sirviendo sus 59 enlaces.
+
+
 ### ⚠️ UN DESPLIEGUE QUE NO SE EJECUTÓ, Y UN 200 QUE NO PROBABA NADA (2026-12-01)
 
 Lo encontró una revisión: **`/sitemap-platos.xml` devolvía HTTP 200 con el HTML de la

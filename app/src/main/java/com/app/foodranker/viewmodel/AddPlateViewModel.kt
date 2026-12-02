@@ -388,9 +388,6 @@ class AddPlateViewModel @Inject constructor(
                 // (Cloud Function) cuando aprueba la imagen via Vision API.
                 com.app.foodranker.utils.AnalyticsManager.logPlatePublished(category.name)
 
-                // Verificar challenge semanal activo
-                checkAndCompleteChallenge(user.uid, category.name, plateId)
-
                 _state.value = AddPlateState.Success
             } catch (e: Exception) {
                 Fallos.reportar(e, "añadir: publicar plato")
@@ -409,41 +406,6 @@ class AddPlateViewModel @Inject constructor(
                 onError    = { error -> continuation.resumeWithException(Exception(error)) },
                 onProgress = { pct   -> _state.value = AddPlateState.Loading(uploadProgress = pct) }
             )
-        }
-    }
-
-    private suspend fun checkAndCompleteChallenge(userId: String, categoryName: String, plateId: String) {
-        try {
-            val now = System.currentTimeMillis()
-            val snap = firestore.collection("challenges")
-                .whereLessThanOrEqualTo("startDate", now)
-                .orderBy("startDate", com.google.firebase.firestore.Query.Direction.DESCENDING)
-                .limit(5).get().await()
-            val active = snap.documents
-                // bloqueo-ok: un reto semanal no lo escribe ningún usuario.
-                .mapNotNull { it.toObject(com.app.foodranker.data.model.WeeklyChallenge::class.java)?.copy(id = it.id) }
-                .firstOrNull { it.endDate >= now } ?: return
-
-            val categoryMatches = active.category.isBlank() || active.category.equals(categoryName, ignoreCase = true)
-            if (categoryMatches) {
-                val challengeRef = firestore.collection("challenges").document(active.id)
-                val alreadyIn = firestore.runTransaction { tx ->
-                    @Suppress("UNCHECKED_CAST")
-                    val ids = (tx.get(challengeRef).get("participantIds") as? List<String>) ?: emptyList()
-                    if (userId in ids) return@runTransaction true
-                    tx.update(challengeRef, mapOf(
-                        "participantIds" to com.google.firebase.firestore.FieldValue.arrayUnion(userId),
-                        "participantCount" to com.google.firebase.firestore.FieldValue.increment(1)
-                    ))
-                    false
-                }.await()
-                if (!alreadyIn) {
-                    android.util.Log.d("Challenge", "✅ Challenge completado: ${active.id}")
-                }
-            }
-        } catch (e: Exception) {
-            Fallos.reportar(e, "añadir: verificar reto")
-            android.util.Log.w("Challenge", "No se pudo verificar challenge: ${e.message}")
         }
     }
 

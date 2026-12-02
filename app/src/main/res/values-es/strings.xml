@@ -599,10 +599,6 @@
     <string name="cd_unlike">Quitar me gusta</string>
     <string name="cd_like">Me gusta</string>
     <string name="cd_plate_photo">Foto del plato</string>
-    <string name="ch_weekly">RETO SEMANAL</string>
-    <string name="ch_days_left">%1$dd restantes</string>
-    <string name="ch_done">✓ Completado</string>
-    <string name="ch_post_xp">Publicar · +%1$d XP</string>
     <string name="nb_title">Qué pido aquí</string>
     <string name="tos_screen_title">Términos de Servicio</string>
     <string name="tr_title">🔥 Tendencias</string>
