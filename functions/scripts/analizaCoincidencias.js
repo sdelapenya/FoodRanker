@@ -42,7 +42,12 @@ const db = admin.firestore();
     if (!vid) return;
     const v = dameVenue(vid);
     v.platos.push({ id: d.id, nombre: p.name, votos: p.totalRatings || 0 });
-    if (p.userId) v.publican.add(p.userId);
+    // OJO: el autor del plato es `addedByUserId`, NO `userId` -- ese campo no existe en
+    // `plates`. La primera version leia `userId` y contaba CERO autores siempre. El error
+    // pasaba desapercibido porque al publicar se crea tambien la valoracion del autor, asi
+    // que casi todos reaparecian por la otra via; solo se notaba en un autor cuya
+    // valoracion ya no existe. Lo encontro Codex. Ver el modelo Plate.kt.
+    if (p.addedByUserId) v.publican.add(p.addedByUserId);
   });
 
   let verificados = 0;
@@ -53,6 +58,12 @@ const db = admin.firestore();
     if (!p || !p.venueId) return;
     if (r.userId) dameVenue(p.venueId).valoran.add(r.userId);
   });
+
+  // Red de seguridad: si el campo del autor vuelve a cambiar de nombre, que se vea.
+  const sinAutor = platesSnap.docs.filter((d) => !d.get("addedByUserId")).length;
+  if (sinAutor === platesSnap.size && platesSnap.size > 0) {
+    console.error("AVISO: NINGUN plato tiene `addedByUserId`. ¿Ha cambiado el campo?");
+  }
 
   console.log("== GLOBAL ==");
   console.log("  platos: " + platesSnap.size + "   valoraciones: " + ratingsSnap.size +
