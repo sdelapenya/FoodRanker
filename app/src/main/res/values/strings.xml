@@ -434,6 +434,7 @@
     <string name="vp_restaurant_name">Restaurant name</string>
     <string name="vp_not_listed">If your dish is not there, carry on below and you will create it.</string>
     <string name="vp_already_rated">Already rated here · tap one if it is yours</string>
+    <string name="vp_no_permission">Without location permission we cannot find places nearby. You can type the restaurant name below.</string>
     <string name="vp_or_by_name">or search by name</string>
 
     <!-- Privacidad -->

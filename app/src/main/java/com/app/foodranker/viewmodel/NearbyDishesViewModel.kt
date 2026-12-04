@@ -107,13 +107,34 @@ class NearbyDishesViewModel @Inject constructor(
                     .filter { (_, distance) -> distance <= radiusMeters }
                     .sortedBy { (_, distance) -> distance }
 
-                // Check-in: de los locales ya resueltos aquí, los que estén lo bastante cerca
-                // como para dar por hecho que el usuario está DENTRO. Sirve para verificar un
-                // voto que escriba más tarde (ver VenueCheckInStore). No cuesta ninguna
-                // llamada extra: la ubicación y los venues ya estaban pedidos.
+                // Check-in: de los locales ya resueltos aquí, aquellos en los que se puede
+                // AFIRMAR que el usuario está dentro. Sirve para verificar un voto que
+                // escriba más tarde (ver VenueCheckInStore). No cuesta ninguna llamada
+                // extra: la ubicación y los venues ya estaban pedidos.
+                //
+                // ⚠️ Antes bastaba `distancia <= 200 m` y no era suficiente, por dos motivos
+                // que se tapaban el uno al otro:
+                //
+                //   - La lectura puede venir de la ubicación APROXIMADA, que desde Android 12
+                //     el usuario puede conceder sola y que llega a errar kilómetros. Filtrar
+                //     por 200 m sobre una posición con 2 km de error atribuye la visita a un
+                //     restaurante en el que no ha estado nadie.
+                //   - `currentLocation()` usa `lastLocation`, que puede devolver una posición
+                //     CACHEADA de hace horas y de otro barrio.
+                //
+                // Para descubrir platos siguen valiendo las dos cosas —el radio de búsqueda
+                // son kilómetros— así que la lista de arriba no se toca. Lo que se endurece
+                // es solo afirmar dónde estuvo alguien. Ver GeoUtils.visitaFiable.
+                val antiguedadMs = System.currentTimeMillis() - location.time
                 venueRepository.recordVenueCheckIns(
-                    nearby.filter { (_, distance) -> distance <= Rating.VENUE_RADIUS_METERS }
-                        .map { (venue, _) -> venue.id }
+                    nearby.filter { (_, distance) ->
+                        GeoUtils.visitaFiable(
+                            distanciaMetros = distance,
+                            precisionMetros = location.accuracy,
+                            antiguedadMs = antiguedadMs,
+                            radioMetros = Rating.VENUE_RADIUS_METERS
+                        )
+                    }.map { (venue, _) -> venue.id }
                 )
 
                 if (nearby.isEmpty()) {

@@ -121,9 +121,16 @@ class VenueRepository @Inject constructor(
         ) == PackageManager.PERMISSION_GRANTED
         if (!granted) return false
         val location = currentLocation() ?: return false
-        return GeoUtils.haversineMeters(
-            location.latitude, location.longitude, lat, lng
-        ) <= Rating.VENUE_RADIUS_METERS
+        // Mismo listón que el check-in: tener el permiso preciso NO significa que ESTA
+        // lectura lo sea. `currentLocation()` puede devolver una posición de la caché del
+        // sistema, tomada hace horas o resuelta por red con cientos de metros de error.
+        // Comparar solo la distancia daba el distintivo por una lectura que no lo sostiene.
+        return GeoUtils.visitaFiable(
+            distanciaMetros = GeoUtils.haversineMeters(location.latitude, location.longitude, lat, lng),
+            precisionMetros = location.accuracy,
+            antiguedadMs = System.currentTimeMillis() - location.time,
+            radioMetros = Rating.VENUE_RADIUS_METERS
+        )
     }
 
     /** Anota un paso por estos locales. Lo llama "Qué pido aquí" con lo que ya ha resuelto. */

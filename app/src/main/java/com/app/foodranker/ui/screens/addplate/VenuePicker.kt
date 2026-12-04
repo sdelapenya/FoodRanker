@@ -31,6 +31,20 @@ import com.app.foodranker.data.repository.VenueSuggestion
 import com.app.foodranker.ui.theme.*
 
 /**
+ * Las dos variantes de ubicación, precisa y aproximada.
+ *
+ * ⚠️ Desde Android 12 hay que pedirlas JUNTAS: solicitando solo `ACCESS_FINE_LOCATION` el
+ * sistema no puede ofrecer el botón de "Aproximada", y hay versiones que directamente
+ * ignoran la petición. Con la aproximada basta para esto: sirve para listar locales
+ * cercanos, no para afirmar en cuál está el usuario (de eso se encarga
+ * `GeoUtils.visitaFiable`, que exige una lectura precisa y reciente).
+ */
+private val PERMISOS_UBICACION = arrayOf(
+    Manifest.permission.ACCESS_FINE_LOCATION,
+    Manifest.permission.ACCESS_COARSE_LOCATION
+)
+
+/**
  * Selector del local, primer paso de la identidad canónica (ver docs/VENUES.md).
  *
  * Camino principal: "usar mi ubicación", porque quien fotografía un plato está
@@ -58,9 +72,20 @@ fun VenuePicker(
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
 
+    // Si deniega hay que DECÍRSELO: antes el callback era `if (granted) onUseLocation()`
+    // sin rama de denegación, así que al rechazar el permiso el botón se quedaba mudo y
+    // parecía estropeado. Mismo fallo que tenía "Qué pido aquí" y que se arregló allí.
+    var permisoDenegado by remember { mutableStateOf(false) }
     val locationPermission = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted -> if (granted) onUseLocation() }
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { concedidos ->
+        if (concedidos.values.any { it }) {
+            permisoDenegado = false
+            onUseLocation()
+        } else {
+            permisoDenegado = true
+        }
+    }
 
     if (venue != null) {
         SelectedVenue(venue = venue, onClear = onClear)
@@ -107,11 +132,11 @@ fun VenuePicker(
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Button(
             onClick = {
-                val granted = ContextCompat.checkSelfPermission(
-                    context, Manifest.permission.ACCESS_FINE_LOCATION
-                ) == PackageManager.PERMISSION_GRANTED
+                val granted = PERMISOS_UBICACION.any {
+                    ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+                }
                 if (granted) onUseLocation()
-                else locationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                else locationPermission.launch(PERMISOS_UBICACION)
             },
             modifier = Modifier.fillMaxWidth().height(48.dp),
             shape = RoundedCornerShape(12.dp),
@@ -121,6 +146,14 @@ fun VenuePicker(
             Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.vp_search_near), fontWeight = FontWeight.Bold)
+        }
+
+        if (permisoDenegado) {
+            Text(
+                stringResource(R.string.vp_no_permission),
+                fontSize = 12.sp,
+                color = FoodTheme.colors.textSecondary
+            )
         }
 
         Text(stringResource(R.string.vp_or_by_name), fontSize = 11.sp, color = FoodTheme.colors.textSecondary)

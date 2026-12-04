@@ -440,6 +440,7 @@
     <string name="vp_restaurant_name">Nombre del restaurante</string>
     <string name="vp_not_listed">Si tu plato no está, sigue rellenando abajo y lo creas.</string>
     <string name="vp_already_rated">Ya valorados aquí · toca uno si es el tuyo</string>
+    <string name="vp_no_permission">Sin permiso de ubicación no podemos buscar sitios cerca. Puedes escribir el nombre del restaurante aquí abajo.</string>
     <string name="vp_or_by_name">o búscalo por nombre</string>
 
     <!-- Privacidad -->
