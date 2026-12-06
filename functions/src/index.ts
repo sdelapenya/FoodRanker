@@ -1319,6 +1319,60 @@ function texto(idioma: Idioma, clave: string, vars: Record<string, string | numb
   return t;
 }
 
+/** Un móvil al que mandarle el aviso, y cómo olvidarlo si su token ya no vale. */
+type DestinoDeAviso = { token: string; olvidar: () => Promise<void> };
+
+/**
+ * A qué móviles hay que mandarle el aviso.
+ *
+ * La fuente buena es `users/{uid}/dispositivos`, con **un documento por instalación**.
+ * Antes solo existía el campo `fcmToken` del perfil, que traía dos problemas: al ser uno
+ * solo, el segundo móvil **pisaba** el token del primero —quien usara dos teléfonos solo
+ * recibía avisos en uno—, y vivía en el documento de perfil, que puede leer cualquier
+ * cuenta con sesión. La subcolección es privada del dueño.
+ *
+ * ⚠️ **El campo viejo se queda como reserva, y NO se puede quitar todavía.** Un token
+ * solo lo conoce el móvil: el servidor no puede rellenarlo. Si alguien se quedase en una
+ * versión que no escribe la subcolección, quitar la reserva lo dejaría sin avisos y sin
+ * manera de recuperarlos hasta actualizar. Se quita cuando no queden instalaciones sin
+ * documento de dispositivo, y entonces también sale del `hasOnly` de `firestore.rules`.
+ *
+ * ⚠️ **Los tokens se deduplican.** Desde la v22 el cliente escribe el MISMO token en los
+ * dos sitios, así que sin esto cada aviso llegaría **por duplicado** al mismo móvil.
+ *
+ * Cada destino sabe borrarse solo porque limpiar un token caducado no es igual según de
+ * dónde venga: en la subcolección se borra su documento; en el perfil, el campo.
+ */
+async function destinosDeAviso(
+  userId: string,
+  userSnap: FirebaseFirestore.DocumentSnapshot
+): Promise<DestinoDeAviso[]> {
+  const userRef = db.collection("users").doc(userId);
+  const destinos: DestinoDeAviso[] = [];
+  const vistos = new Set<string>();
+
+  const dispositivos = await userRef.collection("dispositivos").get();
+  dispositivos.forEach((doc) => {
+    const token = doc.get("token") as string | undefined;
+    if (!token || vistos.has(token)) return;
+    vistos.add(token);
+    destinos.push({ token, olvidar: async () => { await doc.ref.delete(); } });
+  });
+
+  const legado = userSnap.get("fcmToken") as string | undefined;
+  if (legado && !vistos.has(legado)) {
+    vistos.add(legado);
+    destinos.push({
+      token: legado,
+      olvidar: async () => {
+        await userRef.update({ fcmToken: admin.firestore.FieldValue.delete() });
+      },
+    });
+  }
+
+  return destinos;
+}
+
 /**
  * Fires when a notification item is created in notifications/{userId}/items/{itemId}.
  * Sends a real FCM push to the recipient's device.
@@ -1332,9 +1386,9 @@ export const onNotificationCreated = onDocumentCreated(
     if (!notif) return;
 
     const userSnap = await db.collection("users").doc(userId).get();
-    const fcmToken = userSnap.get("fcmToken") as string | undefined;
-    if (!fcmToken) {
-      logger.warn(`push: ${userId} no tiene fcmToken, no se envía nada`);
+    const destinos = await destinosDeAviso(userId, userSnap);
+    if (destinos.length === 0) {
+      logger.warn(`push: ${userId} no tiene ningún dispositivo, no se envía nada`);
       return;
     }
 
@@ -1433,8 +1487,8 @@ export const onNotificationCreated = onDocumentCreated(
     }
 
     try {
-      await admin.messaging().send({
-        token: fcmToken,
+      const respuesta = await admin.messaging().sendEachForMulticast({
+        tokens: destinos.map((d) => d.token),
         notification: { title, body },
         data: {
           // ⚠️ `plateId` SOLO si hay uno de verdad. Mandarlo vacío tumbaba la app.
@@ -1468,17 +1522,32 @@ export const onNotificationCreated = onDocumentCreated(
           payload: { aps: { sound: "default", badge: 1 } },
         },
       });
-      logger.info(`push enviado: tipo=${type} a=${userId} canal=${channelId}`);
+
+      // Un token que ya no vale no es un fallo del aviso: es un móvil que desinstaló,
+      // borró los datos o dejó rotar el token. Se olvida ahora o se reintentaría en
+      // cada aviso de por vida. Ojo con ampliar esta lista de códigos: `invalid-argument`
+      // también se da cuando el mensaje está mal formado, y ahí el token es inocente —
+      // borrarlo dejaría sin avisos a un móvil que funciona por un error nuestro.
+      await Promise.all(respuesta.responses.map(async (r, i) => {
+        if (r.success) return;
+        const codigo = (r.error as { code?: string } | undefined)?.code;
+        if (codigo === "messaging/registration-token-not-registered" ||
+            codigo === "messaging/invalid-registration-token") {
+          await destinos[i].olvidar();
+          logger.info(`push: token caducado olvidado de ${userId}`);
+        } else {
+          logger.warn(`push: falló un dispositivo de ${userId}:`, r.error);
+        }
+      }));
+
+      logger.info(
+        `push enviado: tipo=${type} a=${userId} canal=${channelId} ` +
+        `dispositivos=${respuesta.successCount}/${destinos.length}`
+      );
     } catch (err: any) {
-      if (err.code === "messaging/registration-token-not-registered" ||
-          err.code === "messaging/invalid-registration-token") {
-        await db.collection("users").doc(userId).update({
-          fcmToken: admin.firestore.FieldValue.delete(),
-        });
-        logger.info(`Stale FCM token removed for user ${userId}`);
-      } else {
-        logger.warn(`FCM send failed for ${userId}:`, err);
-      }
+      // Aquí ya no llegan los fallos de un token suelto —esos vienen dentro de
+      // `responses`—, solo que la llamada entera no saliera.
+      logger.warn(`FCM send failed for ${userId}:`, err);
     }
   }
 );

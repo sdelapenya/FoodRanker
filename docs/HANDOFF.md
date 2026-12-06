@@ -122,13 +122,80 @@ TypeScript compila · release con R8 · la app arranca en el emulador sin una ex
 y el disparador **probado de extremo a extremo** contra producción con UIDs ficticios
 (`reports` → `moderacion`), limpiando lo creado.
 
-⚠️ **PENDIENTE ANTES DE PUBLICAR LA v30:**
+#### ✅ PROBADO EN EL REDMI CON SESIÓN REAL (2026-12-06)
 
-1. **Ver en un móvil con sesión** la pantalla de aceptación y el menú de denuncia. No los
-   ha visto nadie: necesitan cuenta y la del revisor no está en el repo (es público).
-2. **Borrar la regla de `challenges`** de `firestore.rules`, que se dejó a propósito
-   mientras la v29 estuviera repartida.
-3. **Terminar la migración de FCM por dispositivo** (el servidor aún lee `fcmToken`).
+Lo que faltaba por ver con los ojos, visto. Build de depuración instalada en el Redmi
+(2409BRN2CY, 720x1640, 320dpi, botones de navegación) y recorrido entero con una cuenta
+de verdad:
+
+| Qué | Resultado |
+|-----|-----------|
+| Pantalla de términos al entrar | Sale |
+| Atrás (dos veces) | No la esquiva |
+| "No acepto · cerrar sesión" | Vuelve al login, y atrás desde ahí **sale de la app**: no deja la pantalla detrás en la pila |
+| Volver a entrar sin haber aceptado | Vuelve a salir — el camino del login también comprueba |
+| Aceptar | Entra al feed, y en Firestore queda `termsAcceptedVersion` + `termsAcceptedAt` **dentro del minuto** que exige la regla |
+| Menú ⋮ del perfil ajeno | "Bloquear usuario" y "Denunciar esta cuenta" |
+| Denunciar | Los tres motivos, "Denuncia enviada. La revisaremos.", `reports/{yo}_{el}` escrito y `moderacion/{uid}` con `reportCount: 1` |
+
+⚠️ **Lo que esta prueba añade sobre la anterior:** la de extremo a extremo del 2026-12-06
+usó el **Admin SDK, que se salta las reglas**. Esta es la primera vez que la denuncia la
+escribe **un cliente real pasando por `firestore.rules`**. Era un hueco de verdad: una
+regla mal puesta la habría rechazado y no se habría enterado nadie.
+
+Se denunció a la cuenta **"Play reviewer"**, no a una persona, y se borraron después la
+denuncia y su documento de moderación (`reports` y `moderacion`, los dos a cero).
+
+⚠️ **MIUI bloquea `adb install` de serie** (`INSTALL_FAILED_USER_RESTRICTED`): hay que
+activar "Instalar vía USB" en opciones de desarrollador. Y ojo, instalar una build local
+**obliga a desinstalar la de Play** (firmas distintas). Entrar con Google sigue
+funcionando porque la huella del keystore de depuración (`00:56:2C:…:34:C7`) está
+registrada en `google-services.json` — comprobarlo **antes** de desinstalar, o se queda
+sin app y sin forma de entrar.
+
+⚠️ **PENDIENTE ANTES DE PUBLICAR LA v30:** nada que no sea subirla. El móvil tiene ahora
+la build de depuración; para volver a la de Play hay que desinstalarla y reinstalar desde
+la tienda.
+
+#### ✅ AVISOS A TODOS LOS MÓVILES, NO A UNO (2026-12-06)
+
+Segundo paso de la migración de FCM, el que faltaba desde la v22.
+`onNotificationCreated` leía `users.fcmToken`, **un solo token por persona**, con dos
+consecuencias: quien usara dos teléfonos solo recibía avisos en uno —el segundo pisaba el
+token del primero— y el token vivía en el documento de perfil, que puede leer cualquier
+cuenta con sesión.
+
+Ahora lee `users/{uid}/dispositivos`, que es privado del dueño y tiene un documento por
+instalación, y manda con `sendEachForMulticast`.
+
+- ⚠️ **Los tokens se deduplican.** El cliente escribe el MISMO token en los dos sitios
+  desde la v22: sin el `Set`, cada aviso llegaría **por duplicado** al mismo móvil.
+- ⚠️ **El campo viejo sigue como reserva y todavía no se puede quitar.** Un token solo lo
+  conoce el móvil, el servidor no puede rellenarlo: quien se quedase en una versión que no
+  escribe la subcolección se quedaría sin avisos y sin manera de recuperarlos.
+- La limpieza de tokens caducados ahora es **por dispositivo** (antes borraba el campo
+  entero ante cualquier fallo). Cada destino sabe borrarse: en la subcolección se borra su
+  documento; en el perfil, el campo.
+- ⚠️ **No ampliar la lista de códigos que borran un token.** `invalid-argument` también se
+  da con un mensaje mal formado, y ahí el token es inocente: borrarlo dejaría sin avisos a
+  un móvil que funciona, por un error nuestro.
+
+**Queda el tercer paso:** borrar `fcmToken` del perfil, su línea del `hasOnly` de
+`firestore.rules` y la reserva del servidor. Solo cuando no quede ninguna instalación sin
+documento de dispositivo.
+
+#### LO QUE NO SE PUEDE HACER TODAVÍA (y por qué)
+
+**Borrar la regla de `challenges` NO se puede hacer antes de publicar la v30, ni al
+publicarla: hay que esperar a que esté REPARTIDA.** La nota anterior decía "antes de
+publicar", y era un error — el comentario de la propia regla siempre dijo otra cosa.
+
+Verificado leyendo el código de la v29 (`git show 6b3719f^`), no supuesto: lee
+`challenges` en `ChallengeViewModel` y en `AddPlateViewModel`, y **el `catch` llama a
+`Fallos.reportar`**, que es Crashlytics. O sea que quitar el `allow read` mientras quede
+un móvil con la v29 no llenaría "los registros", llenaría **Crashlytics de no-fatales**
+— justo el panel que hay que estar mirando para otra cosa. Se borra cuando la v29 ya no
+esté en ningún móvil.
 
 #### Un detalle del despliegue que costó un intento
 
