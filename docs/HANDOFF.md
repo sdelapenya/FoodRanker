@@ -199,16 +199,34 @@ antes de dar el tercer paso. De los 15 usuarios:
 `firestore.rules` y la reserva del servidor. Solo cuando esos 9 bajen a 0; hoy sería
 quitarle los avisos a más de la mitad del parque.
 
-#### ⚠️ LA FICHA DE PLAY MIENTE EN DOS COSAS (visto el 2026-12-06)
+#### ⚠️ LA FICHA DE PLAY: QUÉ ES UN ESPEJISMO Y QUÉ NO (2026-12-06)
 
-Abriendo la ficha en el móvil se lee, debajo del nombre: **"Contiene anuncios · Compras
-en la aplicación"**. Las dos son falsas, y las dos se arreglan en Play Console, no en el
-código:
+Abriendo la ficha desde el móvil se ven cuatro cosas raras. **Dos no son un problema y
+dos probablemente sí.** Separarlas importa, porque la primera versión de esta nota las
+metió todas en el mismo saco y se equivocaba.
 
-| Declaración | Realidad, comprobada en el repo |
+**Lo que NO es un problema — es por estar apuntado a la prueba interna:**
+
+| Lo que se ve | Por qué |
 |---|---|
-| Contiene anuncios | AdMob se retiró el 2026-11-22. No queda SDK, ni `AdView`, ni dependencia: solo comentarios que cuentan que se fue |
-| Compras en la aplicación | `billing-ktx` salió en la v29 con la suscripción Premium. No hay `BillingClient` en ningún sitio |
+| "FoodRanker: qué pedir aquí **(beta interna)**" | Lo añade Play al verla como tester interno. El nombre declarado en `docs/play-store-listing.md` es "FoodRanker: qué pedir aquí", a secas, y la ficha **pública** se titula así (comprobado: `play.google.com/store/apps/details?id=com.app.foodranker` devuelve 200 con ese título) |
+| "Eres tester interno. Es posible que esta aplicación sea insegura o inestable" | El aviso estándar de la pista interna |
+
+**Lo que probablemente SÍ lo es — "Contiene anuncios · Compras en la aplicación":**
+
+Esas dos etiquetas **no dependen de la pista**: salen de declaraciones a nivel de app en
+Play Console. Y contradicen a la propia ficha, que en su descripción dice *"FoodRanker es
+gratis, no enseña anuncios y no hay nada que comprar dentro"*.
+
+| Etiqueta | Realidad, comprobada en el repo | Dónde se arregla |
+|---|---|---|
+| Contiene anuncios | AdMob se retiró el 2026-11-22. No queda SDK, ni `AdView`, ni dependencia: solo comentarios que cuentan que se fue | Play Console → Contenido de la app → **Anuncios** |
+| Compras en la aplicación | `billing-ktx` salió en la v29 con la suscripción Premium. **Y el APK no pide `com.android.vending.BILLING`**: comprobado en la v29 instalada y en el manifest fusionado de la v30, cero coincidencias. Así que la etiqueta no sale del binario, sale de un producto que sigue activo en la consola | Play Console → Monetización → **Productos** |
+
+⚠️ **Esto último no está confirmado desde fuera**: el cuerpo de la ficha pública lo pinta
+JavaScript y no se puede leer con una descarga simple, y a Play Console no se llega sin
+sesión. Lo que SÍ está comprobado es que no hay ni anuncios ni facturación en el código.
+**Mirar las dos pantallas de la consola antes de dar por hecho nada.**
 
 No es cosmético: declarar anuncios que no existen es inexacto para Play, y de paso
 "Contiene anuncios" espanta instalaciones a cambio de nada. Hacerlo en la misma sesión en
