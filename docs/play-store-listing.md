@@ -176,6 +176,55 @@ está: ahí es donde se duplican.
 
 ---
 
+## v30 (1.13) — los términos y denunciar una cuenta
+
+⚠️ **Lo primero que se dice es la pantalla de términos, y no por orden de importancia:
+es lo primero que se van a encontrar.** Es bloqueante. Si no se avisa, al abrir la app
+aparece una pantalla que no deja pasar y sin explicación eso parece una avería, no una
+novedad. Por eso va suelta arriba y dice **que solo pasa una vez**.
+
+⚠️ **No se menciona que los avisos ahora llegan a todos tus móviles**, aunque se hizo el
+mismo día. Es de servidor: ya lo tiene todo el mundo sin actualizar, así que en unas
+notas de versión estaría prometiendo algo que no da la actualización. Mismo criterio que
+con los agregados de la v28.
+
+⚠️ **Tampoco se menciona** que las visitas a un local ahora exigen una lectura de GPS
+fiable, ni el deduplicado de tokens: nada de eso se ve.
+
+Sirve igual para la pista interna y para producción; no hay nada en la v29 que haga falta
+contar aparte.
+
+**Bloque entero, para pegar de una vez:**
+
+```
+<es-ES>
+Al abrir la app te pediremos que aceptes los términos. Solo hay que hacerlo una vez.
+
+Además:
+• Ya puedes denunciar una cuenta desde su perfil, junto a la opción de bloquear.
+• "Cerca de ti" ya no dice que no hay platos cuando lo que pasa es que falta el permiso de ubicación.
+• Al pedirte la ubicación ya puedes elegir "Aproximada", y no solo "Precisa".
+</es-ES>
+<en-GB>
+When you open the app we'll ask you to accept the terms. You only need to do it once.
+
+Also:
+• You can now report an account from its profile, next to the block option.
+• "Near you" no longer says there are no dishes when the real problem is a missing location permission.
+• When we ask for your location you can now choose "Approximate", not just "Precise".
+</en-GB>
+<en-US>
+When you open the app we'll ask you to accept the terms. You only need to do it once.
+
+Also:
+• You can now report an account from its profile, next to the block option.
+• "Near you" no longer says there are no dishes when the real problem is a missing location permission.
+• When we ask for your location you can now choose "Approximate", not just "Precise".
+</en-US>
+```
+
+---
+
 ## v28 (1.11) — fuera los anuncios y fuera Premium
 
 Lo que el usuario nota de la v28. El motivo de verdad (0,11 €/mes de AdMob, el umbral de
