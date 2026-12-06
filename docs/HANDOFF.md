@@ -180,9 +180,39 @@ instalación, y manda con `sendEachForMulticast`.
   da con un mensaje mal formado, y ahí el token es inocente: borrarlo dejaría sin avisos a
   un móvil que funciona, por un error nuestro.
 
+**DESPLEGADA Y PROBADA CONTRA PRODUCCIÓN (2026-12-06).** No por el "Deploy complete": se
+creó un aviso de prueba para una cuenta real y **llegó al Redmi** ("❤️ Nuevo me gusta",
+canal `foodranker_social`). El aviso de prueba se borró después.
+
+⚠️ **Los datos dicen que la reserva era imprescindible**, y esto conviene no olvidarlo
+antes de dar el tercer paso. De los 15 usuarios:
+
+| | |
+|---|---|
+| Con token en los DOS sitios | 5 (y **ninguno** con el campo distinto de sus dispositivos: la deduplicación acierta) |
+| **Solo el campo `fcmToken`** | **9** ← sin la reserva, estos nueve se quedan sin avisos |
+| Solo la subcolección | 0 |
+| Sin ningún token | 1 |
+| Con más de un móvil | 2 ← los que hoy solo recibían en uno |
+
 **Queda el tercer paso:** borrar `fcmToken` del perfil, su línea del `hasOnly` de
-`firestore.rules` y la reserva del servidor. Solo cuando no quede ninguna instalación sin
-documento de dispositivo.
+`firestore.rules` y la reserva del servidor. Solo cuando esos 9 bajen a 0; hoy sería
+quitarle los avisos a más de la mitad del parque.
+
+#### ⚠️ LA FICHA DE PLAY MIENTE EN DOS COSAS (visto el 2026-12-06)
+
+Abriendo la ficha en el móvil se lee, debajo del nombre: **"Contiene anuncios · Compras
+en la aplicación"**. Las dos son falsas, y las dos se arreglan en Play Console, no en el
+código:
+
+| Declaración | Realidad, comprobada en el repo |
+|---|---|
+| Contiene anuncios | AdMob se retiró el 2026-11-22. No queda SDK, ni `AdView`, ni dependencia: solo comentarios que cuentan que se fue |
+| Compras en la aplicación | `billing-ktx` salió en la v29 con la suscripción Premium. No hay `BillingClient` en ningún sitio |
+
+No es cosmético: declarar anuncios que no existen es inexacto para Play, y de paso
+"Contiene anuncios" espanta instalaciones a cambio de nada. Hacerlo en la misma sesión en
+que se suba la v30.
 
 #### LO QUE NO SE PUEDE HACER TODAVÍA (y por qué)
 
