@@ -147,6 +147,29 @@ CASOS = [
     caso("otra persona NO puede aceptar por ti",
          tras_aceptar(), "DENY", quien="userB"),
 
+    # ── ⚠️ REGRESION: LA v29, QUE ESTA EN PRODUCCION AHORA MISMO ──────────────
+    #
+    # Su modelo `User` no conoce los dos campos nuevos, asi que NO los manda. Si alguna
+    # de las condiciones nuevas diera por hecho que existen, al desplegar estas reglas
+    # dejarian de poder registrarse cuentas y de poder editarse el perfil en todos los
+    # moviles instalados. Esto no se razona, se prueba.
+    caso("v29 crea cuenta SIN los campos nuevos (no los conoce)",
+         {k: v for k, v in PERFIL.items()
+          if k not in ("termsAcceptedVersion", "termsAcceptedAt")},
+         "ALLOW", previo=None, metodo="create"),
+    caso("v29 edita su perfil sin tocar los terminos",
+         dict(PERFIL, name="Nombre nuevo", bio="Hola"), "ALLOW"),
+    caso("v29 guarda su fcmToken y su idioma",
+         dict(PERFIL, fcmToken="abc123", language="es"), "ALLOW",
+         previo=dict(PERFIL, fcmToken="", language="")),
+    caso("un perfil YA existente sin los campos puede aceptar despues",
+         dict({k: v for k, v in PERFIL.items()
+               if k not in ("termsAcceptedVersion", "termsAcceptedAt")},
+              termsAcceptedVersion=VERSION, termsAcceptedAt=AHORA_MS),
+         "ALLOW",
+         previo={k: v for k, v in PERFIL.items()
+                 if k not in ("termsAcceptedVersion", "termsAcceptedAt")}),
+
     # ── La red del `hasOnly` en create (ver la cabecera) ──────────────────────
     caso("crear cuenta con los campos nuevos vacios",
          PERFIL, "ALLOW", previo=None, metodo="create"),
