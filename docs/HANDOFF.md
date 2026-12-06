@@ -1,6 +1,6 @@
 # HANDOFF — FoodRanker (Play Store + producto)
 
-**Actualizado:** 2026-11-28
+**Actualizado:** 2026-12-06
 **Código (PC):** `e:\FoodRanker` · **Código (servidor):** `/home/sergio/lab/apps/FoodRanker`
 **GitHub:** https://github.com/sdelapenya/FoodRanker (público)
 **Gitea:** ssh://git@192.168.1.19:222/sdelapenya/foodranker.git — **por SSH puerto 222**, el HTTP 3000 solo escucha en loopback
@@ -53,6 +53,90 @@ El 2026-08-04 se mergeó una rama del servidor que divergía 13 commits (10 conf
 ---
 
 ## LO SIGUIENTE (retomar aquí)
+
+### ✅ v30 EN EL SERVIDOR: DENUNCIAR CUENTAS Y CONSTANCIA DE LOS TÉRMINOS (2026-12-06)
+
+**DESPLEGADO Y VERIFICADO.** Las dos piezas que exigía la política de Play y que faltaban
+tras el bloqueo entre usuarios de la v29.
+
+⚠️ **El servidor ya está; la APP NO.** El cliente de la v30 está escrito pero sin
+publicar, así que ahora mismo nadie puede denunciar ni aceptar nada desde el móvil. El
+orden es el correcto —servidor primero— porque las reglas y la función son **inocuas para
+la v29**, y eso está probado, no supuesto (ver abajo).
+
+**Lo que hay desplegado:**
+
+| Qué | Estado |
+|-----|--------|
+| `firestore.rules` | Desplegado. Ruleset `74b27354`, **comprobado byte a byte contra el repo** |
+| `onReportCreated` | Desplegada. **20 funciones en el código y 20 en producción, coinciden exactamente** |
+
+**1. Constancia de los términos.** Había pantalla pero **no se guardaba que nadie los
+hubiera aceptado**: ni fecha, ni versión. Ahora `users.termsAcceptedVersion` y
+`termsAcceptedAt`, con pantalla bloqueante al arrancar.
+
+- ⚠️ **Al cambiar el texto de los términos hay que subir `Terminos.VERSION_ACTUAL` en el
+  mismo commit.** Si no, el texto cambia y nadie vuelve a aceptarlo: el agujero otra vez.
+- Bloqueante **pero con salida**: quien no acepte puede cerrar sesión. Sin esa puerta la
+  app se le queda inservible y sin más remedio que desinstalarla.
+- Lo comprueban **los dos caminos de entrada**, arranque y login. Si solo mirase el
+  arranque, cerrar sesión y volver a entrar sería la forma de saltárselo.
+- Si Firestore no contesta, **se deja pasar**. Un fallo de red no puede convertirse en una
+  app inservible, y menos para enseñar una pantalla que tampoco se podría guardar.
+
+**2. Denunciar una cuenta.** Item en el menú del perfil ajeno, junto a Bloquear.
+El recuento lo lleva el servidor en `moderacion/{uid}`, **no en `users`**, por dos
+razones: evita añadir otro campo al modelo (ver el aviso del `hasOnly`) y permite cerrar
+la colección en los dos sentidos — sin `read: false` cualquiera vería a quién han
+denunciado. **No desactiva cuentas sola**: con ~15 usuarios un umbral automático es un
+arma, bastarían dos personas de acuerdo. El ban sigue siendo manual (`manageUser.js ban`).
+
+**3. El borrado de cuenta limpia el rastro nuevo.** Borraba las denuncias que *hacía* el
+usuario; ahora también las que *recibe* y su documento de moderación. Sin eso, borrar la
+cuenta dejaba registrado para siempre quién la denunció y por qué. **14 pasos que
+coinciden** en `deleteUserAccount` y `retryDeletions.js`.
+
+#### ⚠️ DOS TRAMPAS QUE MERECE LA PENA NO REDESCUBRIR
+
+**La primera, en las reglas:** añadir un campo al modelo `User` obliga a añadirlo al
+`hasOnly` del `allow create`, y olvidarlo **tumba TODA creación de cuentas**. Ya pasó aquí
+con el prefijo `is` de Kotlin. Hay dos casos en `tools/rules/check_terminos.py` que lo
+vigilan.
+
+**La segunda, peor, en las propias pruebas de reglas:** `request.time` **no existe en el
+banco de pruebas si no se pasa**, y un error de evaluación **cuenta como DENY**. O sea:
+los casos que esperaban denegación salían en verde **sin probar nada**. Un caso que se
+cumple por un error de la regla es peor que uno que falla, porque no avisa.
+
+#### CÓMO SE COMPROBÓ QUE NO ROMPE LA v29
+
+Las condiciones nuevas se evalúan en **cada escritura de perfil**, también desde los
+móviles con la v29, que no conoce los campos nuevos. Usan `.get(campo, defecto)` y
+`changedKeys().hasAny(...)`, así que en teoría pasan — pero eso es razonar. Cuatro casos
+contra el motor real lo prueban: crear cuenta sin los campos, editar perfil, guardar
+`fcmToken`/idioma, y aceptar después desde un perfil que no los tenía.
+
+**Verificado:** 109 pruebas unitarias · reglas **30/30** (bloqueo) y **18/18** (términos)
+contra el motor real · i18n en paridad · contraste 0 críticos · pasos de borrado 14/14 ·
+TypeScript compila · release con R8 · la app arranca en el emulador sin una excepción ·
+y el disparador **probado de extremo a extremo** contra producción con UIDs ficticios
+(`reports` → `moderacion`), limpiando lo creado.
+
+⚠️ **PENDIENTE ANTES DE PUBLICAR LA v30:**
+
+1. **Ver en un móvil con sesión** la pantalla de aceptación y el menú de denuncia. No los
+   ha visto nadie: necesitan cuenta y la del revisor no está en el repo (es público).
+2. **Borrar la regla de `challenges`** de `firestore.rules`, que se dejó a propósito
+   mientras la v29 estuviera repartida.
+3. **Terminar la migración de FCM por dispositivo** (el servidor aún lee `fcmToken`).
+
+#### Un detalle del despliegue que costó un intento
+
+`firebase deploy --only functions:X` falló con **"User code failed to load. Cannot
+determine backend specification. Timeout after 10000"**. No era el código: el módulo
+compilado carga en **0,8 s**, medido. Es el paso de descubrimiento del CLI, que agota sus
+10 segundos por defecto. Se arregla con `FUNCTIONS_DISCOVERY_TIMEOUT=120` delante del
+comando.
 
 ### 🐛 EL "CERCA DE TI" MENTÍA AL DENEGAR EL PERMISO (2026-12-02)
 
