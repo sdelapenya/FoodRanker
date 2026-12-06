@@ -16,5 +16,13 @@ data class User(
     // Solo Admin SDK puede escribirlo (ver firestore.rules). Sin prefijo "is" a propósito:
     // Firestore le quita el prefijo a los getters booleanos de Kotlin (isPremium -> premium),
     // y nombrarlo así evita repetir ese bug con un campo nuevo.
-    val banned: Boolean = false
+    val banned: Boolean = false,
+    /**
+     * Versión de los términos que aceptó, y cuándo. Los escribe el propio usuario al
+     * aceptar (son su declaración, no una decisión de moderación), pero la regla de
+     * Firestore exige que la fecha vaya pegada a la del servidor, así que no se puede
+     * antedatar. Ver [Terminos].
+     */
+    val termsAcceptedVersion: String = "",
+    val termsAcceptedAt: Long = 0L
 )

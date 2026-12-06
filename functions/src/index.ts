@@ -2717,6 +2717,11 @@ export const deleteUserAccount = onCall(
     await step("saves", () => deleteQueryBatch(db.collection("saves").where("userId", "==", uid)));
     await step("collections", () => deleteQueryBatch(db.collection("collections").where("userId", "==", uid)));
     await step("reports", () => deleteQueryBatch(db.collection("reports").where("reportedByUserId", "==", uid)));
+    // Y las denuncias CONTRA el, mas su recuento. Sin esto, borrar la cuenta dejaba
+    // registrado para siempre a quien la habia denunciado y por que -- datos de una
+    // persona que ya no existe en la app, que es justo lo que el borrado viene a quitar.
+    await step("denuncias recibidas", () => deleteQueryBatch(db.collection("reports").where("reportedUserId", "==", uid)));
+    await step("moderacion", async () => { await db.collection("moderacion").doc(uid).delete(); });
 
     // 4. League entries across all weeks (collection group query)
     await step("league entries", async () => {
@@ -2879,5 +2884,75 @@ export const renamePlate = onCall(
     await plateRef.update({ name });
     logger.info(`renamePlate ${plateId} por ${uid}: "${name}"`);
     return { renamed: true, name };
+  }
+);
+
+/* ────────────────────────────────────────────────────────────────────────────
+ * onReportCreated — cuenta las denuncias CONTRA UNA CUENTA
+ *
+ * ## Por qué hace falta un disparador, si las otras denuncias no lo necesitan
+ *
+ * Las de plato, valoración y comentario suben un `reportCount` en el propio documento,
+ * desde el cliente y dentro de la misma transacción. Con una cuenta no se puede: ese
+ * contador viviría en `users`, donde las reglas solo dejan al cliente tocar una lista
+ * blanca de campos de perfil. Nada de moderación, igual que `banned` o `xp`.
+ *
+ * ## Por qué el recuento NO se guarda en `users`
+ *
+ * Porque añadir un campo al modelo `User` obliga a añadirlo también a la lista `hasOnly`
+ * del `allow create`, y olvidarlo **tumba toda creación de cuentas**. Ya pasó en este
+ * proyecto. Aquí no hace falta correr ese riesgo: el recuento se deja en `moderacion`,
+ * una colección que el cliente no puede ni leer.
+ *
+ * ## Qué hace, y qué NO hace
+ *
+ * Cuenta y deja constancia. **No desactiva cuentas solo.** Con ~15 usuarios, un umbral
+ * automático es sobre todo un arma: bastarían dos personas de acuerdo para echar a una
+ * tercera. Desactivar sigue siendo manual, con `manageUser.js ban`.
+ * ──────────────────────────────────────────────────────────────────────────── */
+export const onReportCreated = onDocumentCreated(
+  "reports/{reportId}",
+  async (event) => {
+    const snap = event.data;
+    if (!snap) return;
+
+    // Las denuncias de plato/valoración/comentario pasan por aquí también. Se distinguen
+    // por el campo: solo las de cuenta traen `reportedUserId`.
+    const denunciado: string | undefined = snap.get("reportedUserId");
+    if (!denunciado) return;
+
+    const denunciante: string | undefined = snap.get("reportedByUserId");
+    if (!denunciante || denunciante === denunciado) {
+      logger.warn(`onReportCreated ${event.params.reportId}: denunciante invalido`);
+      return;
+    }
+
+    try {
+      // Se cuenta consultando, no acumulando: así el número es siempre el real aunque
+      // este disparador se reintente o se borre una denuncia con el Admin SDK. El id es
+      // `{denunciante}_{denunciado}`, de modo que las denuncias ya son una por persona.
+      const previas = await db.collection("reports")
+        .where("reportedUserId", "==", denunciado)
+        .limit(100)
+        .get();
+      const total = previas.size;
+
+      await db.collection("moderacion").doc(denunciado).set({
+        userId: denunciado,
+        reportCount: total,
+        lastReportAt: Date.now(),
+        lastReportReason: String(snap.get("reason") || "").slice(0, 200),
+      }, { merge: true });
+
+      // El aviso va al log a propósito: con este parque, mirar los registros es más
+      // rápido que montar un panel, y no hay que mantenerlo.
+      logger.warn(
+        `DENUNCIA DE CUENTA: ${denunciado} acumula ${total}. ` +
+        `Ultima de ${denunciante}: "${String(snap.get("reason") || "").slice(0, 120)}". ` +
+        `Revisar y, si procede: node scripts/manageUser.js ban ${denunciado}`
+      );
+    } catch (e) {
+      logger.error(`onReportCreated ${event.params.reportId} fallo`, e);
+    }
   }
 );

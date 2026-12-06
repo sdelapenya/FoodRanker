@@ -30,7 +30,14 @@ import kotlinx.coroutines.delay
 fun SplashScreen(
     awaitAuthReady: suspend () -> Boolean,
     onNavigateToAuth: () -> Unit,
-    onNavigateToHome: () -> Unit
+    onNavigateToHome: () -> Unit,
+    /**
+     * ¿Le falta aceptar los términos? Se consulta AQUÍ, y no después de entrar, porque
+     * decidirlo más tarde haría ver el feed un instante antes de taparlo con la pantalla
+     * de términos. Devuelve false si no se puede comprobar (ver TerminosViewModel).
+     */
+    debeAceptarTerminos: suspend () -> Boolean = { false },
+    onNavigateToTerminos: () -> Unit = {}
 ) {
     val logoScale = remember { Animatable(0f) }
     val textOffsetY = remember { Animatable(40f) }
@@ -45,7 +52,13 @@ fun SplashScreen(
         )
         textOffsetY.animateTo(0f, animationSpec = tween(400))
         delay(850)
-        if (awaitAuthReady()) onNavigateToHome() else onNavigateToAuth()
+        if (!awaitAuthReady()) {
+            onNavigateToAuth()
+        } else if (debeAceptarTerminos()) {
+            onNavigateToTerminos()
+        } else {
+            onNavigateToHome()
+        }
     }
 
     // El degradado tiene dos versiones porque esta pantalla es lo PRIMERO que se ve. El

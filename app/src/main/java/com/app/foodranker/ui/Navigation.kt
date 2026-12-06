@@ -34,6 +34,13 @@ sealed class Screen(val route: String) {
     object Privacy : Screen("privacy")
     object Bloqueados : Screen("bloqueados")
     object Terms         : Screen("terms")
+    /**
+     * La aceptación bloqueante, distinta de [Terms], que es solo de consulta. Son dos
+     * rutas y no una porque se llega a ellas por motivos opuestos: a esta te manda el
+     * arranque y no se puede esquivar; a la otra entras tú desde el perfil y tiene su
+     * botón de volver.
+     */
+    object AceptarTerminos : Screen("aceptar_terminos")
     object Notifications : Screen("notifications")
     object League : Screen("league")
     object Referral : Screen("referral")

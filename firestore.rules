@@ -123,10 +123,18 @@ service cloud.firestore {
                     && request.resource.data.get('banned', false) == false
                     && request.resource.data.referralCount == 0
                     && request.resource.data.badges.size() == 0
+                    // Los términos NO se aceptan al crear la cuenta: hay una pantalla
+                    // dedicada y es el único sitio que los escribe. Un solo camino para
+                    // cuentas nuevas y viejas es un sitio menos donde equivocarse. Van en
+                    // la lista porque el cliente serializa el data class entero y, sin
+                    // ellos, `hasOnly` tumbaría TODA creación de usuarios.
+                    && request.resource.data.get('termsAcceptedVersion', '') == ''
+                    && request.resource.data.get('termsAcceptedAt', 0) == 0
                     && request.resource.data.keys().hasOnly([
                          'id', 'name', 'photoUrl', 'bio', 'city', 'website',
                          'premium', 'xp', 'level', 'badges', 'banned',
-                         'referralCount', 'referredByUserId', 'createdAt'
+                         'referralCount', 'referredByUserId', 'createdAt',
+                         'termsAcceptedVersion', 'termsAcceptedAt'
                        ]);
 
       allow update: if (
@@ -138,7 +146,10 @@ service cloud.firestore {
           // servidor para redactar los push: las Cloud Functions escriben el título y el
           // cuerpo, y sin esto no tienen forma de saber en qué idioma hablarle a cada uno.
           'name', 'bio', 'city', 'website', 'photoUrl', 'fcmToken', 'language',
-          'referralCode', 'referredByUserId'
+          'referralCode', 'referredByUserId',
+          // Aceptación de los términos. Los escribe el propio usuario porque son SU
+          // declaración, no una decisión de moderación — a diferencia de banned o xp.
+          'termsAcceptedVersion', 'termsAcceptedAt'
         ])
         // referralCode solo se puede escribir si antes no existía
         && (!changedKeys().hasAll(['referralCode'])
@@ -147,6 +158,28 @@ service cloud.firestore {
         // referredByUserId solo si estaba vacío (no se puede cambiar una vez puesto)
         && (!changedKeys().hasAll(['referredByUserId'])
             || resource.data.referredByUserId == '')
+        // ── ACEPTACIÓN DE LOS TÉRMINOS ──────────────────────────────────────────
+        //
+        // Se deja escribir, pero NO de cualquier manera: sin estas dos condiciones el
+        // registro no probaría nada, que es justo lo que se venía a arreglar.
+        //
+        // ⚠️ La fecha tiene que ser la de AHORA, con un margen de un minuto para el
+        // desfase del reloj del móvil. Sin esto, un cliente manipulado podría declarar
+        // que aceptó los términos en 2019 y el registro dejaría de ser constancia de
+        // nada. El margen va en los dos sentidos porque un reloj puede ir adelantado.
+        //
+        // ⚠️ Y las dos cosas van JUNTAS. Permitir cambiar la versión sin tocar la fecha
+        // dejaría actualizar la versión aceptada conservando una fecha vieja.
+        && (!changedKeys().hasAny(['termsAcceptedVersion', 'termsAcceptedAt'])
+            || (changedKeys().hasAll(['termsAcceptedVersion', 'termsAcceptedAt'])
+                && request.resource.data.termsAcceptedVersion is string
+                && request.resource.data.termsAcceptedVersion.size() > 0
+                && request.resource.data.termsAcceptedVersion.size() <= 20
+                && request.resource.data.termsAcceptedAt is int
+                && request.resource.data.termsAcceptedAt
+                     >= request.time.toMillis() - 60000
+                && request.resource.data.termsAcceptedAt
+                     <= request.time.toMillis() + 60000))
       );
       // referralCount y XP solo los escribe onReferralCreated Cloud Function via Admin SDK
 
@@ -462,6 +495,16 @@ service cloud.firestore {
     }
 
     // ── REPORTS ────────────────────────────────────────────────
+    // Recuento de denuncias por cuenta, que escribe `onReportCreated` con el Admin SDK.
+    // ⚠️ CERRADA EN LOS DOS SENTIDOS, y las dos mitades importan:
+    //   - sin `write: false`, cualquiera podría inflar el recuento de otra persona;
+    //   - sin `read: false`, cualquiera vería a quién han denunciado y cuántas veces, que
+    //     es justo lo que no puede saberse. El Admin SDK se salta las reglas, así que
+    //     cerrarla no impide que la función escriba ni que un script la consulte.
+    match /moderacion/{userId} {
+      allow read, write: if false;
+    }
+
     match /reports/{reportId} {
       // El id es determinista: "{userId}_{plateId}" o "{userId}_{commentId}". Permitir
       // el get de tu propio prefijo es lo que necesita la transacción de reportPlate/

@@ -47,6 +47,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Collections
@@ -137,6 +138,7 @@ fun ProfileScreen(
     var renameError by remember { mutableStateOf<Int?>(null) }
     var menuBloqueo by remember { mutableStateOf(false) }
     var confirmarBloqueo by remember { mutableStateOf(false) }
+    var denunciando by remember { mutableStateOf(false) }
 
     // ON_RESUME carga el perfil tanto en la primera apertura como al volver.
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -152,6 +154,12 @@ fun ProfileScreen(
         val msg = uiState.error ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(msg)
         viewModel.clearError()
+    }
+
+    LaunchedEffect(uiState.mensaje) {
+        val msg = uiState.mensaje ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(msg)
+        viewModel.limpiarMensaje()
     }
 
     // Pedir la reseña aquí y no al publicar: `AddPlateState.Success` se emite al guardar
@@ -273,6 +281,31 @@ fun ProfileScreen(
                                         menuBloqueo = false
                                         if (uiState.loBloqueeYo) viewModel.desbloquear(userId)
                                         else confirmarBloqueo = true
+                                    }
+                                )
+                                // Denunciar va junto a bloquear y no en un botón aparte:
+                                // son las dos cosas que se hacen con una persona que
+                                // molesta, y bloquear sigue siendo la primera. Son
+                                // distintas y las dos hacen falta: bloquear te protege a
+                                // ti y es inmediato; denunciar avisa de que esa cuenta es
+                                // un problema para todos, y eso lo revisa una persona.
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            stringResource(R.string.prof_report_user),
+                                            color = FoodTheme.colors.textPrimary
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            Icons.Default.Flag,
+                                            contentDescription = null,
+                                            tint = FoodTheme.colors.textSecondary
+                                        )
+                                    },
+                                    onClick = {
+                                        menuBloqueo = false
+                                        denunciando = true
                                     }
                                 )
                             }
@@ -720,6 +753,25 @@ fun ProfileScreen(
     }
 
     // Diálogo confirmación eliminar cuenta
+    if (denunciando) {
+        // Mismo diálogo que las denuncias de plato y comentario, para que denunciar se
+        // haga igual en toda la app. Los motivos sí son otros: aquí se denuncia a una
+        // persona por cómo se comporta, no un contenido concreto.
+        com.app.foodranker.ui.screens.platedetail.ReportReasonDialog(
+            title = stringResource(R.string.prof_report_user),
+            reasons = listOf(
+                stringResource(R.string.prof_reason_harass),
+                stringResource(R.string.prof_reason_impersonate),
+                stringResource(R.string.prof_reason_spam)
+            ),
+            onDismiss = { denunciando = false },
+            onSelect = { reason ->
+                denunciando = false
+                viewModel.denunciarUsuario(userId, reason)
+            }
+        )
+    }
+
     if (confirmarBloqueo) {
         val nombre = uiState.user?.name?.takeIf { it.isNotBlank() }
             ?: stringResource(R.string.user_fallback_name)

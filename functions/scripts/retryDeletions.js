@@ -75,6 +75,8 @@ function pasosPara(uid) {
     "saves": () => deleteQueryBatch(db.collection("saves").where("userId", "==", uid)),
     "collections": () => deleteQueryBatch(db.collection("collections").where("userId", "==", uid)),
     "reports": () => deleteQueryBatch(db.collection("reports").where("reportedByUserId", "==", uid)),
+    "denuncias recibidas": () => deleteQueryBatch(db.collection("reports").where("reportedUserId", "==", uid)),
+    "moderacion": () => db.collection("moderacion").doc(uid).delete(),
     "league entries": async () => {
       const entries = await db.collectionGroup("entries").where("userId", "==", uid).get();
       if (entries.empty) return 0;

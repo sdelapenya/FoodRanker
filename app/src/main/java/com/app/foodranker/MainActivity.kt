@@ -56,6 +56,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import com.app.foodranker.utils.FoodRankerMessagingService
+import kotlinx.coroutines.launch
 
 
 @AndroidEntryPoint
@@ -81,6 +82,10 @@ class MainActivity : ComponentActivity() {
 fun FoodRankerNavigation() {
     val navController = rememberNavController()
     val authViewModel: AuthViewModel = hiltViewModel()
+    // Vive aquí arriba, y no dentro de una pantalla, porque lo consultan DOS caminos de
+    // entrada: el arranque con sesión ya abierta (Splash) y el login recién hecho.
+    val terminosViewModel: com.app.foodranker.viewmodel.TerminosViewModel = hiltViewModel()
+    val alcance = androidx.compose.runtime.rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var pendingProfileUserId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -174,14 +179,43 @@ fun FoodRankerNavigation() {
         composable(Screen.Splash.route) {
             SplashScreen(
                 awaitAuthReady = { authViewModel.awaitAuthReady() },
+                debeAceptarTerminos = { terminosViewModel.debeAceptar() },
                 onNavigateToAuth = {
                     navController.navigate(Screen.Auth.route) {
+                        popUpTo(Screen.Splash.route) { inclusive = true }
+                    }
+                },
+                onNavigateToTerminos = {
+                    navController.navigate(Screen.AceptarTerminos.route) {
                         popUpTo(Screen.Splash.route) { inclusive = true }
                     }
                 },
                 onNavigateToHome = {
                     navController.navigate(Screen.Discover.route) {
                         popUpTo(Screen.Splash.route) { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        composable(Screen.AceptarTerminos.route) {
+            com.app.foodranker.ui.screens.privacy.AceptarTerminosScreen(
+                viewModel = terminosViewModel,
+                onAceptado = {
+                    navController.navigate(Screen.Discover.route) {
+                        popUpTo(Screen.AceptarTerminos.route) { inclusive = true }
+                    }
+                },
+                // Quien no acepte tiene que poder salir. Sin esto la app se le queda
+                // inservible y sin más salida que desinstalarla.
+                onCerrarSesion = {
+                    authViewModel.signOut()
+                    // `popUpTo(0)` vacía la pila ENTERA, igual que el cierre de sesión
+                    // del perfil. No basta con quitar esta pantalla: al llegar aquí desde
+                    // el login puede quedar algo detrás, y entonces el botón de atrás
+                    // devolvería a una pantalla que da por hecha una sesión que ya no hay.
+                    navController.navigate(Screen.Auth.route) {
+                        popUpTo(0) { inclusive = true }
                     }
                 }
             )
@@ -350,8 +384,16 @@ fun FoodRankerNavigation() {
                     // Ya hay sesión: es aquí donde el recordatorio diario empieza a
                     // programarse (FoodRankerApp solo lo hace si ya había sesión al arrancar).
                     com.app.foodranker.utils.DailyReminderWorker.schedule(context)
-                    navController.navigate(Screen.Discover.route) {
-                        popUpTo(Screen.Auth.route) { inclusive = true }
+                    // ⚠️ El login TAMBIÉN comprueba los términos, no solo el arranque. Sin
+                    // esto, cerrar sesión y volver a entrar sería la forma de saltarse la
+                    // pantalla, y una pantalla que se puede esquivar no deja constancia de
+                    // nada. Los dos caminos de entrada pasan por la misma comprobación.
+                    alcance.launch {
+                        val destino = if (terminosViewModel.debeAceptar())
+                            Screen.AceptarTerminos.route else Screen.Discover.route
+                        navController.navigate(destino) {
+                            popUpTo(Screen.Auth.route) { inclusive = true }
+                        }
                     }
                 }
             )

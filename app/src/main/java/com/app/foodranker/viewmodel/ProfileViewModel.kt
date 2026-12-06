@@ -56,7 +56,9 @@ data class ProfileUiState(
     /** Hay bloqueo con este perfil, en cualquier dirección: no se enseña nada de él. */
     val hayBloqueo: Boolean = false,
     /** Y además lo bloqueé yo, así que puedo deshacerlo desde aquí. */
-    val loBloqueeYo: Boolean = false
+    val loBloqueeYo: Boolean = false,
+    /** Aviso tras denunciar (o tras intentarlo habiéndolo hecho ya). */
+    val mensaje: String? = null
 )
 
 @HiltViewModel
@@ -565,6 +567,61 @@ class ProfileViewModel @Inject constructor(
             }
             alTerminar(ok)
         }
+    }
+
+    /**
+     * Denuncia una cuenta.
+     *
+     * ## Por qué esto NO sube un contador como las otras denuncias
+     *
+     * Las de plato, valoración y comentario incrementan un `reportCount` en el mismo
+     * documento, dentro de la transacción. Aquí no se puede: el contador viviría en
+     * `users`, y las reglas solo dejan al cliente tocar una lista blanca de campos de
+     * perfil — nada de moderación, por el mismo motivo que `banned` o `xp`.
+     *
+     * Así que el cliente solo deja la denuncia, y el recuento lo hace el servidor
+     * (`onReportCreated`). Tiene una ventaja de propina: no hay que añadir ningún campo
+     * a `users`, y añadir un campo al modelo sin acordarse de la regla `hasOnly` del
+     * `create` tumba TODA creación de cuentas. Ya pasó una vez en este proyecto.
+     *
+     * ⚠️ El id es `{miUid}_{suUid}`, el mismo patrón que el resto: una denuncia por
+     * persona y cuenta. Si ya existe, no se suma otra.
+     */
+    fun denunciarUsuario(targetUserId: String, reason: String) {
+        val currentUserId = auth.currentUser?.uid ?: return
+        if (targetUserId.isBlank() || targetUserId == currentUserId) return
+        val cleanReason = reason.sanitized(InputLimits.REPORT_REASON)
+        viewModelScope.launch {
+            try {
+                val reportId = "${currentUserId}_${targetUserId}"
+                val ref = firestore.collection("reports").document(reportId)
+                val yaEstaba = firestore.runTransaction { tx ->
+                    if (tx.get(ref).exists()) return@runTransaction true
+                    tx.set(ref, mapOf(
+                        "id" to reportId,
+                        // El nombre del campo es lo que distingue este tipo de denuncia de
+                        // las otras, y es lo que mira el disparador del servidor.
+                        "reportedUserId" to targetUserId,
+                        "reportedByUserId" to currentUserId,
+                        "reason" to cleanReason,
+                        "createdAt" to System.currentTimeMillis()
+                    ))
+                    false
+                }.await()
+                _uiState.value = _uiState.value.copy(
+                    mensaje = appContext.getString(
+                        if (yaEstaba) R.string.prof_report_already else R.string.prof_report_sent
+                    )
+                )
+            } catch (e: Exception) {
+                Fallos.reportar(e, "perfil: denunciar usuario")
+                _uiState.value = _uiState.value.copy(error = ErrorMapper.toUserMessage(e))
+            }
+        }
+    }
+
+    fun limpiarMensaje() {
+        _uiState.value = _uiState.value.copy(mensaje = null)
     }
 
     fun toggleFollow(targetUserId: String) {
