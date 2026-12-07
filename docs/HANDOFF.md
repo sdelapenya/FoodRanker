@@ -54,6 +54,71 @@ El 2026-08-04 se mergeó una rama del servidor que divergía 13 commits (10 conf
 
 ## LO SIGUIENTE (retomar aquí)
 
+### 📌 PENDIENTE PARA CUANDO TOQUE (lista viva — 2026-12-07)
+
+Todo lo de aquí está **decidido y aplazado a propósito**, no olvidado. Cada punto lleva su
+disparador: si el disparador no se ha cumplido, hacerlo **empeora** las cosas.
+
+#### A. Borrar la regla de `challenges` — `firestore.rules:486`
+
+```
+match /challenges/{challengeId} {   ← el bloque entero
+```
+
+**Disparador: que la v29 no quede en NINGÚN móvil.** No vale "la v30 está publicada": hay
+que mirar Play Console → *Estadísticas* → distribución por versión y ver la v29 a cero.
+
+**Por qué:** la v29 lee `challenges` en `ChallengeViewModel` y en `AddPlateViewModel`, y su
+`catch` llama a `Fallos.reportar`, que es Crashlytics. Quitar el `allow read` antes de
+tiempo no llena "los registros": llena **Crashlytics de no-fatales**, el panel que hay que
+estar mirando para otra cosa. Verificado con `git show 6b3719f^`, no supuesto.
+
+#### B. Tercer paso de los avisos: retirar `fcmToken` del perfil
+
+Los **cuatro** sitios, que hay que tocar en este orden:
+
+| # | Fichero | Qué |
+|---|---|---|
+| 1 | `app/.../utils/FoodRankerMessagingService.kt:87` | `update("fcmToken", token)` |
+| 2 | `app/.../data/repository/AuthRepository.kt:305` | `update("fcmToken", "")` del cierre de sesión |
+| 3 | `firestore.rules` | la entrada `'fcmToken'` del `hasOnly` del `allow update` de `users` |
+| 4 | `functions/src/index.ts` | el bloque `legado` de `destinosDeAviso()` |
+
+⚠️ **Primero el cliente (1 y 2) en una versión publicada, y solo después el servidor (4).**
+Al revés deja sin avisos a todo el que no haya actualizado.
+
+**Disparador: que los usuarios con SOLO `fcmToken` y sin subcolección `dispositivos` bajen
+a 0.** El 6 de diciembre eran **9 de 15**, o sea más de la mitad del parque.
+
+⚠️ **Al volver a contar, excluir `foodrankerreview2@gmail.com`**: la prueba del 7 de
+diciembre le dejó **4 documentos en `dispositivos` y un `fcmToken` legado**. Es inofensivo,
+pero falsea el conteo que decide este punto.
+
+#### C. AGP 8.10.1 → 8.12+ y la reducción optimizada de recursos
+
+```properties
+# gradle.properties — NO funciona por debajo de AGP 8.12
+android.r8.optimizedResourceShrinking=true
+```
+
+**Disparador: la próxima vez que haya otro motivo para publicar.** Por sí solo no lo
+justifica (ver el análisis de las 3 recomendaciones, más arriba).
+
+⚠️ **Riesgo concreto:** la reducción optimizada arma el grafo de recursos **después** de
+que R8 optimice, en vez de con las reglas que generaba AAPT2. Puede tirar recursos
+referenciados por nombre o por reflexión. Al hacerlo, pasar `tools/i18n/check_apk.py`
+sobre el AAB y comparar el recuento de cadenas con el de la versión anterior.
+
+#### D. La pantalla de términos nunca se ha visto renderizada en inglés
+
+`AceptarTerminosScreen` solo se ha visto en castellano. **Sin disparador: se puede hacer
+ya**, con el emulador en inglés. Y recordar que `check_strings.py` no cubre esto: un texto
+que cabe en castellano puede desbordar en inglés.
+
+#### E. Search Console → informe *Páginas*
+
+Sigue sin mirarse.
+
 ### 🚀 LA v30 EN PRODUCCIÓN, Y LAS 3 RECOMENDACIONES DE PLAY CERRADAS (2026-12-07)
 
 **Producción: Activo · última versión 30 (1.13) · 2 países · 14 descargas.** Salió sola,
