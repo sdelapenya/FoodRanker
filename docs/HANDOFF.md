@@ -109,11 +109,36 @@ que R8 optimice, en vez de con las reglas que generaba AAPT2. Puede tirar recurs
 referenciados por nombre o por reflexión. Al hacerlo, pasar `tools/i18n/check_apk.py`
 sobre el AAB y comparar el recuento de cadenas con el de la versión anterior.
 
-#### D. La pantalla de términos nunca se ha visto renderizada en inglés
+#### ✅ D. La pantalla de términos EN INGLÉS — HECHO (2026-12-07)
 
-`AceptarTerminosScreen` solo se ha visto en castellano. **Sin disparador: se puede hacer
-ya**, con el emulador en inglés. Y recordar que `check_strings.py` no cubre esto: un texto
-que cabe en castellano puede desbordar en inglés.
+**Vista renderizada en el Redmi, sobre la v30 de Play.** Los 14 apartados traducidos,
+desde *"Before you continue"* hasta *Governing law* y *Contact*. **Nada truncado**: el
+título cabe en una línea y los dos botones (*"I accept the terms"* y *"I do not accept ·
+sign out"*) también. Las pastillas del login (*Global · Rate · Share*) tampoco se cortan.
+
+Se salió por **"I do not accept · sign out"**, que de paso prueba esa rama en inglés y
+deja la cuenta `foodrankerreview2` **sin aceptar los términos**, lista para la próxima vez
+que haya que ver esta pantalla.
+
+##### La forma barata de probar otro idioma, sin emulador y sin tocar el móvil
+
+```bash
+adb shell cmd locale set-app-locales com.app.foodranker --locales en-US   # solo esta app
+adb shell cmd locale set-app-locales com.app.foodranker --locales ""      # deshacer
+```
+
+Cambia el idioma **de la app y de nada más**; el teléfono sigue en castellano. Necesita
+Android 13+ (el Redmi va por Android 16).
+
+##### ⚠️ DOS COSAS QUE PARECEN FALLO Y NO LO SON
+
+**1. El diálogo de reseña de Google Play sale en castellano** aunque la app esté en
+inglés, y sus estrellas tienen `contentDescription` en castellano (*"Primera estrella
+deseleccionada"*). Lo pinta **Play Services**, que usa el idioma del **sistema** y no
+respeta el idioma por app. No es una cadena nuestra sin traducir.
+
+**2. ⚠️ Y NUNCA tocar esas estrellas mientras se prueba:** es el diálogo de reseña de
+verdad, sobre la cuenta real del dueño. Publicaría una reseña pública. Solo *"Ahora no"*.
 
 #### E. Search Console → informe *Páginas*
 
