@@ -199,6 +199,41 @@ antes de dar el tercer paso. De los 15 usuarios:
 `firestore.rules` y la reserva del servidor. Solo cuando esos 9 bajen a 0; hoy sería
 quitarle los avisos a más de la mitad del parque.
 
+#### ✅ DECLARACIÓN DE PERMISOS DE UBICACIÓN, ENVIADA (2026-12-07)
+
+Play la reclamaba con fecha límite **28 de enero de 2027**: pasada esa fecha, sin
+declaración **no se pueden publicar actualizaciones**. No bloqueaba subir la v30.
+
+Tocó la versión barata del trámite, y conviene saber por qué: la app **solo** declara
+`ACCESS_COARSE_LOCATION` y `ACCESS_FINE_LOCATION`. **No hay `ACCESS_BACKGROUND_LOCATION`
+ni servicios en primer plano de tipo `location`** — comprobado en el manifest fusionado de
+la v30. La ubicación en segundo plano es la que obliga a grabar un vídeo de demostración
+y pasa una revisión seria.
+
+**Casillas marcadas:** *Buscar en los alrededores* (Cerca de ti), *Etiquetado de ubicación
+por parte del usuario* (elegir el restaurante al publicar) y *Etiquetado de ubicación
+automatizado* (el distintivo "valorado en el local", que se pone solo). La tercera era
+discutible; se marcó igual, porque **quedarse corto en una declaración de ubicación es lo
+que hace que la rechacen, y pasarse no**.
+
+**Las cifras que sostienen el "por qué no basta con COARSE"**, sacadas del código y no
+estimadas — si alguna cambia, la declaración deja de ser cierta:
+
+| | |
+|---|---|
+| Radio del local para dar por buena una visita | 200 m (`Rating.VENUE_RADIUS_METERS`) |
+| Margen de error máximo aceptado | 100 m (`GeoUtils.MAX_ACCURACY_METERS`); peor que eso, la lectura se descarta |
+| Radio de "Cerca de ti" | 1.600 m (`NearbyDishesViewModel.RADIUS_METERS`) |
+| Dónde se guardan los pasos por un local | Solo en el teléfono, y caducan a las 24 h (`VenueCheckInStore`) |
+
+⚠️ **El texto enviado reconoce que la app FUNCIONA sin precisión**, y eso es deliberado:
+con "Aproximada" la pantalla de cercanos se abre igual y se puede publicar eligiendo el
+local a mano; lo que se pierde es la confirmación de que el voto se emitió allí. Afirmar
+que es imprescindible habría sido falso y el revisor lo desmonta abriendo la app.
+
+El párrafo del "botón de ubicación" **no aplica**: es para `targetSdk` 37 (Android 17) y
+la app está en 36.
+
 #### ⚠️ LA FICHA DE PLAY: QUÉ ES UN ESPEJISMO Y QUÉ NO (2026-12-06)
 
 Abriendo la ficha desde el móvil se ven cuatro cosas raras. **Dos no son un problema y
