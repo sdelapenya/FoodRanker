@@ -54,6 +54,72 @@ El 2026-08-04 se mergeó una rama del servidor que divergía 13 commits (10 conf
 
 ## LO SIGUIENTE (retomar aquí)
 
+### 🚀 LA v30 EN PRODUCCIÓN, Y LAS 3 RECOMENDACIONES DE PLAY CERRADAS (2026-12-07)
+
+**Producción: Activo · última versión 30 (1.13) · 2 países · 14 descargas.** Salió sola,
+sin promoverla, porque la publicación gestionada está desactivada.
+
+#### ✅ LOS DISTINTIVOS DE LA FICHA ERAN CACHÉ, Y SE ACABÓ
+
+"Contiene anuncios · Compras en la aplicación" **han desaparecido** de la ficha del móvil
+tras `adb shell pm clear com.android.vending`. No había nada que arreglar, y se descartaron
+las dos fuentes posibles antes de concluirlo:
+
+| Fuente posible | Comprobado |
+|---|---|
+| El binario | `BILLING` y `ProxyBilling` aparecen **0 veces** en el manifest fusionado de la v30. `billing-ktx` se quitó en la v29 |
+| Un producto vivo en la consola | **No hay cuenta de comercio de Google Payments**, así que *Suscripciones* y *Productos únicos* están las dos cerradas con el mismo muro: nunca ha existido ningún producto |
+
+⚠️ Para ver la ficha de verdad hay que **borrar los datos de la app de Play**; sin eso
+enseña metadatos viejos durante días y lleva a investigar fantasmas.
+
+#### ✅ LAS 3 ACCIONES RECOMENDADAS, RESUELTAS CON EL DETALLE QUE FALTABA
+
+La revisión del 1 de diciembre se quedó esperando *"el detalle que Play enseña al
+desplegar cada aviso"*. Ya está, y **no hay que tocar nada**.
+
+**1 y 2 (vista de extremo a extremo).** Play nombra tres APIs obsoletas:
+`Window.setStatusBarColor`, `Window.setNavigationBarColor` y
+`LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES`. **Ninguna está en nuestro código** (cero
+coincidencias en `app/src/main`). Y lo que las llama es, verificado sobre los `.class` del
+AAR de `androidx.activity:activity:1.12.1`:
+
+```
+EdgeToEdgeApi23.class  EdgeToEdgeApi26.class  EdgeToEdgeApi29.class  EdgeToEdgeApi35.class
+   -> las cuatro referencian setStatusBarColor Y setNavigationBarColor
+```
+
+O sea: **las llama `enableEdgeToEdge()`**, que es exactamente lo que el propio aviso de
+Play recomienda usar. El aviso se muerde la cola. La otra ubicación que Play nombra sin
+ofuscar es `com.google.android.libraries.places.widget.internal.ui.AutocompleteImplFragment`,
+del SDK de Places: tampoco es nuestra. **No se puede quitar sin renunciar a las dos
+librerías. Cerrado como ruido.**
+
+⚠️ Y de paso decae la única sospecha real que quedaba de aquella revisión: el padding de
+`AuthScreen`. Play **no** lo nombra entre las ubicaciones, y la pantalla se vio renderizada
+en el Redmi con la v30 sin nada por debajo de las barras.
+
+**3 (optimización de R8).** El detalle nuevo dice dos cosas: *"la reducción optimizada de
+recursos no está habilitada"* y *"actualiza AGP a 9.0 o posterior"*. Lo que importa y no
+dice el aviso:
+
+| | |
+|---|---|
+| El proyecto está en | **AGP 8.10.1** (Gradle 8.11.1) |
+| La reducción optimizada llegó en | **AGP 8.12.0** |
+| El interruptor | `android.r8.optimizedResourceShrinking=true` en `gradle.properties` |
+| Pasa a ser el comportamiento estándar en | AGP 9.0.0 |
+
+⚠️ **Poner hoy esa línea no haría nada**: en 8.10.1 la propiedad no existe. El mínimo real
+es subir a **AGP 8.12+**, que es mucho menos que el salto a 9.0 que pide Play.
+
+**Decisión: no ahora.** Obliga a recompilar, subir `versionCode` y volver a probar entero,
+justo después de una versión que costó verificar — y el premio, en una app de **5,84 MB y
+~15 usuarios**, es invisible. Se hace cuando haya otro motivo para publicar.
+
+Fuente de las versiones:
+https://android-developers.googleblog.com/2025/09/improve-app-performance-with-optimized-resource-shrinking.html
+
 ### ✅ LA v30 PROBADA DESDE PLAY: VÍA LIBRE A PRODUCCIÓN (2026-12-07)
 
 **Instalada desde la prueba interna en el Redmi** (`versionCode=30`, confirmado con
