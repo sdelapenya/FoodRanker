@@ -1,6 +1,6 @@
 # HANDOFF — FoodRanker (Play Store + producto)
 
-**Actualizado:** 2026-12-06
+**Actualizado:** 2026-12-07
 **Código (PC):** `e:\FoodRanker` · **Código (servidor):** `/home/sergio/lab/apps/FoodRanker`
 **GitHub:** https://github.com/sdelapenya/FoodRanker (público)
 **Gitea:** ssh://git@192.168.1.19:222/sdelapenya/foodranker.git — **por SSH puerto 222**, el HTTP 3000 solo escucha en loopback
@@ -53,6 +53,75 @@ El 2026-08-04 se mergeó una rama del servidor que divergía 13 commits (10 conf
 ---
 
 ## LO SIGUIENTE (retomar aquí)
+
+### ✅ LA v30 PROBADA DESDE PLAY: VÍA LIBRE A PRODUCCIÓN (2026-12-07)
+
+**Instalada desde la prueba interna en el Redmi** (`versionCode=30`, confirmado con
+`dumpsys package`, no por lo que dijera la ficha). Es la primera vez que la v30 corre
+**firmada por Google y pasada por R8**, que es lo único que el APK local no podía probar.
+
+| Qué | Resultado |
+|-----|-----------|
+| Entrar con Google | ✅ funciona |
+| Pantalla de términos, renderizada bajo R8 | ✅ sale, con sus dos botones |
+| La aceptación, escrita en Firestore | ✅ `termsAcceptedVersion: "2026-10"` + fecha |
+| Vuelta a entrar con una cuenta que ya aceptó | ✅ va directa al feed, no la repite |
+| Crashes / no-fatales en el log | ninguno |
+
+**No queda nada por comprobar antes de promover la v30 a producción.**
+
+#### El riesgo del SHA-1 no aplicaba, y bastaba mirar el diff para saberlo
+
+La nota anterior daba por hecho que había que desloguear al usuario para probar el login,
+por el precedente de [[project_play_signing_sha1]]. **Era innecesario:** entre la v29 y la
+v30 lo único que cambia en `AuthScreen.kt` es **un comentario** (`git diff a033d20 HEAD`),
+y Play firma las dos con la misma clave. Si el login va en la v29, va en la v30.
+**Antes de planear una prueba que toca la sesión de alguien, mirar qué cambió de verdad.**
+
+#### `termsAcceptedAt` es un Long en milisegundos, y está bien así
+
+Al leerlo con Admin SDK sale `1796666883046`, un **Number**, no un `Timestamp` — parece un
+error y no lo es. La regla exige `request.resource.data.termsAcceptedAt is int` y compara
+contra `request.time.toMillis()` con ±60 s de margen. Un `Timestamp` **no pasaría la
+regla**. No "arreglarlo".
+
+Y lo que esto prueba: la escritura pasó **la regla de verdad, con su ventana de verdad**,
+desde un cliente firmado por Play. Hasta ahora la comprobación de punta a punta se había
+hecho con Admin SDK, que **se salta `firestore.rules`** y por tanto no probaba esto.
+
+#### ⚠️ DOS TRAMPAS DE MÉTODO QUE COSTARON TIEMPO
+
+**1. Tocar la pantalla a ojo desde una captura.** El móvil estaba **en horizontal** (la
+ventana medía 1640×720), así que el toque sobre "Actualizar" cayó en el vacío y la
+actualización no empezó — y la captura anterior se leyó como si fuera vertical. Peor: **la
+rotación la decide cada actividad**, así que el diálogo de permisos reportaba coordenadas
+verticales mientras la ficha de Play las daba horizontales. La receta buena:
+
+```
+adb shell uiautomator dump /sdcard/ui.xml
+adb shell cat /sdcard/ui.xml      # buscar el bounds del nodo por content-desc
+```
+
+Nunca deducir coordenadas de una imagen.
+
+**2. El `adc_tmp.json`, tres intentos.** Lo que falla y no lo dice claro:
+
+| Síntoma | Causa real |
+|---|---|
+| `invalid_client (The provided client secret is invalid.)` | se usó el par de **`gcloud`**. Hace falta el de `firebase-tools` |
+| `Cannot find module './node_modules/firebase-tools/lib/api.js'` | en este PC `firebase-tools` está **global**, en `%APPDATA%/npm/node_modules`, no bajo `functions/` |
+| `cid.slice is not a function` | `api.clientId` y `api.clientSecret` son **funciones**, hay que invocarlas |
+| `Project 'foodranker-app' not found or deleted` | el proyecto es **`foodranker-51270`** (está en `.firebaserc`) |
+
+Y el script que usa el ADC tiene que vivir **dentro de `functions/`** para resolver
+`firebase-admin`; se borra en el mismo comando. El `adc_tmp.json`, también.
+
+#### Un efecto secundario de la reinstalación de ayer
+
+Desinstalar la build de depuración **borró los datos**: al abrir la v30 reaparecieron el
+onboarding y el permiso de notificaciones, y la sesión estaba cerrada. El permiso se
+volvió a conceder. Si el permiso de avisos se ve "perdido" sin motivo, mirar primero si
+hubo una reinstalación por medio.
 
 ### ✅ v30 EN EL SERVIDOR: DENUNCIAR CUENTAS Y CONSTANCIA DE LOS TÉRMINOS (2026-12-06)
 
