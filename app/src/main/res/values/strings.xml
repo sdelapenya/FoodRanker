@@ -633,6 +633,7 @@
     <!-- Pantalla Explorar -->
     <string name="ex_toggle_view">Switch view</string>
     <string name="ex_search_hint">Search a dish, restaurant or city...</string>
+    <string name="ex_search_hint_people">Search people by name...</string>
     <string name="ex_tab_plates">🍽️ Dishes</string>
     <string name="ex_tab_people">👤 People</string>
     <string name="ex_no_results">No results</string>

@@ -58,6 +58,12 @@ fun ExploreScreen(
     }
     var showSortMenu by remember { mutableStateOf(false) }
     var isGridView  by remember { mutableStateOf(false) }
+    val enPlatos = uiState.searchMode == com.app.foodranker.viewmodel.SearchMode.PLATES
+
+    // ⚠️ Si el menu de orden se queda abierto y se cambia a Personas, su composable
+    // desaparece pero la bandera sigue en true, y al volver a Platos el menu se abriria
+    // solo. Se baja al salir del modo.
+    LaunchedEffect(enPlatos) { if (!enPlatos) showSortMenu = false }
 
     Scaffold(
         containerColor = FoodTheme.colors.background,
@@ -81,6 +87,10 @@ fun ExploreScreen(
                         }
                     },
                     actions = {
+                        // Solo en Platos: en Personas estos dos controles no hacen nada
+                        // -- isGridView y sortBy se leen despues del return@Column de la
+                        // rama de usuarios--, y un boton que no hace nada miente.
+                        if (enPlatos) {
                         IconButton(onClick = { isGridView = !isGridView }) {
                             Icon(
                                 if (isGridView) Icons.Default.ViewList else Icons.Default.GridView,
@@ -117,6 +127,7 @@ fun ExploreScreen(
                                 }
                             }
                         }
+                        } // fin if enPlatos (cuadricula y orden)
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = FoodTheme.colors.surface)
                 )
@@ -124,7 +135,12 @@ fun ExploreScreen(
                 OutlinedTextField(
                     value = uiState.query,
                     onValueChange = { viewModel.onQueryChange(it) },
-                    placeholder = { Text(stringResource(R.string.ex_search_hint)) },
+                    placeholder = {
+                        Text(stringResource(
+                            if (enPlatos) R.string.ex_search_hint
+                            else R.string.ex_search_hint_people
+                        ))
+                    },
                     leadingIcon = {
                         Icon(Icons.Default.Search, contentDescription = null, tint = FoodTheme.colors.textSecondary)
                     },
@@ -169,7 +185,7 @@ fun ExploreScreen(
                     )
                 }
 
-                if (uiState.searchMode == com.app.foodranker.viewmodel.SearchMode.PLATES) {
+                if (enPlatos) {
                 Row(
                     modifier = Modifier
                         .horizontalScroll(rememberScrollState())
@@ -455,14 +471,15 @@ private fun UserResultCard(user: com.app.foodranker.viewmodel.UserResult, onClic
                 }
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text(user.name, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = FoodTheme.colors.textPrimary)
+                Text(user.name, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = FoodTheme.colors.textPrimary,
+                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 if (user.bio.isNotEmpty()) Text(user.bio, fontSize = 13.sp, color = FoodTheme.colors.textSecondary, maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
             if (user.xp > 0) {
                 Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
-                    color = OrangePrimary.copy(alpha = 0.1f)) {
-                    Text("${user.xp} XP", fontSize = 11.sp, color = OrangePrimary,
+                    color = FoodTheme.colors.accentSoft) {
+                    Text("${user.xp} XP", fontSize = 11.sp, color = FoodTheme.colors.onAccentSoft,
                         fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                 }
             }

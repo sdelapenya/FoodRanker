@@ -20,7 +20,7 @@ Estado: `⬜ pendiente` · `🔍 en revisión` · `✅ cerrada`
 | 3 | Inicio · Cerca | `11_inicio_cerca.png` | ✅ **verificado en el banco** |
 | 4 | Inicio · Siguiendo | `12_inicio_siguiendo.png` | ✅ **verificado en el banco** |
 | 5 | Explorar · Platos (`ExploreScreen`) | `14_explorar.png` | ✅ **arreglada** |
-| 6 | Explorar · Personas | `34_explorar_personas.png` | ⬜ |
+| 6 | Explorar · Personas | recapturada 2026-12-09 | ✅ **arreglada** (queda F13) |
 | 7 | Explorar · cuadrícula y orden | `38`, `39` | ⬜ |
 | 8 | Detalle de plato (`PlateDetailScreen`) | `32`, `29`, `30` | ⬜ |
 | 9 | Publicar plato (`AddPlateScreen`) | `26`, `27` | ⬜ |
@@ -266,6 +266,34 @@ Dos cosas que mirar cuando toquen esas pantallas:
   no hace nada dentro de un `ModalBottomSheet`** porque el componente ya consume ese
   inset. Su hueco de barra probablemente sea ficticio; se salva porque tiene scroll y el
   contenido se puede subir a mano. Comprobarlo antes de darlo por bueno.
+
+### F13 · La búsqueda de personas distingue mayúsculas, y eso la deja medio rota
+**Pantalla 6 · Explorar · Personas** — `ExploreViewModel.kt:126`
+
+```kotlin
+firestore.collection("users").orderBy("name").startAt(q).endAt(q + "")
+```
+
+Firestore ordena las cadenas por bytes, así que la `S` mayúscula (0x53) va **antes** que
+la `s` minúscula (0x73) y el prefijo no casa nunca. **Probado en el banco:**
+
+| se escribe | sale |
+|---|---|
+| `ros` | **"Sin resultados"** |
+| `Ros` | Rosa Jimenez |
+
+El teclado de Android pone mayúscula a la primera letra y eso lo disimula, pero **buscar
+por apellido falla siempre**: `jimenez` no encuentra a Rosa Jimenez.
+
+⚠️ **No se arregla en la pasada de UI, y es decisión del dueño.** El arreglo bueno es un
+campo `nameLower` en `users`: migrar los 15 usuarios con el Admin SDK, escribirlo en el
+alta y en cada cambio de nombre, y buscar contra él. Eso es trabajo de servidor y toca
+datos de producción, no una pasada de pantalla. No existe hoy ningún campo de ese estilo
+(comprobado en `app/` y en `functions/src/`).
+
+⚠️ Lo que **no** es: el `endAt(q + "")` **sí** lleva el ``. Son los bytes
+`EF A3 BF`, y como es un carácter de uso privado no se imprime ni en `grep` ni en una
+salida de terminal. Estuve a punto de dar por roto algo que estaba bien.
 
 ## Decisiones tomadas
 
@@ -677,6 +705,74 @@ tarjeta de usuario (naranja sobre naranja al 10%), que es de la **pantalla 6**; 
 
 Y otra vez después del segundo lote de arreglos: todo sigue en verde.
 
+
+### Pantalla 6 · Explorar · Personas — 2026-12-09
+
+El hallazgo grande de esta pantalla es **F13**, y es funcional, no estético. Queda
+apuntado y sin tocar: pide migración de datos. Lo que sí se arregla, cuatro cosas.
+
+#### 1. El buscador decía "Buscar plato, restaurante o ciudad..." con Personas puesto
+
+Contradicción directa, y bien visible en la captura: el chip dice Personas y el campo te
+pide un plato. Cadena nueva `ex_search_hint_people` en los dos idiomas, y el placeholder
+pasa a ser condicional.
+
+#### 2. La cuadrícula y el orden siguen en la barra, y en Personas no hacen nada
+
+`isGridView` solo se lee en la línea 260 y `uiState.sortBy` en la 249, las dos
+**después** del `return@Column` de la 229 con el que termina la rama de usuarios. Así
+que en Personas tocar "cuadrícula" cambia una bandera que nadie mira, y "orden" abre un
+menú de criterios de plato que no afecta a la lista de gente. **Dos botones que mienten.**
+Se ocultan.
+
+⚠️ Al ocultarlos aparece un caso que había que cubrir: si el menú de orden se queda
+abierto y cambias a Personas, su composable desaparece pero `showSortMenu` sigue en
+`true`, y **al volver a Platos el menú se abriría solo**. Un `LaunchedEffect(enPlatos)`
+lo baja al salir del modo.
+
+#### 3. La pastilla de XP estaba a 2,55
+
+Texto `OrangePrimary` sobre `OrangePrimary.copy(alpha = 0.1f)`. En la captura se ve
+lavada ("430 XP", "155 XP").
+
+| | contraste |
+|---|---|
+| como estaba | **2,55** |
+| con `orangeStrong` | 4,42 — **no basta**: 11sp en negrita no es texto grande, pide 4,5 |
+| con `accentSoft` + `onAccentSoft` | **9,25** claro, **10,37** oscuro |
+
+Se usan los tokens de acento suave, que **ya existían y ya estaban medidos** para
+exactamente este caso. Y el aspecto casi no cambia: la pastilla de ahora es `#FFF0EB` y
+`accentSoft` es `#FFF3E0`.
+
+#### 4. El nombre del usuario no tenía `maxLines` y la bio sí
+
+Esto **no se ha visto fallar** — ningún usuario tiene un nombre largo —, así que es
+seguro barato, no un defecto observado. Una línea y puntos suspensivos, como la bio.
+
+#### Verificado en el banco — 720x1640, densidad 320, tres botones
+
+| | |
+|---|---|
+| placeholder en Personas | "Buscar personas por nombre..." ✅ |
+| cuadrícula y orden en Personas | **desaparecen** de la barra ✅ |
+| cuadrícula y orden en Platos | siguen ahí ✅ |
+| pastillas de XP | marrón oscuro sobre crema, se leen ✅ |
+| ida y vuelta Platos → Personas → Platos | sin saltos y sin menú fantasma ✅ |
+
+⚠️ **El `LaunchedEffect` del menú fantasma es razonamiento, no un fallo reproducido.** El
+menú desplegable tiene scrim, así que tocar el chip de Personas con el menú abierto solo
+lo cierra: a mano no se llega al caso. Lo que sí se ha comprobado es que la ida y vuelta
+normal no abre nada sola.
+
+#### Lo que se miró y NO era un fallo
+
+- El estado vacío de Personas **no** dice "Sin resultados" nada más entrar: con la
+  consulta en blanco `searchUsers()` lista 20 usuarios, así que solo sale cuando de
+  verdad no hay. Iba a proponerlo y no toca.
+- La letra de reserva del avatar (`textSecondary` sobre `divider`) da **3,90** en claro y
+  **4,80** en oscuro, con umbral 3,0 porque va a 18sp en negrita. Pasa. Y en la práctica
+  casi nunca se ve: los usuarios sin foto propia traen un avatar generado por URL.
 
 ## Lote de verificación en el banco de pruebas — 2026-12-08
 

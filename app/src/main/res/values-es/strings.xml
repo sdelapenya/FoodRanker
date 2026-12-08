@@ -641,6 +641,7 @@
     <!-- Pantalla Explorar -->
     <string name="ex_toggle_view">Cambiar vista</string>
     <string name="ex_search_hint">Buscar plato, restaurante o ciudad...</string>
+    <string name="ex_search_hint_people">Buscar personas por nombre...</string>
     <string name="ex_tab_plates">🍽️ Platos</string>
     <string name="ex_tab_people">👤 Personas</string>
     <string name="ex_no_results">Sin resultados</string>

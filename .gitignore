@@ -47,3 +47,7 @@ docs/social/*.jpg
 docs/social/*.jpeg
 docs/social/*.webp
 docs/social/*.mp4
+
+# Cachés de Python de los comprobadores de tools/
+__pycache__/
+*.pyc
