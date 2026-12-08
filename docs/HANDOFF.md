@@ -1,6 +1,6 @@
 # HANDOFF — FoodRanker (Play Store + producto)
 
-**Actualizado:** 2026-12-07
+**Actualizado:** 2026-12-08
 **Código (PC):** `e:\FoodRanker` · **Código (servidor):** `/home/sergio/lab/apps/FoodRanker`
 **GitHub:** https://github.com/sdelapenya/FoodRanker (público)
 **Gitea:** ssh://git@192.168.1.19:222/sdelapenya/foodranker.git — **por SSH puerto 222**, el HTTP 3000 solo escucha en loopback
@@ -53,6 +53,52 @@ El 2026-08-04 se mergeó una rama del servidor que divergía 13 commits (10 conf
 ---
 
 ## LO SIGUIENTE (retomar aquí)
+
+### 📊 LA VALORACIÓN DEL AUTOR ES BUENA, Y EL SITEMAP SE QUEDÓ VIEJO EN UN DÍA (2026-12-08)
+
+#### ❌ Propuse excluir la valoración del autor de la media. Estaba equivocado
+
+El argumento era *"52 de 60 platos tienen un único voto, el de su autor, así que el
+ranking es visiblemente falso"*. Sergio lo corrigió: **publicas un plato porque te lo has
+comido**, así que el autor es justamente quien interesa, y su nota cuenta hasta que otro
+lo pruebe. Al medirlo, los datos van **más lejos que su argumento**:
+
+| | n | media | reparto |
+|---|---|---|---|
+| Autor a su propio plato | 60 | **9,08** | 17 dieces · 34 nueves · 6 ochos · 3 sietes |
+| Otro al plato ajeno | 10 | **9,00** | 4 dieces · 5 nueves · 1 cinco |
+
+Las dos distribuciones son casi idénticas y las dos **usan el rango**. No hay sesgo de
+inflación: el autor puntúa su plato como lo puntuaría un desconocido. Cautela honesta: con
+**n=10** en los votos ajenos no se detectaría un sesgo pequeño; uno grande sí se vería.
+
+⚠️ **Lección: "muchos platos con un solo voto" es aritmética, no un diagnóstico.** Antes
+de proponer cambiar un modelo de datos por un argumento de integridad, **comparar las
+distribuciones**. Es la segunda vez que pasa: con *"51 de 59 con un voto"* también se
+leyó como fricción y tampoco lo era.
+
+#### ⚠️ EL SITEMAP MANUAL SE QUEDÓ VIEJO EN MENOS DE 24 HORAS
+
+Patricia Nuñez publicó *Tarta de queso* el **7 de diciembre a las 21:58** — la primera
+actividad real en **23 días**. El sitemap estático seguía con 60 URLs y su `lastmod` más
+reciente del 30 de noviembre, así que **ese plato no existía para Google**.
+
+Regenerado con `scripts/generaSitemap.js` y desplegado. Verificado en vivo, no por lo que
+dijera la CLI: **HTTP 200, 61 URLs (60 platos + portada), 9.626 bytes, 0,19 s**, y la URL
+del plato nuevo dentro.
+
+⚠️ **La suposición de "~3 platos al mes, no es grave" subestima el problema real, que no
+es la frecuencia sino que se OLVIDA.** Se quedó viejo en un día y solo se vio por ir a
+mirar. No se propone volver a la Cloud Function —se borró por una razón buena, el arranque
+en frío de 3,9 s que veía Googlebot—, pero hay que tenerlo en el radar.
+
+#### El reparto de la v30: sin llegar a nadie todavía
+
+24 horas después de entrar en producción, **cero aceptaciones nuevas** de los términos
+(sigue solo la de Sergio del día 6) y los 9 usuarios con solo `fcmToken` siguen siendo 9.
+Es lo normal —Play reparte en días— y Patricia publicó **desde la v29**, lo que de paso
+confirma que la v29 sigue funcionando con las reglas nuevas. **No hay nada que vigilar
+todavía, ni aquí ni en Crashlytics.**
 
 ### 📌 PENDIENTE PARA CUANDO TOQUE (lista viva — 2026-12-07)
 
