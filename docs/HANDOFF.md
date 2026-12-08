@@ -158,6 +158,84 @@ Google puede siquiera leer una página de plato.
 not found` (el CLI solo está en el PC). El bueno es, **desde el PC**:
 `cd /d e:\FoodRanker && npx firebase-tools deploy --only hosting`.
 
+#### ✅ DIAGNÓSTICO CERRADO: Google tiene guardada una portada SIN enlaces
+
+La prueba en tiempo real sobre `/plate/...palmera-de-chocolate`, el 8 de diciembre a las
+15:39, dio **"La URL está disponible para Google"** y **"La página se puede indexar"**,
+con *Rastreado correctamente*. Googlebot alcanza el host y lee la página de plato.
+
+⚠️ **Eso descarta de golpe las dos hipótesis que quedaban vivas: ni el arranque en frío ni
+un bloqueo de acceso.** El problema es **solo de descubrimiento**.
+
+Y la portada da la causa exacta:
+
+| | |
+|---|---|
+| La URL **está** en Google | indexada |
+| **Último rastreo** | **29 nov 2026, 16:51:13** |
+| Página de referencia | No se ha detectado ninguna |
+| Sitemaps | Error temporal de procesamiento |
+
+**El commit que puso los enlaces de platos en la portada es `3c791e2`, del 29 de noviembre
+a las 18:36.** Casi **dos horas DESPUÉS** de ese rastreo. Google tiene en su índice una
+foto de la portada **anterior a que los enlaces existieran** — y todo el rediseño
+editorial (`f96cc30` 19:25, `569385e` 21:14, `6574ab3` 21:27) también es posterior.
+
+Con eso encaja todo sin ningún misterio:
+
+- La portada que Google conoce **no enlaza a ningún plato** → *"Página de referencia:
+  ninguna"* en cada plato.
+- El sitemap **no se ha leído nunca** → el otro camino tampoco existe.
+- **No hay ninguna vía por la que Google pueda enterarse de que los 60 platos están ahí.**
+- Por eso *Páginas* dice **1 indexada, 0 sin indexar**: no es que los rechazara, es que no
+  sabe que existen.
+
+**El arreglo es un botón:** *Inspección de URLs* sobre `https://foodranker.web.app/` →
+**SOLICITAR INDEXACIÓN**. Fuerza un re-rastreo de la portada, y con él Google ve los 60
+enlaces de una vez. Es más eficaz que pedir indexación plato a plato.
+
+⚠️ **Lección: "la portada ya enlaza a los platos" no es lo mismo que "Google lo sabe".**
+El arreglo del 29 de noviembre fue correcto y quedó anotado como hecho, pero nadie
+comprobó la fecha del último rastreo. Nueve días creyendo que el camino estaba abierto
+cuando Google seguía mirando una foto vieja. **Después de arreglar algo que depende de un
+rastreador, hay que mirar CUÁNDO rastreó.**
+
+#### 🔧 `MenuItem` no existe para Google: el plato pasa a `Product`
+
+La misma prueba en tiempo real sacó un fallo aparte: *Fragmentos de reseñas — 1 problema
+crítico*, **"El tipo de objeto del campo `itemReviewed` no es válido"**.
+
+`MenuItem` no está entre los tipos que Google admite para fragmentos de reseña (Book,
+Course, Event, HowTo, LocalBusiness, Movie, Product, Recipe, SoftwareApplication y pocos
+más). Un plato es `Product`.
+
+⚠️ **Y al cambiarlo apareció un fallo de fondo peor que el tipo: eso nunca fue UNA
+reseña.** Era un `Review` con `author: Organization FoodRanker`, o sea una opinión única
+firmada por la propia app, que no existe. Lo que hay es **la media de N valoraciones de
+usuarios**: `aggregateRating`. Ahora lo dice.
+
+El `ratingCount` ya se emite. El comentario afirmaba que se controlaba —*"solo si hay
+votos, declarar 0 es inválido"*— pero **el campo no estaba en el objeto**: describía una
+intención que el código no cumplía. La condición `votos > 0` sí estaba y se mantiene.
+
+**No se declara `offers`.** Haría falta la moneda y **no hay campo de moneda en
+`Plate.kt`** (solo `priceMedianCents`). Asumir euros sería inventar, con la app abierta a
+Reino Unido. Google lo cuenta como aviso, no como error.
+
+Desplegado y verificado en vivo el 8 de diciembre:
+
+```json
+{"@type":"Product","name":"Palmera de chocolate","image":"https://res.cloudinary...",
+ "brand":{"@type":"Organization","name":"Panadería Pasteleria La Espiga"},
+ "aggregateRating":{"@type":"AggregateRating","ratingValue":10,"bestRating":10,
+                    "worstRating":1,"ratingCount":1}}
+```
+
+Y de paso el `robots.txt`, que **anunciaba un solo sitemap** y cuyo comentario decía que el
+control "se retiró sin llegar a usarse" (la razón real era otra: el despliegue nunca se
+ejecutó). Ahora declara los dos, así el control se descubre por una vía que **no depende
+de la entrada de Search Console**, que es justo lo que está en duda.
+
 #### El reparto de la v30: sin llegar a nadie todavía
 
 24 horas después de entrar en producción, **cero aceptaciones nuevas** de los términos
