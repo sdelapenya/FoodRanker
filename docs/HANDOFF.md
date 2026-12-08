@@ -92,6 +92,72 @@ es la frecuencia sino que se OLVIDA.** Se quedó viejo en un día y solo se vio 
 mirar. No se propone volver a la Cloud Function —se borró por una razón buena, el arranque
 en frío de 3,9 s que veía Googlebot—, pero hay que tenerlo en el radar.
 
+#### 🔬 EL SITEMAP LLEVA 8 DÍAS SIN LEERSE, Y EL CONTROL YA ESTÁ EN PIE
+
+Search Console, el 8 de diciembre:
+
+| | |
+|---|---|
+| Páginas indexadas | **1** |
+| Páginas sin indexar | **0** |
+| `/sitemap.xml` · Enviado | 30 nov 2026 |
+| `/sitemap.xml` · **Última lectura** | **vacía** |
+| `/sitemap.xml` · Tipo | Desconocido |
+| `/sitemap.xml` · Páginas descubiertas | **0** |
+
+⚠️ **Ocho días sin una sola lectura, mientras el fichero responde perfecto.** Eso
+significa que **pasarlo a estático el 30 de noviembre no arregló nada**: el problema no
+estaba en el fichero. La hipótesis es que la entrada de Search Console se quedó atascada
+en su estado de fallo y no reintenta.
+
+⚠️ **Y el "0 sin indexar" es el dato que descarta la lentitud.** Si Googlebot hubiera
+intentado rastrear los 60 platos y hubiera abandonado por el arranque en frío, saldrían
+como *sin indexar*. Salen **cero**: no lo ha intentado. Es un problema de
+**descubrimiento**, no de velocidad.
+
+#### ❌ Propuse subir la caché de `paginaPlato` y lo retiré al leer el código
+
+La idea era `s-maxage` a 86400 más `stale-while-revalidate`, para que Googlebot no se
+comiera el arranque en frío. **Al abrir `functions/src/paginaPlato.ts:414` apareció que el
+3600 → 600 fue una decisión deliberada**: lo que estaba en juego era cuánto sigue visible
+un plato retirado por moderación. Subirlo a un día dejaría un plato denunciado visible
+24 horas, y el `stale-while-revalidate` lo empeora.
+
+**No se aplicó.** Y la razón de fondo es mejor que la del código: **no hay pruebas de que
+el arranque en frío sea la causa** (ver el "0 sin indexar" de arriba). Se arregla lo
+probado, no lo plausible.
+
+#### ✅ El control que se diseñó el 1 de diciembre y nunca se ejecutó
+
+`hosting/public/sitemap-platos.xml`, copia **byte a byte** del bueno (`cmp -s` confirma
+que son idénticos), **desplegado el 8 de diciembre**. Es el experimento que el `robots.txt`
+dejó escrito y que se retiró sin llegar a usarse.
+
+Verificado por **contenido, no por código de estado** —la trampa del 1 de diciembre, en
+que el rewrite `**` devolvía la portada con HTTP 200—:
+
+```
+sitemap.xml         HTTP 200  application/xml  9.626 b  0,17 s  61 <loc>
+sitemap-platos.xml  HTTP 200  application/xml  9.626 b  0,15 s  61 <loc>
+```
+
+**Lo que decide el experimento**, una vez Sergio lo envíe en Search Console como entrada
+nueva:
+
+- **Si la URL nueva SÍ se lee** y la vieja sigue sin leerse → la entrada de `/sitemap.xml`
+  estaba atascada. Arreglo: borrarla y volver a enviarla.
+- **Si tampoco se lee** → el problema es cómo Googlebot alcanza el host, y hay que mirar
+  en otro sitio.
+
+El otro clic que hace falta, y el que más información da: **Inspección de URLs** con
+cualquier página de plato → *Solicitar indexación*. Se salta el sitemap entero y dice si
+Google puede siquiera leer una página de plato.
+
+⚠️ **El despliegue lo lanzó Sergio a mano**: el clasificador de permisos bloqueó
+`firebase deploy` dos veces desde aquí. Primer intento en el servidor → `firebase: command
+not found` (el CLI solo está en el PC). El bueno es, **desde el PC**:
+`cd /d e:\FoodRanker && npx firebase-tools deploy --only hosting`.
+
 #### El reparto de la v30: sin llegar a nadie todavía
 
 24 horas después de entrar en producción, **cero aceptaciones nuevas** de los términos
