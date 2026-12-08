@@ -105,7 +105,7 @@ fun ExploreScreen(
                                         text = {
                                             Text(
                                                 stringResource(option.label),
-                                                color = if (uiState.sortBy == option) OrangePrimary else FoodTheme.colors.textPrimary,
+                                                color = if (uiState.sortBy == option) FoodTheme.colors.orangeStrong else FoodTheme.colors.textPrimary,
                                                 fontWeight = if (uiState.sortBy == option) FontWeight.Bold else FontWeight.Normal
                                             )
                                         },
@@ -145,7 +145,7 @@ fun ExploreScreen(
                     shape = MaterialTheme.shapes.medium,
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = OrangePrimary,
+                        focusedBorderColor = FoodTheme.colors.orangeStrong,
                         unfocusedBorderColor = FoodTheme.colors.divider
                     )
                 )
@@ -159,13 +159,13 @@ fun ExploreScreen(
                         selected = uiState.searchMode == com.app.foodranker.viewmodel.SearchMode.PLATES,
                         onClick = { viewModel.setSearchMode(com.app.foodranker.viewmodel.SearchMode.PLATES) },
                         label = { Text(stringResource(R.string.ex_tab_plates)) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = OrangePrimary, selectedLabelColor = Color.White)
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = OrangePrimary, selectedLabelColor = FoodTheme.colors.onOrange)
                     )
                     FilterChip(
                         selected = uiState.searchMode == com.app.foodranker.viewmodel.SearchMode.USERS,
                         onClick = { viewModel.setSearchMode(com.app.foodranker.viewmodel.SearchMode.USERS) },
                         label = { Text(stringResource(R.string.ex_tab_people)) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = OrangePrimary, selectedLabelColor = Color.White)
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = OrangePrimary, selectedLabelColor = FoodTheme.colors.onOrange)
                     )
                 }
 
@@ -182,7 +182,7 @@ fun ExploreScreen(
                         label = { Text(stringResource(R.string.ex_all)) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = OrangePrimary,
-                            selectedLabelColor = Color.White
+                            selectedLabelColor = FoodTheme.colors.onOrange
                         )
                     )
                     PlateCategory.entries.forEach { category ->
@@ -192,7 +192,7 @@ fun ExploreScreen(
                             label = { Text("${category.emoji} " + category.categoryName()) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = OrangePrimary,
-                                selectedLabelColor = Color.White
+                                selectedLabelColor = FoodTheme.colors.onOrange
                             )
                         )
                     }
@@ -207,7 +207,7 @@ fun ExploreScreen(
             if (uiState.searchMode == com.app.foodranker.viewmodel.SearchMode.USERS) {
                 if (uiState.isLoading) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = OrangePrimary)
+                        CircularProgressIndicator(color = FoodTheme.colors.orangeStrong)
                     }
                 } else {
                     LazyColumn(modifier = Modifier.fillMaxSize(),
@@ -247,13 +247,13 @@ fun ExploreScreen(
                 )
                 Text(
                     text = stringResource(uiState.sortBy.label),
-                    fontSize = 12.sp, color = OrangePrimary, fontWeight = FontWeight.Medium
+                    fontSize = 12.sp, color = FoodTheme.colors.orangeStrong, fontWeight = FontWeight.Medium
                 )
             }
 
             if (uiState.isLoading) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = OrangePrimary)
+                    CircularProgressIndicator(color = FoodTheme.colors.orangeStrong)
                 }
             } else {
             AnimatedContent(

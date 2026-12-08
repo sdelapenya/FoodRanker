@@ -264,7 +264,7 @@ fun AddPlateScreen(
                                         label = { Text("${category.emoji} " + category.categoryName(), fontSize = 13.sp) },
                                         colors = FilterChipDefaults.filterChipColors(
                                             selectedContainerColor = OrangePrimary,
-                                            selectedLabelColor = Color.White
+                                            selectedLabelColor = FoodTheme.colors.onOrange
                                         )
                                     )
                                 }

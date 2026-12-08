@@ -19,7 +19,7 @@ Estado: `⬜ pendiente` · `🔍 en revisión` · `✅ cerrada`
 | 2 | Inicio · Top (`DiscoverScreen`) | `10_inicio.png` | ✅ **verificado en el banco** |
 | 3 | Inicio · Cerca | `11_inicio_cerca.png` | ✅ **verificado en el banco** |
 | 4 | Inicio · Siguiendo | `12_inicio_siguiendo.png` | ✅ **verificado en el banco** |
-| 5 | Explorar · Platos (`ExploreScreen`) | `14_explorar.png` | ⬜ |
+| 5 | Explorar · Platos (`ExploreScreen`) | `14_explorar.png` | ✅ **arreglada** |
 | 6 | Explorar · Personas | `34_explorar_personas.png` | ⬜ |
 | 7 | Explorar · cuadrícula y orden | `38`, `39` | ⬜ |
 | 8 | Detalle de plato (`PlateDetailScreen`) | `32`, `29`, `30` | ⬜ |
@@ -539,6 +539,144 @@ debajo, igual que en la 3. Centrarlo dentro de un `LazyColumn` obliga a trucos c
 `fillParentMaxHeight` que valen menos que el problema.
 
 ---
+
+### Pantalla 5 · Explorar · Platos — 2026-12-09
+
+Cinco cosas, y la quinta se hizo **primero** a propósito: enseñarle al comprobador a ver
+los chips, para que dijera él qué había en la pantalla antes de tocarla.
+
+#### 5. `check_contrast.py` no veía los `FilterChip` — y eran su punto ciego más grande
+
+Dos motivos, los dos tontos, y entre los dos tapaban **cinco chips** de blanco sobre el
+naranja de marca (2,84):
+
+1. En la forma de una línea —
+   `filterChipColors(selectedContainerColor = OrangePrimary, selectedLabelColor = Color.White)`
+   — el patrón `FONDO` caza `containerColor =` dentro de `selectedContainerColor`, guarda
+   OrangePrimary como fondo y hace `continue`. **El texto de esa misma línea no se mira
+   nunca**: el bucle da por hecho que el fondo y el texto van en líneas distintas.
+2. En la forma de dos líneas, `PINTA_TEXTO` busca `color =` en minúscula, y aquí pone
+   `selectedLabelColor =`, con C mayúscula. No caza.
+
+Resultado: el script decía **0 críticos** con cinco chips ilegibles delante. Es el mismo
+tipo de mentira que ya dio una vez con las catorce pastillas blancas sobre naranja.
+
+**El arreglo no necesita nada de la maquinaria de bloques ni de niveles de llave**: un
+`selectedContainerColor` y un `selectedLabelColor` son un par declarado explícitamente, el
+autor ha dicho en el mismo sitio cuál es el fondo y cuál la etiqueta. Se resuelven los dos
+lados con `resuelve()` y se mide. `CHIP_FONDO` / `CHIP_TEXTO` / `VENTANA_CHIP`, y la línea
+se consume para que no entre en el seguimiento genérico.
+
+⚠️ **Detalle que casi se me cuela**: la primera versión ponía el bloque al principio del
+bucle, antes del recuento de llaves, y ese `continue` se habría saltado el `nivel +=`. Va
+después del recuento y antes del seguimiento de fondos.
+
+De paso, dos limpiezas: el escape `// contraste-ok` sale a la función `hay_marca()` (lo
+usan ahora los dos caminos) y se calla el `AVISO: onOrange=0xFF000000 no esta en Color.kt`,
+que era **mentira** — ese token se escribe `Color.Black` en `Theme.kt`, no como constante
+en `Color.kt`, y el aviso pedía en cada ejecución actualizar un script que estaba bien.
+
+**Comprobado que no rompe nada**: con `--todo`, la salida antes y después del cambio es
+idéntica salvo los 10 hallazgos nuevos (5 sitios × 2 temas). Ni uno de los "otros" se
+movió.
+
+#### 1. Los cinco chips, a `onOrange`
+
+| fichero | líneas |
+|---|---|
+| `ExploreScreen.kt` | 162, 168, 185, 195 |
+| `AddPlateScreen.kt` | 267 |
+
+`Color.White` sobre `OrangePrimary` = **2,84**. `FoodTheme.colors.onOrange` = **7,41**.
+El contenedor se deja en `OrangePrimary`: es el naranja de marca y como **fondo** vale
+(lo dice el comentario de `Color.kt:61`). Lo que no vale es la letra blanca encima.
+
+⚠️ **Se toca `AddPlateScreen` aunque su pantalla (la 9) todavía no ha llegado**, y es una
+excepción deliberada a lo que hicimos con F9. Motivo: si se deja, el comprobador se queda
+en rojo hasta la pantalla 9, y **un comprobador que siempre está en rojo no lo mira
+nadie**. Es la misma línea exacta que las otras cuatro.
+
+#### 2. La ciudad y la nota de la tarjeta, a `orangeStrong`
+
+En `PlateCard.kt`, las dos tarjetas tenían la ciudad en `OrangePrimary` a 11sp y la
+horizontal además la nota a 16sp. Sobre la tarjeta blanca eso es **2,84**.
+`orangeStrong` da **4,91** en claro y **7,29** en oscuro. También el `#N` del puesto a
+partir del cuarto, que estaba igual.
+
+#### 3. La ciudad a una línea, el nombre del plato a dos
+
+`PlateCardHorizontal` tenía el reparto justo al revés: el **nombre del plato**, que es el
+dato que se busca, cortado a una línea con puntos suspensivos, y la **ciudad**, que es el
+dato menos importante, sin `maxLines` y por tanto libre de envolver a dos. Se intercambia.
+La tarjeta no crece: lo que gana el nombre lo deja de gastar la ciudad.
+
+#### 4. Oro, plata y bronce, a tokens del tema
+
+Vivían como tres `private val` sueltos al final de `PlateCard.kt`, que es exactamente cómo
+acaban los colores que nadie mide. Sobre la tarjeta:
+
+| | claro | oscuro |
+|---|---|---|
+| oro `#C9A227` | **2,42** ✗ | 7,03 ✓ |
+| plata `#7A8699` | 3,69 ✓ | 4,62 ✓ |
+| bronce `#B87333` | 3,79 ✓ | 4,49 ✓ |
+
+El umbral aquí es **3,0 y no 4,5**: el número del puesto va a 18–19sp en negrita, que es
+texto grande. Así que **el único que fallaba de verdad era el oro**, y solo en el tema
+claro. Se oscurece a `#AA8500` (**3,46**), lo justo para entrar en la misma banda que los
+otros dos y seguir pareciendo oro; en oscuro se queda el `#C9A227` de siempre, que allí da
+7,03.
+
+Plata y bronce valen igual en los dos temas y aun así pasan a ser tokens con par
+Light/Dark: el valor de esto no es cambiarlos hoy, es que `check_contrast.py` los vea y
+que el día que haya que separarlos el sitio ya exista. Medio tokenizado sería peor que
+nada.
+
+#### Lo que destapó la captura, y que el código no decía
+
+⚠️ **El cambio 3 abrió un fallo nuevo**, y solo se ve mirándolo. Entre la columna del
+nombre y la columna de la nota **no había ningún hueco**: `Column(weight(1f))` y la
+`Column` de la nota, pegadas en el mismo `Row`. Con el nombre a una línea casi nunca
+llegaba al borde y no se notaba; con dos líneas, "jalapeños, salsa d…" acaba justo donde
+empieza "★ 10,0", sin un píxel entre medias. Arreglado con un `Spacer` de 8dp.
+
+**Es exactamente la lección de las v24 y v25**: un arreglo de layout no vale hasta verlo
+reproducido en el banco.
+
+Y cuatro naranjas más de 2,84 en esta misma pantalla, que el comprobador no caza porque en
+ninguno hay un fondo declarado al lado:
+
+| línea | qué es | arreglo |
+|---|---|---|
+| 250 | la etiqueta **"Mejor puntuación"**, 12sp — se ve en la captura | `orangeStrong` |
+| 108 | el elemento marcado del menú de orden | `orangeStrong` |
+| 148 | `focusedBorderColor` del buscador — es un **indicador de estado**, y WCAG pide 3,0 a un borde de componente | `orangeStrong` |
+| 210, 256 | los dos `CircularProgressIndicator` — gráfico, 3,0, y el naranja de marca da 2,84 | `orangeStrong` |
+
+⚠️ **Esto pasa de los cinco puntos aprobados**, y es deliberado: son la misma línea de un
+token, en la pantalla que estamos mirando, y la alternativa era dar la pantalla por buena
+con texto a 2,84 encima. Lo que **no** se toca aquí: `464-465`, la pastilla de XP de la
+tarjeta de usuario (naranja sobre naranja al 10%), que es de la **pantalla 6**; y
+`162/168/184/194/404`, donde `OrangePrimary` es **fondo** y ahí sí vale.
+
+#### Verificado en el banco — 720x1640, densidad 320, tres botones
+
+| | |
+|---|---|
+| chips `Platos` / `Todos` | etiqueta negra sobre naranja, legible |
+| medallas 1-2-3 | las tres se distinguen entre sí en los **dos** temas |
+| ciudad y nota | naranja oscuro, ya no el de marca |
+| nombre del plato | dos líneas; la ciudad, una |
+| hueco nombre / nota | presente |
+| tema oscuro | todo legible, el oro vuelve a ser oro vivo |
+
+#### Comprobaciones
+
+`assembleDebug` ✅ · `check_contrast.py` **sale 0, sin críticos y sin AVISO** (antes salía
+1 con 10) · los nueve de `tools/i18n/` ✅ · `check_theme_colors.py` ✅.
+
+Y otra vez después del segundo lote de arreglos: todo sigue en verde.
+
 
 ## Lote de verificación en el banco de pruebas — 2026-12-08
 

@@ -152,7 +152,7 @@ fun PlateCard(
                 Text(
                     "${plate.city}, ${plate.country}",
                     fontSize = 11.sp,
-                    color = OrangePrimary,
+                    color = FoodTheme.colors.orangeStrong,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -165,9 +165,6 @@ fun PlateCard(
     }
 }
 
-private val RankGold = Color(0xFFC9A227)
-private val RankSilver = Color(0xFF7A8699)
-private val RankBronze = Color(0xFFB87333)
 
 @Composable
 fun PlateCardHorizontal(
@@ -212,10 +209,10 @@ fun PlateCardHorizontal(
                 contentAlignment = Alignment.Center
             ) {
                 val (label, color, sizeSp) = when (position) {
-                    1 -> Triple("1", RankGold, 19.sp)
-                    2 -> Triple("2", RankSilver, 18.sp)
-                    3 -> Triple("3", RankBronze, 18.sp)
-                    else -> Triple("#$position", OrangePrimary, 12.sp)
+                    1 -> Triple("1", FoodTheme.colors.rankGold, 19.sp)
+                    2 -> Triple("2", FoodTheme.colors.rankSilver, 18.sp)
+                    3 -> Triple("3", FoodTheme.colors.rankBronze, 18.sp)
+                    else -> Triple("#$position", FoodTheme.colors.orangeStrong, 12.sp)
                 }
                 Text(
                     text = label,
@@ -254,7 +251,7 @@ fun PlateCardHorizontal(
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
                     color = FoodTheme.colors.textPrimary,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
@@ -264,14 +261,24 @@ fun PlateCardHorizontal(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text("${plate.city}, ${plate.country}", fontSize = 11.sp, color = OrangePrimary)
+                Text(
+                    "${plate.city}, ${plate.country}",
+                    fontSize = 11.sp,
+                    color = FoodTheme.colors.orangeStrong,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
+            // ⚠️ Este hueco no estaba, y hasta ahora no se notaba porque el nombre del
+            // plato iba a una linea y casi nunca llegaba al borde. Al pasarlo a dos, su
+            // segunda linea queda pegada al "★ 10,0" sin un pixel entre medias.
+            Spacer(modifier = Modifier.width(8.dp))
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     "★ ${"%.1f".format(plate.averageScore)}",
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 16.sp,
-                    color = OrangePrimary
+                    color = FoodTheme.colors.orangeStrong
                 )
                 Text(plate.totalRatings.votesLabel(), fontSize = 10.sp, color = FoodTheme.colors.textSecondary)
                 if (onLike != null) {

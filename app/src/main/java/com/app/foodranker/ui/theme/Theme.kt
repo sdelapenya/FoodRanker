@@ -27,6 +27,10 @@ data class FoodRankerColorTokens(
     val onSuccessSoftMuted: Color,
     val successStrong:      Color,
     val orangeStrong:       Color,
+    // Oro, plata y bronce del ranking (ver Color.kt: el oro no llegaba ni a 3,0).
+    val rankGold:           Color,
+    val rankSilver:         Color,
+    val rankBronze:         Color,
     // Texto e iconos SOBRE el naranja de marca. Negro, no blanco: blanco da 2,84.
     val onOrange:           Color,
     val isDark:     Boolean
@@ -50,6 +54,9 @@ val LocalFoodColors = staticCompositionLocalOf {
         onSuccessSoftMuted = OnSuccessSoftMutedLight,
         successStrong      = SuccessStrongLight,
         orangeStrong       = OrangeStrongLight,
+        rankGold           = RankGoldLight,
+        rankSilver         = RankSilverLight,
+        rankBronze         = RankBronzeLight,
         onOrange           = Color.Black,
         isDark       = false
     )
@@ -117,6 +124,9 @@ fun FoodRankerTheme(
         onSuccessSoftMuted = OnSuccessSoftMutedDark,
         successStrong      = SuccessStrongDark,
         orangeStrong       = OrangeStrongDark,
+        rankGold           = RankGoldDark,
+        rankSilver         = RankSilverDark,
+        rankBronze         = RankBronzeDark,
         onOrange           = Color.Black,
         isDark        = true
     ) else FoodRankerColorTokens(
@@ -136,6 +146,9 @@ fun FoodRankerTheme(
         onSuccessSoftMuted = OnSuccessSoftMutedLight,
         successStrong      = SuccessStrongLight,
         orangeStrong       = OrangeStrongLight,
+        rankGold           = RankGoldLight,
+        rankSilver         = RankSilverLight,
+        rankBronze         = RankBronzeLight,
         onOrange           = Color.Black,
         isDark        = false
     )

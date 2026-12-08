@@ -60,6 +60,12 @@ TOKENS = {
     # usaba el esquema claro daba 2,84, por debajo incluso del 3,0 del texto grande.
     "onOrange":           ("FF000000", "FF000000"),
     "orange":             ("FFFF6B35", "FFFF6B35"),
+    # El naranja legible COMO LETRA (el de marca se queda en 2,84 sobre blanco).
+    "orangeStrong":       ("FFC64600", "FFFF8A50"),
+    # Oro, plata y bronce del ranking. Umbral 3,0: el numero va a 18-19sp en negrita.
+    "rankGold":           ("FFAA8500", "FFC9A227"),
+    "rankSilver":         ("FF7A8699", "FF7A8699"),
+    "rankBronze":         ("FFB87333", "FFB87333"),
 }
 FIJOS_TEMA = {
     "OrangePrimary": "FFFF6B35", "OrangeLight": "FFFF8E53", "OrangeDark": "FFE85520",
@@ -76,6 +82,8 @@ PARES_ACENTO = [
     ("successStrong", "successSoft"), ("successStrong", "surface"),
     ("textPrimary", "surface"), ("textSecondary", "surface"),
     ("onOrange", "orange"),
+    ("orangeStrong", "surface"), ("orangeStrong", "background"),
+    ("rankGold", "surface"), ("rankSilver", "surface"), ("rankBronze", "surface"),
 ]
 
 AA_NORMAL, AA_GRANDE = 4.5, 3.0
@@ -142,6 +150,49 @@ GRANDE = re.compile(r"fontSize\s*=\s*(\d+)\.sp")
 NEGRITA = re.compile(r"FontWeight\.(Bold|SemiBold|ExtraBold|Black)")
 NUEVO_BLOQUE = re.compile(r"^\s*(@Composable|(private\s+)?fun\s+\w+)")
 
+# ── Chips: FilterChip / AssistChip / InputChip ────────────────────────────────
+#
+# ⚠️ Punto ciego que este script tuvo desde el principio y que tapaba cinco chips de
+# blanco sobre el naranja de marca (2,84). Dos motivos, los dos tontos:
+#
+#   a) En la forma de una línea --
+#          filterChipColors(selectedContainerColor = OrangePrimary, selectedLabelColor = Color.White)
+#      -- FONDO caza `containerColor =` dentro de `selectedContainerColor`, se guarda
+#      OrangePrimary como fondo y se hace `continue`. El texto de ESA MISMA línea no se
+#      mira nunca, porque el bucle da por hecho que el fondo y el texto van en líneas
+#      distintas.
+#   b) En la forma de dos líneas, PINTA_TEXTO busca `color =` en minúscula y aquí pone
+#      `selectedLabelColor =`, con C mayúscula. No caza.
+#
+# Un par declarado así no necesita NADA de la maquinaria de bloques ni de niveles de
+# llave: el autor ha dicho en el mismo sitio cuál es el fondo y cuál la etiqueta. Se
+# resuelven los dos lados y se mide, y punto.
+CHIP_FONDO = re.compile(r"\b(disabledSelected|selected|disabled)?ContainerColor\s*=")
+CHIP_TEXTO = re.compile(r"\b(disabledSelected|selected|disabled)?LabelColor\s*=")
+VENTANA_CHIP = 6      # líneas que el fondo de un chip sigue valiendo
+
+
+def hay_marca(lineas, n):
+    """¿Hay un `// contraste-ok` en la línea n (1-based) o hasta 8 por encima?
+
+    ⚠️ Mira hasta 8 líneas hacia arriba, no una. La primera versión solo miraba la
+    inmediatamente anterior y las marcas no suprimían nada: un motivo que merezca
+    escribirse nunca cabe en una línea, y el comentario acaba a cuatro o cinco del
+    sitio marcado. Se corta al llegar a una línea que no sea comentario, para que una
+    marca no se escape y silencie el bloque siguiente.
+    """
+    if CONTRASTE_OK.search(lineas[n - 1]):
+        return True
+    k = n - 2
+    while k >= 0 and n - k <= 8:
+        anterior = lineas[k].strip()
+        if CONTRASTE_OK.search(anterior):
+            return True
+        if anterior and not anterior.startswith(("//", "*", "/*")):
+            break
+        k -= 1
+    return False
+
 
 def resuelve(txt, modo):
     """(hex, etiqueta, es_token) del primer color de `txt`, o None."""
@@ -166,9 +217,11 @@ def analiza(ruta, modo):
     # Mientras sea > 0, un `color =` suelto es el fondo del Surface.
     en_surface = 0
     en_scaffold = 0   # ver SCAFFOLD_ABRE
+    chip_fondo = None  # (hex, linea, etiqueta) del ...ContainerColor de un chip
     for n, linea in enumerate(lineas, 1):
         if NUEVO_BLOQUE.match(linea):
             fondo = None
+            chip_fondo = None
         if linea.strip().startswith("//"):
             continue
         sin_txt_par = re.sub(r'"(\\.|[^"\\])*"', '""', linea)
@@ -217,6 +270,34 @@ def analiza(ruta, modo):
                 # nivel NO se comprueba hasta la siguiente: aqui `nivel_al_entrar` sigue
                 # valiendo lo de antes de la llave y caducaria el fondo recien puesto.
                 fondo = fondo[:5] + (True,)
+        # Par explícito fondo/etiqueta de un chip (ver CHIP_FONDO). Va aquí, después del
+        # recuento de llaves y antes del seguimiento genérico de fondos: la línea se
+        # consume, porque ni el fondo ni la etiqueta de un chip tienen que entrar en esa
+        # maquinaria -- que es justo lo que los perdía.
+        mf, mt = CHIP_FONDO.search(linea), CHIP_TEXTO.search(linea)
+        if mf or mt:
+            if mf:
+                # Si los dos van en la misma línea, el fondo acaba donde empieza la
+                # etiqueta; si no, hasta el final.
+                fin = mt.start() if (mt and mt.start() > mf.start()) else len(linea)
+                r = resuelve(linea[mf.end():fin], modo)
+                chip_fondo = (r[0], n, r[1]) if r else None
+            if mt and chip_fondo and n - chip_fondo[1] <= VENTANA_CHIP:
+                r = resuelve(linea[mt.end():], modo)
+                if r:
+                    hexa, etq, _ = r
+                    a = ALPHA.search(linea[mt.end():])
+                    if a:
+                        hexa = mezcla(hexa, chip_fondo[0], float(a.group(1)))
+                        etq += " @%s" % a.group(1)
+                    # La etiqueta de un chip es `labelLarge`: 14sp normal. Umbral 4,5.
+                    c = contraste(hexa, chip_fondo[0])
+                    # Siempre crítico: `resuelve` solo devuelve valores conocidos, así
+                    # que de este par se saben los dos lados. No hay nada que adivinar.
+                    if c < AA_NORMAL and hexa != chip_fondo[0] and not hay_marca(lineas, n):
+                        salida.append((n, chip_fondo[1], chip_fondo[2], etq, c, AA_NORMAL, True))
+                chip_fondo = None
+            continue
         es_fondo = FONDO.search(linea) or (en_surface and COLOR_SUELTO.match(linea))
         if es_fondo and en_scaffold and "containerColor" in linea:
             continue
@@ -273,23 +354,7 @@ def analiza(ruta, modo):
         conocidos = conocidos and (txt_es_token or etq.startswith("0x") or etq in FIJOS_TEMA)
         critico = ((not fondo[3]) and txt_es_token) or conocidos
         # Escape para los casos deliberados (un logotipo, que WCAG exime).
-        #
-        # ⚠️ Mira hasta 8 líneas hacia arriba, no una. La primera versión solo miraba la
-        # inmediatamente anterior y las marcas no suprimían nada: un motivo que merezca
-        # escribirse nunca cabe en una línea, y el comentario acaba a cuatro o cinco del
-        # sitio marcado. Se corta al llegar a una línea que no sea comentario, para que
-        # una marca no se escape y silencie el bloque siguiente.
-        exento = CONTRASTE_OK.search(linea) is not None
-        k = n - 2
-        while not exento and k >= 0 and n - k <= 8:
-            anterior = lineas[k].strip()
-            if CONTRASTE_OK.search(anterior):
-                exento = True
-                break
-            if anterior and not anterior.startswith(("//", "*", "/*")):
-                break
-            k -= 1
-        if exento:
+        if hay_marca(lineas, n):
             critico = False
         if c < umbral:
             salida.append((n, fondo[1], fondo[2], etq, c, umbral, critico))
@@ -331,6 +396,8 @@ def main():
             print("AVISO: %s ya no vale 0x%s en Color.kt -- actualiza este script" % (nombre, hexa))
     for nombre, (claro, oscuro) in TOKENS.items():
         for v in (claro, oscuro):
+            if v in ("FF000000", "FFFFFFFF"):
+                continue   # se escriben Color.Black / Color.White en Theme.kt
             if ("0X" + v) not in col:
                 print("AVISO: %s=0x%s no esta en Color.kt -- actualiza este script" % (nombre, v))
 

@@ -68,3 +68,26 @@ val SuccessStrongDark  = Color(0xFF3FD69B)
 // oscuro. Al cambiar cualquiera de los dos, pasar tools/ui/check_contrast.py.
 val OrangeStrongLight = Color(0xFFC64600)
 val OrangeStrongDark  = Color(0xFFFF8A50)
+
+// Oro, plata y bronce del ranking. Vivian sueltos y privados dentro de PlateCard.kt, que
+// es exactamente como acaban los colores que nadie mide: el oro daba 2,42 sobre la tarjeta
+// blanca -- por debajo incluso del 3,0 que WCAG pide al texto grande-- mientras la plata y
+// el bronce se quedaban justos por encima. Pasan a ser tokens para que check_contrast.py
+// los vea y para que cada tema pueda tener el suyo.
+//
+// Medido sobre `surface` (blanco en claro, 0xFF1C1C1E en oscuro):
+//   oro     0xFFAA8500 -> 3,46 claro   |  0xFFC9A227 -> 7,03 oscuro
+//   plata   0xFF7A8699 -> 3,69 claro   |             -> 4,62 oscuro
+//   bronce  0xFFB87333 -> 3,79 claro   |             -> 4,49 oscuro
+//
+// El umbral es 3,0 y no 4,5 porque el numero del puesto va a 18-19sp en negrita, que es
+// texto grande. Solo el oro necesitaba cambiar; se oscurecio lo justo para entrar en la
+// misma banda que los otros dos y seguir pareciendo oro. Plata y bronce valen igual en los
+// dos temas, pero se dejan como par Light/Dark para que el dia que haya que separarlos el
+// sitio ya exista. Al tocar cualquiera, pasar tools/ui/check_contrast.py.
+val RankGoldLight   = Color(0xFFAA8500)
+val RankGoldDark    = Color(0xFFC9A227)
+val RankSilverLight = Color(0xFF7A8699)
+val RankSilverDark  = Color(0xFF7A8699)
+val RankBronzeLight = Color(0xFFB87333)
+val RankBronzeDark  = Color(0xFFB87333)
