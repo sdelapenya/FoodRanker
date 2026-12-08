@@ -390,21 +390,36 @@ export const paginaPlato = onRequest(
         : `${nota(media, false)}/10 from ${vot} on FoodRanker${donde ? `. ${donde}` : ""}.`;
 
       // Datos estructurados: es lo que deja a Google ensenar la nota en el resultado.
-      // `ratingCount` solo si hay votos -- declarar 0 valoraciones es invalido.
+      //
+      // ⚠️ Era un `Review` con `itemReviewed: MenuItem`, y Search Console lo marcaba
+      // *"El tipo de objeto del campo itemReviewed no es valido"* (visto el 2026-12-08 en
+      // la prueba en tiempo real). **`MenuItem` no esta en la lista de tipos que Google
+      // admite para fragmentos de resena**: son Book, Course, Event, HowTo,
+      // LocalBusiness, Movie, Product, Recipe, SoftwareApplication, y unos pocos mas.
+      // Un plato es `Product`, que si esta.
+      //
+      // Y de paso se arregla algo que estaba mal de fondo: esto no es UNA resena, es la
+      // MEDIA de varias. `Review` + `reviewRating` describia una opinion unica firmada
+      // por "FoodRanker", que no existe; `aggregateRating` es lo que de verdad hay.
+      //
+      // `ratingCount` ahora se emite (antes el comentario decia que se controlaba y no
+      // estaba en el objeto). Sigue condicionado a `votos > 0`: declarar 0 es invalido.
+      //
+      // No se declara `offers`. Haria falta la moneda y **no hay campo de moneda en el
+      // modelo**, asi que habria que asumir euros -- y la app esta abierta a Reino Unido.
+      // Google lo cuenta como aviso, no como error: mejor un aviso que un dato inventado.
       const jsonLd = votos > 0 ? jsonParaScript({
         "@context": "https://schema.org",
-        "@type": "Review",
-        itemReviewed: {
-          "@type": "MenuItem",
-          name: nombre,
-          ...(local ? { offeredBy: { "@type": "Restaurant", name: local } } : {}),
-        },
-        reviewRating: {
-          "@type": "Rating",
+        "@type": "Product",
+        name: nombre,
+        ...(imagen ? { image: imagen } : {}),
+        ...(local ? { brand: { "@type": "Organization", name: local } } : {}),
+        aggregateRating: {
+          "@type": "AggregateRating",
           ratingValue: typeof media === "number" ? Number(media.toFixed(1)) : 0,
           bestRating: 10, worstRating: 1,
+          ratingCount: votos,
         },
-        author: { "@type": "Organization", name: "FoodRanker" },
       }) : undefined;
 
       // ⚠️ `Vary` no es opcional aqui: la pagina se sirve en castellano o en ingles segun
