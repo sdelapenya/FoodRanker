@@ -13,11 +13,19 @@
 # permite--, porque dejar solo un `Allow: /plate/` se puede leer como que el resto no
 # cuenta. No cuesta nada y quita la duda.
 #
-# Hubo un `sitemap-platos.xml` de control, para distinguir si el "No se ha podido obtener"
-# venia del fichero o de la entrada atascada de Search Console. Se retiro sin llegar a
-# usarse: el despliegue que lo publicaba NO se ejecuto, asi que esa URL devolvia el HTML
-# de la portada por el rewrite `**` -- un 200 que no probaba nada. Para entonces ya se
-# sabia que el sitemap bueno responde bien y que la portada esta indexada.
+# `sitemap-platos.xml` es el CONTROL, y esta vez si esta desplegado de verdad
+# (2026-12-08): copia byte a byte de `sitemap.xml`, verificada por Content-Type y por
+# numero de <loc>, no por codigo de estado. El 1 de diciembre se "retiro" creyendo que
+# sobraba, pero en realidad el despliegue que lo publicaba nunca se ejecuto y esa URL
+# devolvia el HTML de la portada por el rewrite `**`: un 200 que no probaba nada.
+#
+# Para que sirve: `/sitemap.xml` lleva desde el 30 de noviembre con *Ultima lectura*
+# VACIA en Search Console --no es que falle al leerlo, es que no lo lee--. Si la copia
+# nueva se lee y la vieja no, la entrada vieja estaba atascada. Si tampoco se lee, el
+# problema es como Googlebot alcanza el host.
+#
+# Se declaran los DOS aqui a proposito: asi el control se descubre tambien por robots.txt
+# y no solo por la entrada manual de Search Console, que es justo lo que esta en duda.
 
 User-agent: *
 Allow: /
@@ -26,3 +34,4 @@ Disallow: /user/
 Disallow: /invite/
 
 Sitemap: https://foodranker.web.app/sitemap.xml
+Sitemap: https://foodranker.web.app/sitemap-platos.xml
