@@ -75,19 +75,37 @@
         <item quantity="many">Vota %1$d platos hoy y sube en la liga</item>
     </plurals>
     <string name="league_ends_in">La liga acaba en</string>
-    <string name="league_resets_monday">La liga semanal reinicia cada lunes</string>
+    <!-- Formato del tiempo que queda para el lunes. Solo unidades: d/h/m/s valen igual
+         en castellano, pero vive aqui para no clavar el formato en Kotlin. -->
+    <string name="countdown_days_hours">%1$dd %2$dh</string>
+    <string name="countdown_hours_mins">%1$dh %2$02dm</string>
+    <string name="countdown_mins_secs">%1$02dm %2$02ds</string>
     <string name="ranking_updates_live">El ranking se actualiza con cada voto</string>
-    <string name="empty_ranking">Aún no hay platos aquí.\nSé el primero: publica una comida real con foto.</string>
-    <string name="empty_nearby_no_city">Configura tu ciudad en tu perfil para ver los platos de tu zona.</string>
-    <string name="empty_nearby_city">No hay platos en %1$s todavía.\n¡Sé el primero en añadir uno!</string>
-    <string name="empty_following_hint">Sigue a otros foodies para ver sus platos aquí.</string>
+    <!-- Estados vacios del ranking. Van en pares titulo/mensaje porque los pinta
+         `EmptyStateCentered`, el componente de estado vacio de toda la app. Antes
+         eran una sola cadena con un \n dentro haciendo de titulo a mano. -->
+    <string name="empty_ranking_title">Aún no hay platos aquí</string>
+    <string name="empty_ranking_msg">Sé el primero: publica una comida real con foto.</string>
+    <string name="empty_nearby_no_city_title">Nos falta tu ciudad</string>
+    <string name="empty_nearby_no_city_msg">Configura tu ciudad en tu perfil para ver los platos de tu zona.</string>
+    <string name="empty_set_city_cta">Poner mi ciudad</string>
+    <string name="empty_nearby_city_title">No hay platos en %1$s todavía</string>
+    <string name="empty_nearby_city_msg">¡Sé el primero en añadir uno!</string>
+    <string name="empty_following_title">Todavía no sigues a nadie</string>
+    <string name="empty_following_msg">Sigue a otros foodies para ver sus platos aquí.</string>
     <plurals name="streak_days">
         <item quantity="one">🔥 %1$d día</item>
         <item quantity="other">🔥 %1$d días</item>
         <item quantity="many">🔥 %1$d días</item>
     </plurals>
     <string name="ticker_city_record">¿Hay un récord en tu ciudad hoy?</string>
-    <string name="ticker_new_nearby">¡Nuevos platos añadidos cerca de ti!</string>
+    <!-- Carrusel de Inicio. Decia "Nuevos platos anadidos cerca de ti", que es una
+         AFIRMACION que la app no comprueba: ni que haya platos nuevos, ni que esten
+         cerca, ni donde estas. En la pestana Cerca sin ciudad se leia justo encima de
+         "Nos falta tu ciudad". Van como pregunta, que es lo que ya hacia
+         `ticker_city_record`: una pregunta no puede ser falsa. -->
+    <string name="ticker_nearby_city">¿Qué se come bien en %1$s?</string>
+    <string name="ticker_nearby_anywhere">¿Qué se come bien cerca de ti?</string>
     <string name="gap_to_record">a %1$s del récord</string>
     <plurals name="votes_count">
         <item quantity="one">%1$s voto</item>

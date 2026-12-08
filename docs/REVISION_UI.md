@@ -15,10 +15,10 @@ Estado: `⬜ pendiente` · `🔍 en revisión` · `✅ cerrada`
 
 | # | Pantalla | Captura | Estado |
 |---|---|---|---|
-| 1 | Entrada (`AuthScreen`) | `01_auth.png` | 🔍 cambios hechos, **sin ver todavía** |
-| 2 | Inicio · Top (`DiscoverScreen`) | `10_inicio.png` | ⬜ |
-| 3 | Inicio · Cerca | `11_inicio_cerca.png` | ⬜ |
-| 4 | Inicio · Siguiendo | `12_inicio_siguiendo.png` | ⬜ |
+| 1 | Entrada (`AuthScreen`) | `01_auth.png` | ✅ **verificado en el banco, 100% y 130%** |
+| 2 | Inicio · Top (`DiscoverScreen`) | `10_inicio.png` | ✅ **verificado en el banco** |
+| 3 | Inicio · Cerca | `11_inicio_cerca.png` | ✅ **verificado en el banco** |
+| 4 | Inicio · Siguiendo | `12_inicio_siguiendo.png` | ✅ **verificado en el banco** |
 | 5 | Explorar · Platos (`ExploreScreen`) | `14_explorar.png` | ⬜ |
 | 6 | Explorar · Personas | `34_explorar_personas.png` | ⬜ |
 | 7 | Explorar · cuadrícula y orden | `38`, `39` | ⬜ |
@@ -36,9 +36,9 @@ Estado: `⬜ pendiente` · `🔍 en revisión` · `✅ cerrada`
 | 19 | Idioma | `40_idioma.png` | ⬜ |
 | 20 | Términos de Servicio (`TermsOfServiceScreen`) | `02_terminos.png` | ⬜ |
 | 21 | Política de Privacidad (`PrivacyPolicyScreen`) | `03_privacidad.png` | ⬜ |
-| 22 | **Onboarding** (`OnboardingScreen`) | ⚠️ sin captura | ⬜ |
-| 23 | **Splash** (`SplashScreen`) | ⚠️ sin captura | ⬜ |
-| 24 | **Aceptar términos** (`AceptarTerminosScreen`) | ⚠️ sin captura | ⬜ |
+| 22 | Onboarding (`OnboardingScreen`) | `v21`–`v23` | 📸 **capturada**, pendiente de revisar |
+| 23 | Splash (`SplashScreen`) | `23b_splash_marca_130.png` | ✅ **capturada y arreglada** |
+| 24 | Aceptar términos (`AceptarTerminosScreen`) | ⚠️ sin captura (ver nota) | ⬜ |
 
 ⚠️ **Las tres últimas solo salen en un arranque limpio**, y para verlas hay que borrar los
 datos de la app, lo que cierra la sesión. Se dejan para el final, cuando ya no haga falta
@@ -59,7 +59,34 @@ verduras, carne picada y más salsas"*) en **seis líneas**, y se come un cuarto
 pantalla. Justo debajo, la tarjeta lo repite **entero otra vez**. Dos veces lo mismo antes
 de llegar a un solo dato útil.
 
-### F2 · El botón de "Editar perfil" queda cortado por la barra de navegación
+### ✅ F2 · El botón de guardar de "Editar perfil" era inalcanzable — RESUELTO 2026-12-08
+
+**Por qué se arregló ya, fuera de turno:** el arreglo de la pantalla 3 abrió el camino
+Inicio · Cerca → Perfil → lápiz → esta hoja. Dejarlo roto era dejar el camino sin último
+escalón.
+
+**El diagnóstico de F2 se quedaba corto.** No era solo que el botón quedara medio tapado:
+eran tres fallos a la vez, y el que mandaba no era el de los insets.
+
+1. **La hoja se abría a media pantalla.** `ModalBottomSheet` sin `skipPartiallyExpanded`
+   arranca en *partially expanded*. El formulario son tres campos más el botón y no cabe
+   en esa mitad, así que el botón quedaba fuera de la parte visible y **solo se alcanzaba
+   arrastrando la hoja hacia arriba**, cosa que nadie adivina. Esta era la causa real.
+2. **El inset de la barra no estaba puesto**, y con `enableEdgeToEdge()` la hoja se dibuja
+   por debajo de la barra de navegación.
+3. **No había scroll.** Al tocar *Ciudad* sale el teclado y tapa justo el botón de
+   guardar, sin forma de subir el contenido.
+
+**La receta ya estaba escrita en el repo y no se había aplicado aquí.** `EmailAuthSheet`
+la documenta entera porque **se aprendió rompiéndola en las v24 y v25** — las dos
+versiones que se subieron sin arreglar nada. Su propio comentario dice *"Mismo fallo que
+el botón de guardar de la v22"*: el arreglo se hizo allí y nunca se trajo a esta hoja.
+Ahora `EditProfileSheet` usa las tres piezas: `skipPartiallyExpanded = true`, el hueco de
+la barra leído con `WindowInsets.navigationBars.asPaddingValues()` y aplicado en un `Box`
+**fuera** del scroll, y `verticalScroll` + `imePadding` dentro.
+
+⚠️ Pendiente de ver renderizado, con el teclado abierto.
+
 **Pantalla 14 · Editar perfil** — `25_editar_perfil.png`
 
 De la pastilla naranja del fondo solo se ve la mitad superior. Huele a `navigationBars`
@@ -143,6 +170,32 @@ orange = 7,41:1`. El token está bien; lo que estaba mal era poner blanco encima
 globalmente para arreglar una pantalla habría roto las demás, así que el tono oscuro vive
 solo en el `Brush` de `AuthScreen`.
 
+### F9 · El blanco sobre naranja claro se repite en TRES pantallas más
+**Pantallas 9, 13 y 17** — encontrado al comprobar que el arreglo de la 1 no rompía nada
+
+Al revisar los diez ficheros con `verticalGradient` apareció que **el fallo de la pantalla
+de entrada no era suyo, era un patrón**:
+
+| pantalla | tono | blanco |
+|---|---|---|
+| **Perfil**, cabecera (arriba) | #FF8C42 | **2,31:1** |
+| **Perfil**, cabecera (abajo) | #FF6B35 | **2,84:1** |
+| **Invita amigos**, tarjeta (abajo) | #FF8C00 | **2,33:1** |
+| **Invita amigos**, tarjeta (arriba) | #FF5722 | 3,16:1 |
+| **Publicar plato**, cabecera (abajo) | #FF6B35 | **2,84:1** |
+| *Publicar plato, cabecera (medio)* | *#CE4310* | *4,74:1* ✓ |
+| *Entrada, ya arreglada* | *#CC4414* | *4,77:1* ✓ |
+
+⚠️ **La cabecera del perfil es la peor de todas**: #FF8C42 da 2,31:1, y encima van el
+nombre del usuario y las etiquetas, en blanco. Es la pantalla con 16 `Color.White`.
+
+⚠️ **`AddPlateScreen` ya tiene la respuesta dentro**: su tono intermedio (#CE4310) pasa
+con 4,74:1. Solo falla el último. No hace falta inventar una paleta nueva, basta con no
+terminar en el naranja claro.
+
+**No se tocan ahora**: cada una se arregla al llegar a su pantalla, con su captura
+delante. Anotado para no perderlo.
+
 ### F8 · La entrada tarda 1,6 s en terminar de aparecer
 **Pantalla 1 · Entrada** — cadena de `AnimatedVisibility`
 
@@ -152,6 +205,67 @@ pantalla no está quieta hasta pasado un segundo y medio, **en cada arranque**, 
 para quien solo quiere pulsar y entrar. Prioridad baja.
 
 ---
+
+### F10 · El mismo reloj de la liga, con el mismo fallo, en `LeagueScreen`
+
+**Pantalla ~9 · Liga** — encontrado al arreglar la pantalla 2, no al mirar su captura.
+
+`LeagueScreen.kt:70-97` repite el patrón que acabamos de quitar de Inicio, copiado literal:
+`remainingMs` con un `LaunchedEffect` a 1 Hz y las cuatro divisiones **en el cuerpo de la
+función**, con el mismo formato `"5d 07:08:48"`. Ahí el texto va dentro de un
+`buildAnnotatedString` que mezcla tres tramos (`lg_ends_in` + contador + `lg_restart`), así
+que no se arregla sacando el `Text` a un composable propio sin cambiar cómo fluye la línea.
+
+Cuando toque esa pantalla hay que decidir entre dos caminos:
+
+- Mover el cálculo dentro del `Scaffold`, que ya es un ámbito más estrecho que la función
+  entera. Barato, pero sigue invalidando toda la cabecera oscura.
+- Extraer el reloj y su formato a un fichero compartido que usen las dos pantallas. Más
+  limpio y quita la duplicación, pero hay que resolver el `buildAnnotatedString`.
+
+No se ha tocado ahora: es otra pantalla y la revisión va de una en una.
+
+### F11 · `check_theme_colors.py` solo caza los colores del tema CLARO
+
+Encontrado al revisar la pantalla 2. La tarjeta de Misión diaria llevaba un
+`Color(0xFF1A2419)` clavado e idéntico en los dos temas, y el comprobador la daba por
+buena: su lista de prohibidas son las **constantes con nombre** del tema claro
+(`SurfaceWhite`, `TextPrimary`…), no los literales hexadecimales, y menos aún uno oscuro.
+
+El agujero es simétrico al que el comprobador cerró en noviembre: entonces el fallo era
+pintar de claro en oscuro, y ahora es pintar de oscuro en claro. Un `Color(0xFF……)` oscuro
+usado como fondo de tarjeta funciona en tema oscuro y se convierte en una mancha negra en
+claro, o al revés como aquí.
+
+Cerrarlo no es añadir cuatro líneas: hay literales hexadecimales **legítimos** (el
+logotipo de Google, los degradados de categoría, los velos negros sobre foto) y harían
+falta una marca de exención y una regla que distinga "fondo de contenedor" de "velo sobre
+imagen". Queda propuesto, no hecho.
+
+### F12 · Cinco hojas inferiores más sin la receta de "hoja que cabe"
+
+Barrido de las ocho `ModalBottomSheet` de la app al arreglar F2. Dos están bien; **cinco
+no**, y una la tiene mal puesta:
+
+| fichero | línea | `skipPartiallyExpanded` | scroll | `imePadding` | hueco de barra |
+|---|---|---|---|---|---|
+| `EmailAuthSheet.kt` | 92 | ✅ | ✅ | ✅ | ✅ `asPaddingValues` |
+| `ProfileScreen.kt` (editar perfil) | 1435 | ✅ | ✅ | ✅ | ✅ `asPaddingValues` |
+| `PlateDetailScreen.kt` | 666 | ❌ | ❌ | ❌ | ❌ |
+| `PlateDetailScreen.kt` | 701 | ❌ | ❌ | ❌ | ❌ |
+| `PlateDetailScreen.kt` | 1252 | ✅ | ✅ | ❌ | ❌ |
+| `ProfileScreen.kt` | 1707 | ❌ | ❌ | ❌ | ❌ |
+| `ProfileScreen.kt` | 1828 | ❌ | ❌ | ❌ | ❌ |
+| `ProfileScreen.kt` (editar plato) | 1901 | ❌ | ✅ | ✅ | ⚠️ `navigationBarsPadding` |
+
+Dos cosas que mirar cuando toquen esas pantallas:
+
+- **`ProfileScreen.kt:1828` es el mismo caso que F2**: dos campos de texto y un botón, sin
+  nada de la receta. Es el que más papeletas tiene de estar roto igual.
+- **`ProfileScreen.kt:1901` usa `navigationBarsPadding()`, que según la lección de la v24
+  no hace nada dentro de un `ModalBottomSheet`** porque el componente ya consume ese
+  inset. Su hueco de barra probablemente sea ficticio; se salva porque tiene scroll y el
+  contenido se puede subir a mano. Comprobarlo antes de darlo por bueno.
 
 ## Decisiones tomadas
 
@@ -188,3 +302,377 @@ críticos).
 sueltos que ocupan una franja entera y dicen poco — "Compartir" además no es un beneficio
 para quien entra, es algo que se le pide. Y no hay forma de ver nada sin cuenta: el muro
 es total. Las dos son decisiones de producto, no de layout.
+
+### Pantalla 2 · Inicio · Top — 2026-12-08
+
+**Aplicado:**
+
+1. **El reloj y el carrusel bajan al hijo.** `remainingMs` y `tickerIdx` se leían en el
+   cuerpo de `DiscoverScreen`, y en Compose leer un estado ahí invalida el ámbito entero:
+   cada segundo se volvían a ejecutar el `Scaffold` y el lambda de contenido del
+   `LazyColumn` de toda la pantalla. Ahora `CountdownTickerRow(missionGoal, voteStreak)`
+   es autosuficiente y el contador es un composable propio, `LeagueCountdownText`, para
+   que el tic de 1 Hz no arrastre ni el `AnimatedContent` del carrusel ni la pastilla de
+   racha. De paso, al vivir dentro de un item del `LazyColumn`, los dos temporizadores se
+   cancelan solos al salirse la fila de pantalla.
+2. **Latido adaptativo y sin segundos de adorno.** Ponía `5d 07:08:48`: los segundos no
+   los mira nadie a cinco días vista y eran lo único que obligaba a latir cada segundo.
+   Ahora `5d 7h` / `7h 08m` / `08m 45s`, con `delay` de 60 s mientras falte más de una
+   hora. El formato pasa a tres cadenas nuevas (`countdown_days_hours`,
+   `countdown_hours_mins`, `countdown_mins_secs`) en lugar de estar clavado en Kotlin.
+3. **Fuera el mensaje repetido del carrusel.** Uno de los cinco era
+   `league_resets_monday` → *"La liga semanal reinicia cada lunes"*, justo debajo de *"La
+   liga acaba en …"*: una de cada cinco rotaciones decía dos veces lo mismo. Quedan cuatro
+   mensajes y la cadena se ha borrado de los dos `strings.xml` para que `find_unused.py`
+   siga a cero.
+4. **El nombre del plato, a dos líneas.** Era el dato principal de la tarjeta y era el que
+   se cortaba (*"Nachos con jalapeños, salsa de g…"*).
+5. **El velo de la tarjeta, más alto.** Consecuencia del punto 4, no un capricho: con el
+   título a dos líneas el texto sube ~20dp, y el degradado repartido a tercios solo daba
+   ahí ~0,14 de negro — la segunda línea habría quedado sobre la foto desnuda. Con paradas
+   explícitas (0% → 0,30 · 28% → transparente · 100% → 0,80) las **dos** líneas tienen más
+   velo que antes la única, y el centro de la foto se ve más limpio.
+
+⚠️ **NO SE HA VISTO RENDERIZADO.** Compila y los comprobadores pasan, pero el velo y el
+título a dos líneas hay que verlos sobre fotos reales — sobre todo con una foto clara en
+la mitad inferior. Al lote final, junto con la pantalla 1.
+
+**Verificaciones que pasan:** `compileDebugKotlin` (antes y después),
+`check_strings.py` (610/609 claves, 11/11 plurales), `check_args.py`, `find_unused.py`
+(0 sin referencia), `check_theme_colors.py`, `check_contrast.py` (0 críticos).
+
+**Comprobado y descartado como fallo:** el `contentPadding = PaddingValues(bottom = 24.dp)`
+del `LazyColumn` parecía insuficiente para la barra inferior, pero el `Scaffold` ya aplica
+su `padding` al contenedor, así que esos 24dp son holgura extra. No se toca.
+
+**Planteado y aparcado (decisiones de producto, no de layout):**
+
+- El subtítulo mete `local · N votos · ciudad` a una línea, así que **la ciudad es la
+  primera que se cae** — y es justo el dato que dice si el plato está cerca. Decidir qué
+  importa más no es cosa del layout.
+- `🥇 #1` dice dos veces lo mismo: el oro ya significa primero.
+- **F4 queda rebajado, no cerrado.** Medido: cabecera 60dp + pestañas 50dp son legítimos;
+  lo "extra" son la misión (~68dp) y el contador (~45dp), un 17% de la pantalla útil. Y la
+  tarjeta de misión **ya se oculta sola** en cuanto se cumple (`if (progress < goal)`).
+  Sigue siendo cierto el primer rato de cada día, pero no es el 40% permanente que
+  sugería el apunte original.
+
+### Pantalla 2 · segunda pasada, ya con la captura delante — 2026-12-08
+
+Repasando la imagen renderizada en vez de solo el código, tres sospechas **resultaron ya
+resueltas** y no hubo que tocar nada: la etiqueta de la pestaña seleccionada y el rótulo
+de la barra inferior ya usan `orangeStrong`, y la burbuja del "1" de la campana ya usa
+`onOrange` (7,41). El `OrangePrimary` que `check_contrast.py --todo` señala en
+`DiscoverScreen.kt:342` es el **subrayado** de la pestaña, un gráfico, y está marcado
+`contraste-ok` con su motivo.
+
+**6. La tarjeta de Misión diaria pasa a los tokens verdes del tema.** Llevaba un
+`Color(0xFF1A2419)` clavado a mano y, al no pasar por el tema, idéntico en claro y en
+oscuro:
+
+| | separación tarjeta / fondo |
+|---|---|
+| tema claro | 15,20 — era la tarjeta más llamativa de la pantalla, por encima de los platos |
+| tema oscuro | **1,21** — dejaba de existir como tarjeta; quedaba el texto flotando |
+
+Y el tema sigue al sistema (`isSystemInDarkTheme()`), así que cualquiera con el móvil en
+oscuro lo veía así. Ahora usa `successSoft` + `successSoftBorder`, con
+`onSuccessSoft` / `onSuccessSoftMuted` en los textos y `successStrong` en el anillo — el
+mismo patrón que ya usan `LeagueScreen` (dos veces), `VenuePicker` y `PlateDetailScreen`.
+Medido: 11,26 y 5,15 en claro, 12,48 y 8,12 en oscuro; anillo 4,83 y 8,23. En oscuro lo
+que dibuja la tarjeta es el **borde** (2,13 contra el fondo), no el relleno.
+
+Efecto lateral buscado: la tarjeta deja de gritar más que los platos, lo que alivia F4.
+
+Decidido con Sergio entre tres opciones (tokens / dos variantes a medida / no tocar).
+El agujero del comprobador que dejó pasar esto queda apuntado como **F11**.
+
+**Verificaciones que pasan:** `assembleDebug`, `check_strings.py`, `check_args.py`,
+`find_unused.py`, `check_theme_colors.py`, `check_contrast.py` (0 críticos).
+
+⚠️ **Sigue sin verse renderizado**, y ahora hay más que mirar: el tema claro cambia de
+tarjeta negra a verde pálido, y el oscuro hay que verlo **en oscuro**. Al lote final.
+
+**Apuntado y no tocado:** el anillo pone `0/3` y el texto de al lado pone *"0 de 3
+votos"* — el mismo dato dos veces, como `🥇 #1`. Es cosmético.
+
+### Pantalla 3 · Inicio · Cerca — 2026-12-08
+
+**El fallo:** el estado vacío decía *"Configura tu ciudad en tu perfil para ver los platos
+de tu zona"* y **no ofrecía ningún botón que llevara ahí**. No era un caso aislado — de
+las cuatro ramas de `RankingEmptyState`, tres pedían una acción y ninguna la ofrecía:
+
+| pestaña | lo que decía | botón que tenía |
+|---|---|---|
+| Top | *"Sé el primero: publica una comida real con foto"* | ninguno |
+| Cerca, sin ciudad | *"Configura tu ciudad en tu perfil"* | ninguno |
+| Cerca, con ciudad | *"¡Sé el primero en añadir uno!"* | ninguno |
+| Siguiendo | *"Sigue a otros foodies…"* | ✅ Descubrir foodies |
+
+Y el parámetro `onExplore` se pasaba desde el `LazyColumn` y **no se usaba dentro de la
+función**: el cable de un botón que alguien quitó. Kotlin no avisa de parámetros sin usar.
+
+**Lo aplicado, que no es lo que se propuso primero.** La propuesta inicial era añadir
+botones a mano a `RankingEmptyState`. Revisando antes de escribir apareció
+`ui/components/EmptyStateCentered.kt`: **el componente de estado vacío de la app, ya usado
+en nueve sitios** (Explorar ×3, Qué pido aquí ×2, Perfil ×3…). El de Inicio era el único
+que iba por libre. Reusarlo es mejor que añadir botones, porque de una vez:
+
+- trae el botón ya pintado con `onOrange` sobre naranja (7,41), sin repetir la decisión;
+- cambia el emoji a 52sp — que cada móvil dibuja a su manera — por un icono vectorial
+  dentro de su círculo (`LocationOff`, `LocationOn`, `Group`, `Restaurant`);
+- añade un **título en negrita** que estas pantallas no tenían: el "título" era la primera
+  línea de la cadena, separada del resto con un `\n` a mano;
+- borra una implementación duplicada en vez de ampliarla.
+
+Las cuatro cadenas pasan a pares título/mensaje (`empty_ranking_title` / `_msg`, etc.),
+más `empty_set_city_cta`. Las cuatro ramas tienen ya salida: *Publicar plato* en Top y en
+Cerca-con-ciudad, *Poner mi ciudad* en Cerca-sin-ciudad, *Descubrir foodies* en Siguiendo.
+`onExplore` desaparece de la firma; `onNavigateToExplore` se sigue usando para la lupa.
+
+⚠️ **Esto toca también las pantallas 2 y 4**, porque las cuatro ramas son la misma
+función. No hay forma de arreglar solo la de Cerca.
+
+⚠️ **El camino nuevo no termina todavía:** *Poner mi ciudad* lleva a Perfil, y de ahí el
+lápiz de la barra superior abre la hoja de edición — que es justo donde vive **F2**, con
+el botón de guardar medio tapado por la barra de navegación. El arreglo cambia "no hay
+forma de hacerlo" por "hay un camino con el último escalón roto", que es mejor pero no
+está cerrado. F2 queda marcado como prioritario.
+
+**Verificaciones que pasan:** `compileDebugKotlin`, `assembleDebug`, `check_strings.py`
+(615/614 claves), `check_args.py`, `find_unused.py` (0 sin referencia, así que las nueve
+cadenas nuevas se usan y las cuatro viejas no quedaron huérfanas), `check_theme_colors.py`,
+`check_contrast.py` (0 críticos). Retirado el import de `TextAlign`, que se quedó sin uso.
+
+**Descartado tras proponerlo — me equivoqué.** Propuse esconder la misión diaria y el
+contador cuando la lista está vacía. **Es incorrecto:** las dos cosas son **globales, no
+de la pestaña**. Que *Cerca* esté vacía no impide cumplir la misión ni para la liga: se
+vota desde *Top*, a un toque. Esconderlas quitaría un aviso que sigue siendo cierto y
+alcanzable. Además, la captura enseña que debajo del mensaje sobra espacio de sobra, así
+que tampoco había problema de sitio.
+
+**Pendiente de decidir (producto):** en el caso "sin ciudad", la cabecera tiene a dos
+dedos un pin que lleva a *Qué pido aquí*, que usa **GPS** y no necesita que escribas nada.
+La app dice "no sé dónde estás, configúralo a mano" teniendo al lado algo que lo sabría
+sola. Ofrecerlo como segunda salida mete un permiso de ubicación en un estado vacío, y eso
+es una decisión de producto. No aplicado. Enlaza con **F5**.
+
+### Pantalla 2 · tercera pasada y cierre — 2026-12-08
+
+Repaso completo del diff de la pantalla con la regla nueva: **revisar la propia propuesta
+antes de presentarla y otra vez antes de aplicarla.** Resultado: un cambio aplicado, dos
+"mejoras" descartadas por ser peores que el problema, y un punto abierto.
+
+**7. El subtítulo de la tarjeta cambia de orden** — `local · ciudad · N votos` en vez de
+`local · N votos · ciudad`. Va a `maxLines = 1`, así que lo que no cabe se pierde por la
+derecha, y con el orden anterior la primera en caerse era la **ciudad**: justo el dato que
+dice si el plato te pilla cerca. El recuento de votos es el más prescindible de los tres.
+`votesLabel()` se sigue añadiendo siempre y sin separador delante: es el ancla que impide
+que quede un `·` colgando cuando falten local o ciudad.
+
+**Descartado al revisarlo: quitar el `#1` y dejar solo 🥇.** Parecía la limpieza obvia,
+pero deja la pastilla dependiendo **entera** de un emoji — que es exactamente el motivo
+por el que en la pantalla 3 se quitó el 📍 del estado vacío: cada móvil los dibuja
+distinto. Redundante es menos malo que frágil. La versión buena (número sobre fondo
+oro/plata/bronce, sin emoji) es un cambio mayor y queda para más adelante.
+
+**Descartado al revisarlo: quitar "0 de 3 votos" por repetir el anillo `0/3`.** La
+repetición es **load-bearing**: sin el texto, el anillo queda ambiguo — 0 de 3 ¿qué? El
+texto no repite al anillo, lo explica.
+
+**Punto abierto para el lote final, no cambio pendiente.** La tarjeta de misión pasó de
+15,20 de separación contra la página a **1,05 de relleno y 1,39 de borde** en tema claro:
+de ser el elemento que más grita al que menos. Encaja con el resto de la app (las tarjetas
+verdes de Liga y Detalle tienen la misma presencia), pero es un salto grande y **con
+números no se decide**. Hay que verlo renderizado. Si se queda corta, dos perillas de una
+línea: devolverle la elevación, o usar `accentSoft` (naranja de marca) en lugar del verde.
+
+**Aviso de verificación.** El arreglo de la pantalla 3 le dio a esta su estado vacío nuevo
+(título, icono vectorial y botón *Publicar plato*), pero **solo se ve con el ranking
+entero vacío**, cosa que no pasa con platos en la base. Verificarlo por la pestaña
+*Siguiendo*, que es el mismo componente con otra rama y se deja vacía sin esfuerzo.
+
+**Verificaciones que pasan:** `assembleDebug`, `check_strings.py`, `check_args.py`,
+`find_unused.py`, `check_theme_colors.py`, `check_contrast.py` (0 críticos).
+
+### Pantalla 4 · Inicio · Siguiendo — 2026-12-08
+
+**Lo que esta captura demuestra sin tocar nada.** El icono del estado vacío sale **azul**
+en una app naranja: es el emoji 👥, y el color no lo elige nadie, lo decide el móvil. Es
+la prueba visual de por qué el cambio de la pantalla 3 (emoji → vector tintado con
+`orangeStrong`) hacía falta. El botón *Descubrir foodies* ya salía con texto negro sobre
+naranja, así que esa rama estaba bien de antes.
+
+**8. El carrusel afirmaba algo que la app no sabe.** El cuarto mensaje era *"¡Nuevos
+platos añadidos cerca de ti!"* — una cadena fija de una lista que rota cada 4 segundos. No
+comprueba nada: ni que haya platos nuevos, ni que estén cerca, ni **dónde está el
+usuario**. Con ~15 usuarios es falso casi todos los días.
+
+Y produce una contradicción dentro de la misma pantalla: en *Cerca* sin ciudad, el usuario
+lee *"¡Nuevos platos añadidos cerca de ti!"* tres centímetros encima de *"Nos falta tu
+ciudad"*. La app presume de saber dónde estás justo encima del mensaje que dice que no.
+
+De los cuatro mensajes era el único que fallaba: *"El ranking se actualiza con cada voto"*
+es cierto siempre, *"Vota N platos hoy…"* es una invitación y *"¿Hay un récord en tu
+ciudad hoy?"* es una **pregunta**. Hay precedente en el mismo fichero: el quinto mensaje
+ya se cambió en su día porque *"Prometía un badge que no existe"*.
+
+Ahora va como pregunta, con ciudad si la hay: *"¿Qué se come bien en Madrid?"* y si no
+*"¿Qué se come bien cerca de ti?"*. Una pregunta no puede ser falsa.
+
+**Dos trampas que se vieron al revisar la propuesta, antes de aplicarla:**
+
+1. **Condicionar el mensaje a `nearbyPlates` era incorrecto.** Esa lista solo se carga al
+   entrar en la pestaña *Cerca* (`DiscoverViewModel.setTab`, línea 124), así que en *Top*
+   y en *Siguiendo* está vacía siempre y la condición habría escondido la variante buena
+   casi todo el rato. Se condiciona a `userCity`, que sí se carga en la carga principal.
+2. **La lista mantiene sus cuatro mensajes en los dos casos.** Lo que cambia es el texto
+   del cuarto, no el tamaño. Si pudiera encoger, `tickerMessages[tickerIdx]` se saldría
+   del índice entre recomposiciones: habría sido meter un crash para arreglar una frase.
+
+**Verificaciones que pasan:** `assembleDebug`, `check_strings.py` (616/615 claves),
+`check_args.py`, `find_unused.py`, `check_theme_colors.py`, `check_contrast.py`
+(0 críticos).
+
+**Planteado y aparcado:** el bloque vacío queda en la mitad superior con hueco de sobra
+debajo, igual que en la 3. Centrarlo dentro de un `LazyColumn` obliga a trucos con
+`fillParentMaxHeight` que valen menos que el problema.
+
+---
+
+## Lote de verificación en el banco de pruebas — 2026-12-08
+
+Emulador `FoodRanker_Test` con la geometría del Redmi (`wm size 720x1640`,
+`wm density 320`, overlay `navbar.threebutton`), castellano por app, APK de depuración
+recién hecho. Capturas en el directorio de trabajo de la sesión, prefijo `v`.
+
+### Lo que se confirma que funciona
+
+| cambio | resultado |
+|---|---|
+| Contador adaptativo (pantalla 2) | ✅ pone **"5d 1h"**, no "5d 07:08:48" |
+| Carrusel sin la afirmación falsa (4) | ✅ **"¿Qué se come bien cerca de ti?"** |
+| Título del plato a dos líneas (2) | ✅ se lee *"Nachos con jalapeños, salsa de guacamole, verduras, ca…"* en vez de cortarse en *"salsa de g…"* |
+| Velo del degradado (2) | ✅ las **dos** líneas se leen sobre la foto |
+| Subtítulo reordenado (2) | ✅ la ciudad va antes que los votos |
+| Tarjeta de misión en verde (2) | ✅ **la duda queda resuelta: funciona.** No desaparece, el borde la define, y la jerarquía mejora — ahora lo que más llama son las fotos de los platos, que es lo correcto en una app de comida. No hace falta tocar la elevación ni pasar a `accentSoft` |
+| Estado vacío con `EmptyStateCentered` (3 y 4) | ✅ icono vectorial naranja en vez del 📍 y el 👥 **azul**, título en negrita y botón en los dos casos |
+| **F2 · hoja de editar perfil** | ✅ se abre expandida y el botón de guardar se ve entero. **Y con el teclado abierto el contenido sube y el botón queda pulsable**, que era lo imposible antes |
+
+### Dos fallos NUEVOS que solo aparecen al verlo
+
+**9. (pantalla 2) El nombre de la app se partía en dos al 130% de texto.** Salía
+*"FoodRanke"* encima de *"r"*. La cabecera lleva el logo (32dp) y tres botones de icono
+(48dp cada uno), así que a la marca le quedan ~142dp de los 360 del móvil: a 20sp cabe
+justa y al 130% pasa de ~125dp a ~163dp. Arreglado con `autoSize` (`StepBased`, de 14 a
+20sp) y `maxLines = 1`: crece con el sistema mientras quepa y solo entonces encoge.
+Descartado truncar con ellipsis (deja la marca en *"FoodRanke…"*) y clavar el tamaño en
+dp (le quita al usuario el ajuste de accesibilidad). **Verificado: ya cabe en una línea.**
+
+**10. (pantalla 23 · Splash) La versión salía partida por la barra de navegación.** El
+`v1.13` del pie tenía `.padding(bottom = 36.dp)` y nada más: con `enableEdgeToEdge()` la
+pantalla se dibuja por debajo de la barra, que con tres botones ocupa 48dp. **Pasaba
+también al 100% de texto**, no solo al 130%, así que llevaba roto en todos los móviles
+con barra de tres botones. Es el mismo vicio que F2 en otra forma: un número inventado en
+lugar del inset real — justo lo que ya avisaba el comentario de `ProfileScreen:1872`.
+Arreglado con `navigationBarsPadding()`, que **aquí sí funciona**: lo de que no sirva es
+cosa de `ModalBottomSheet`. **Verificado: `v1.13` se lee entero.**
+
+### El resto a 130%
+
+Las tarjetas de plato, la tarjeta de misión y los dos estados vacíos **aguantan** el texto
+al 130% sin cortarse ni desbordar.
+
+### Lo que falta del lote
+
+Las pantallas **1 (Entrada)**, **22 (Onboarding)** y **24 (Aceptar términos)** necesitan
+cerrar sesión, y para volver a entrar hace falta la contraseña del revisor, que no está en
+el repo. Pendiente de hacerlo con Sergio delante.
+
+**Verificaciones que pasan tras los dos arreglos nuevos:** `assembleDebug`,
+`check_strings.py`, `check_args.py`, `find_unused.py`, `check_theme_colors.py`,
+`check_contrast.py` (0 críticos).
+
+## Lote de verificación, segunda parte (sesión cerrada) — 2026-12-08
+
+### Pantalla 1 · Entrada — ✅ verificada, todo correcto
+
+Los seis cambios se ven: degradado terminando en `#CC4414` (no en el naranja de marca),
+**logotipo oficial de Google** multicolor en vez de la letra azul, *Entrar con correo*
+como `OutlinedButton` con borde blanco, enlaces legales en blanco sólido y legibles, y el
+tagline partiendo solo. Las tres pastillas (*Global · Valorar · Compartir*) no se truncan.
+
+**Al 130% entra entera**, sin cortes. El botón de Google pasa a dos líneas pero **caben
+dentro**: el `heightIn(min = 56.dp)` del 22 de noviembre está haciendo su trabajo, y el
+comentario del código ya documentaba este caso exacto. No es un fallo.
+
+*(Una prueba a densidad 560 mostró todo desbordado, pero 720px a 560dpi son 206dp de
+ancho: un móvil que no existe. **No cuenta como hallazgo.**)*
+
+### Pantalla 22 · Onboarding — capturada por primera vez, y trae cuatro cosas
+
+No se arregla aún: toca revisarla en su turno. Lo observado:
+
+1. **El permiso de notificaciones salta nada más abrir**, encima de la primera página,
+   antes de que el usuario sepa qué es la app. Pedirlo en contexto es lo recomendado y lo
+   que mejora la aceptación.
+2. **Los botones son naranja de marca sobre blanco: 2,84.** *Siguiente →* y *¡Empezar a
+   descubrir! 🚀* usan `contentColor = OrangePrimary` (`OnboardingScreen.kt:117`). Es el
+   mismo fallo que F7/F9, sin aplicar aquí. Con `orangeStrong` sería **4,77**.
+3. **La página 1 termina el degradado en `OrangePrimary`** (`gradientEnd`, línea 43) y
+   encima va *Saltar* en blanco: **2,84**. Las otras dos páginas ya usan tonos más
+   oscuros (`#2D7AAF` → 4,65 y `#BF3D10` → 5,40), así que **la página 1 es la única mala**
+   — exactamente el F7 que se arregló en `AuthScreen` y que aquí quedó sin tocar.
+4. **Los tres títulos llevan `\n` forzado** (`onb_1_title`, `onb_2_title`,
+   `onb_3_title`). En el banco, *"Descubre los mejores"* no cabe en una línea y se
+   re-parte: sale **"Descubre los / mejores / platos del mundo"**, con una palabra suelta
+   en medio. Mismo vicio que el `auth_tagline` que ya se quitó en la pantalla 1.
+
+**Comprobado y DESCARTADO:** el texto promete *"Desbloquea badges exclusivos"* y parecía
+otra promesa sin respaldo, como la del carrusel. **No lo es:** los badges existen y los
+concede el servidor (`functions/src/index.ts:621`, y `league_winner` en la 2256).
+
+### Pantalla 24 · Aceptar términos — no alcanzable sin entrar
+
+Tras el onboarding se va directo a la Entrada. Esa pantalla aparece después de
+identificarse, así que queda para cuando se vuelva a entrar.
+
+### Estado del banco
+
+La app quedó con los datos locales borrados (`pm clear`, necesario para ver el
+onboarding), en castellano, texto al 100%, con el correo `foodrankerreview2@gmail.com`
+escrito y el foco en el campo de contraseña.
+
+### Pantalla 24 · por qué sigue sin captura, y cómo conseguirla el día que haga falta
+
+Al volver a entrar con `foodrankerreview2@gmail.com` la app **no pasa** por esta pantalla:
+`TerminosViewModel.debeAceptar()` lee el campo de versión de términos del documento del
+usuario en Firestore, y esa cuenta ya los tiene aceptados.
+
+Las tres formas de forzarla y por qué se descartan hoy:
+
+- **Borrarle el campo a la cuenta del revisor.** Es reversible y se auto-repara (al
+  aceptar, la app lo reescribe), pero toca **producción** y justo la cuenta que Google usa
+  para revisar la app. No se hace por una captura.
+- **Dar de alta una cuenta nueva.** Crea un usuario real en Firestore y ensucia el
+  recuento — ya hay una nota en el HANDOFF avisando de excluir `foodrankerreview2` al
+  contar. Un segundo caso así no compensa.
+- **Esperar.** El día que se suba la versión de los términos, la pantalla sale sola para
+  todo el mundo y se captura sin tocar nada. Es la vía limpia.
+
+Mientras tanto, se revisa **leyendo el código**, que ya se sabe que tiene al menos una
+cosa buena: `AceptarTerminosScreen.kt:85` es de los pocos sitios de la app que **sí**
+aplica `navigationBarsPadding()`.
+
+### Confirmación extra al volver a entrar
+
+El subtítulo de la tarjeta de plato, con la sesión iniciada, sale como
+*"Acapulco Gastro Burgers · **Alcázar de San Juan** · 1 v…"*: con el reorden cabe la
+ciudad **entera** y hasta empieza el recuento. Antes del cambio se cortaba en
+*"Alcázar de …"*. El reorden rinde mejor de lo previsto.
+
+### Cierre del banco
+
+Emulador apagado. La cuenta del revisor queda **exactamente como estaba**: se cerró
+sesión, se borraron los datos locales y se volvió a entrar, sin guardar ningún cambio de
+perfil ni votar nada.

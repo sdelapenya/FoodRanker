@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -103,6 +104,15 @@ fun SplashScreen(
             fontSize = 12.sp,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                // Con `enableEdgeToEdge()` la pantalla se dibuja por debajo de la barra de
+                // navegacion, y un 36.dp a secas es un numero inventado: la barra de tres
+                // botones ocupa 48dp, asi que la version quedaba PARTIDA por la mitad
+                // debajo de ella. Visto en el banco de pruebas el 2026-12-08, y pasaba
+                // igual al 100% de texto, no solo al 130%.
+                //
+                // Aqui `navigationBarsPadding()` si funciona: lo de que no sirva es cosa
+                // de `ModalBottomSheet`, que consume ese inset (ver F2 y EmailAuthSheet).
+                .navigationBarsPadding()
                 .padding(bottom = 36.dp)
         )
     }

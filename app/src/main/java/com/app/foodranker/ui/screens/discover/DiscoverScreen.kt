@@ -7,6 +7,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,6 +20,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.LocationOff
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material3.*
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -31,7 +37,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,6 +47,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import com.app.foodranker.ui.components.EmptyStateCentered
 import com.app.foodranker.R
 import com.app.foodranker.data.model.Plate
 import com.app.foodranker.data.model.categoryType
@@ -74,44 +80,6 @@ fun DiscoverScreen(
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val isOnline by viewModel.isOnline.collectAsState()
-
-    // Countdown to ranking reset (next Monday)
-    var remainingMs by remember { mutableLongStateOf(LeagueViewModel.millisUntilNextMonday()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(1000L)
-            remainingMs = LeagueViewModel.millisUntilNextMonday()
-        }
-    }
-    val totalSecs = remainingMs / 1_000L
-    val days    = totalSecs / 86_400L
-    val hours   = (totalSecs % 86_400L) / 3_600L
-    val minutes = (totalSecs % 3_600L) / 60L
-    val seconds = totalSecs % 60L
-    val countdownText = if (days > 0L)
-        "${days}d %02d:%02d:%02d".format(hours, minutes, seconds)
-    else
-        "%02d:%02d:%02d".format(hours, minutes, seconds)
-
-    // Rotating ticker
-    // Los textos se leen FUERA del remember: su lambda no es componible y ahí no se puede
-    // resolver un recurso. Van como claves para que la lista se rehaga si cambia el idioma.
-    val tickerRanking = stringResource(R.string.ranking_updates_live)
-    val tickerVotar = pluralStringResource(R.plurals.mission_cta, uiState.dailyMissionGoal, uiState.dailyMissionGoal)
-    // Prometía un badge que no existe (ver LeagueScreen). Se sustituye por algo cierto.
-    val tickerLiga = stringResource(R.string.league_resets_monday)
-    val tickerRecord = stringResource(R.string.ticker_city_record)
-    val tickerCerca = stringResource(R.string.ticker_new_nearby)
-    val tickerMessages = remember(tickerRanking, tickerVotar, tickerLiga, tickerRecord, tickerCerca) {
-        listOf(tickerRanking, tickerVotar, tickerLiga, tickerRecord, tickerCerca)
-    }
-    var tickerIdx by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(4000L)
-            tickerIdx = (tickerIdx + 1) % tickerMessages.size
-        }
-    }
 
     // Snackbars
     LaunchedEffect(uiState.reportFeedback) {
@@ -231,9 +199,9 @@ fun DiscoverScreen(
                 // Countdown + ticker
                 item(key = "countdown") {
                     CountdownTickerRow(
-                        countdownText  = countdownText,
-                        tickerMessage  = tickerMessages[tickerIdx],
-                        voteStreak     = uiState.voteStreak
+                        missionGoal = uiState.dailyMissionGoal,
+                        voteStreak  = uiState.voteStreak,
+                        userCity    = uiState.userCity
                     )
                 }
 
@@ -247,10 +215,11 @@ fun DiscoverScreen(
                             ) { CircularProgressIndicator(color = OrangePrimary) }
                         } else {
                             RankingEmptyState(
-                                tab           = uiState.selectedTab,
-                                onExplore     = onNavigateToExplore,
+                                tab            = uiState.selectedTab,
+                                userCity       = uiState.userCity,
+                                onAddPlate     = onNavigateToAddPlate,
                                 onExploreUsers = onNavigateToExploreUsers,
-                                userCity      = uiState.userCity
+                                onSetCity      = { onNavigateToProfile(currentUserId) }
                             )
                         }
                     }
@@ -337,10 +306,21 @@ private fun RankingTopBar(
                     }
                 }
                 Spacer(Modifier.width(10.dp))
+                // `autoSize` y no un 20.sp a secas: la cabecera lleva el logo (32dp) y tres
+                // botones de icono (48dp cada uno), asi que a la marca le quedan ~142dp de
+                // los 360 del movil. A 20sp cabe justa; con el texto del sistema al 130%
+                // pasa de ~125dp a ~163dp y se partia en dos lineas -- "FoodRanke" encima
+                // de "r". Visto en el banco de pruebas el 2026-12-08.
+                //
+                // Encoger es mejor que las dos alternativas: `maxLines = 1` con ellipsis
+                // deja la marca como "FoodRanke...", y clavar el tamano en dp para que no
+                // escale le quita al usuario el ajuste de accesibilidad. Asi crece con el
+                // sistema mientras quepa y solo entonces baja, nunca de 14sp.
                 Text(
                     "FoodRanker",
                     fontWeight = FontWeight.Black,
-                    fontSize = 20.sp,
+                    maxLines = 1,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 20.sp),
                     color = FoodTheme.colors.textPrimary,
                     modifier = Modifier.weight(1f)
                 )
@@ -496,8 +476,18 @@ private fun MissionCard(progress: Int, goal: Int, streak: Int = 0) {
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 6.dp),
         shape  = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF1A2419)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        // Era un `Color(0xFF1A2419)` clavado a mano y, al no pasar por el tema, IDENTICO
+        // en claro y en oscuro. En claro daba 15,20 contra el fondo (la tarjeta mas
+        // llamativa de la pantalla, por encima de los platos); en oscuro, 1,21: dejaba de
+        // existir como tarjeta y quedaba el texto flotando sobre el fondo negro.
+        // `check_theme_colors.py` no lo veia porque solo busca colores del tema CLARO
+        // clavados, y este era oscuro.
+        //
+        // Los tokens verdes ya resuelven las dos cosas y son el patron de la casa: los
+        // usan LeagueScreen (dos veces), VenuePicker y PlateDetailScreen. En oscuro lo que
+        // dibuja la tarjeta es el BORDE (2,13 contra el fondo), no el relleno.
+        colors = CardDefaults.cardColors(containerColor = FoodTheme.colors.successSoft),
+        border = BorderStroke(1.dp, FoodTheme.colors.successSoftBorder)
     ) {
         Row(
             modifier = Modifier
@@ -513,7 +503,9 @@ private fun MissionCard(progress: Int, goal: Int, streak: Int = 0) {
                 ) {
                     Text(
                         stringResource(R.string.mission_title),
-                        color = Color.White,
+                        // 11,26 en claro y 12,48 en oscuro. El blanco de antes solo valia
+                        // porque el fondo era negro en los dos temas.
+                        color = FoodTheme.colors.onSuccessSoft,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp
                     )
@@ -538,7 +530,8 @@ private fun MissionCard(progress: Int, goal: Int, streak: Int = 0) {
                 }
                 Text(
                     stringResource(R.string.mission_progress, progress, goal, goal * 5),
-                    color = Color.White.copy(alpha = 0.70f),
+                    // 5,15 en claro y 8,12 en oscuro, a 12sp (pide 4,5).
+                    color = FoodTheme.colors.onSuccessSoftMuted,
                     fontSize = 12.sp
                 )
             }
@@ -548,13 +541,16 @@ private fun MissionCard(progress: Int, goal: Int, streak: Int = 0) {
                 CircularProgressIndicator(
                     progress = { fraction },
                     modifier  = Modifier.size(40.dp),
-                    color     = Color(0xFF4CAF50),
-                    trackColor = Color.White.copy(alpha = 0.15f),
+                    // El verde iba clavado tambien (0xFF4CAF50) y la pista era blanco al
+                    // 15%, que sobre el relleno claro no se habria visto. `successStrong`
+                    // da 4,83 en claro y 8,23 en oscuro sobre el nuevo relleno.
+                    color     = FoodTheme.colors.successStrong,
+                    trackColor = FoodTheme.colors.successSoftBorder,
                     strokeWidth = 4.dp
                 )
                 Text(
                     "$progress/$goal",
-                    color = Color.White,
+                    color = FoodTheme.colors.onSuccessSoft,
                     fontWeight = FontWeight.Bold,
                     fontSize = 11.sp
                 )
@@ -563,10 +559,104 @@ private fun MissionCard(progress: Int, goal: Int, streak: Int = 0) {
     }
 }
 
+// ── Reloj de la liga ────────────────────────────────────────────
+
+/**
+ * Lo que queda para el reinicio de la liga, con su reloj dentro.
+ *
+ * Es un composable propio y no un String calculado por quien lo pinta: así el latido
+ * invalida SOLO este nodo de texto. Si el valor se leyera en el cuerpo de la fila, cada
+ * tic volvería a componer también el AnimatedContent del carrusel y la pastilla de racha.
+ */
+@Composable
+private fun LeagueCountdownText() {
+    var remainingMs by remember { mutableLongStateOf(LeagueViewModel.millisUntilNextMonday()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            // Latido adaptativo. Con más de una hora por delante no se enseñan segundos,
+            // así que despertar cada segundo era repintar 59 veces lo mismo. Al cruzar la
+            // hora se paga un último sueño largo (como mucho se entra en la cuenta fina
+            // con 59 min y pico, no con 60 justos) y de ahí en adelante va a 1 Hz.
+            delay(if (remainingMs > 3_600_000L) 60_000L else 1_000L)
+            remainingMs = LeagueViewModel.millisUntilNextMonday()
+        }
+    }
+    val totalSecs = (remainingMs / 1_000L).coerceAtLeast(0L)
+    val days    = (totalSecs / 86_400L).toInt()
+    val hours   = ((totalSecs % 86_400L) / 3_600L).toInt()
+    val minutes = ((totalSecs % 3_600L) / 60L).toInt()
+    val seconds = (totalSecs % 60L).toInt()
+    // Antes ponía "5d 07:08:48": segundos que nadie mira a cinco días vista, y lo único
+    // que obligaba a latir cada segundo. Ahora cada tramo enseña solo lo que se mueve.
+    val countdownText = when {
+        days > 0  -> stringResource(R.string.countdown_days_hours, days, hours)
+        hours > 0 -> stringResource(R.string.countdown_hours_mins, hours, minutes)
+        else      -> stringResource(R.string.countdown_mins_secs, minutes, seconds)
+    }
+    // `orangeStrong`, no `OrangePrimary`: a 12sp en negrita esto es texto normal para
+    // WCAG (lo "grande" empieza en 14sp negrita), y el naranja de marca sobre el fondo
+    // claro se queda en 2,84 de los 4,5 que pide. Con el token sube a 4,91 en claro y
+    // 8,03 en oscuro, y sigue siendo naranja.
+    Text(
+        countdownText,
+        color = FoodTheme.colors.orangeStrong,
+        fontWeight = FontWeight.Bold,
+        fontSize = 12.sp
+    )
+}
+
 // ── Countdown + ticker ────────────────────────────────────────────────────────
 
 @Composable
-private fun CountdownTickerRow(countdownText: String, tickerMessage: String, voteStreak: Int = 0) {
+private fun CountdownTickerRow(missionGoal: Int, voteStreak: Int = 0, userCity: String = "") {
+    // El carrusel y el reloj viven AQUÍ, no en el cuerpo de DiscoverScreen.
+    //
+    // Antes `remainingMs` se leía arriba (`val totalSecs = remainingMs / 1_000L`), y en
+    // Compose leer un estado en el cuerpo de un composable invalida ese ámbito ENTERO:
+    // cada segundo se volvían a ejecutar el Scaffold y el lambda de contenido del
+    // LazyColumn de toda la pantalla. Las tarjetas se saltaban por tener los mismos
+    // parámetros, pero el trabajo inútil era una vez por segundo mientras Inicio
+    // estuviera abierto. Bajando el estado al hijo solo se invalida lo que cambia.
+    //
+    // De paso, al vivir dentro de un item del LazyColumn, los dos temporizadores se
+    // cancelan solos cuando la fila se sale de pantalla al bajar por el ranking.
+
+    // Los textos se leen FUERA del remember: su lambda no es componible y ahí no se puede
+    // resolver un recurso. Van como claves para que la lista se rehaga si cambia el idioma.
+    val tickerRanking = stringResource(R.string.ranking_updates_live)
+    val tickerVotar = pluralStringResource(R.plurals.mission_cta, missionGoal, missionGoal)
+    val tickerRecord = stringResource(R.string.ticker_city_record)
+    // Decía "¡Nuevos platos añadidos cerca de ti!": una AFIRMACIÓN que la app no
+    // comprueba. No sabe si hay platos nuevos, ni si están cerca, ni dónde estás — y en
+    // la pestaña Cerca sin ciudad se leía tres centímetros encima de "Nos falta tu
+    // ciudad". Ahora es una pregunta, como `ticker_city_record`: una pregunta no miente.
+    //
+    // Se condiciona a `userCity` y NO a `nearbyPlates`, que era lo primero que se pensó:
+    // esa lista solo se carga al entrar en la pestaña Cerca (`DiscoverViewModel.setTab`),
+    // así que en Top y en Siguiendo está vacía siempre y la condición habría escondido la
+    // variante buena casi todo el rato. `userCity` sí se carga en la carga principal.
+    //
+    // La lista mantiene sus CUATRO mensajes en los dos casos: lo que cambia es el texto
+    // del cuarto, no el tamaño. Si la lista pudiera encoger, `tickerMessages[tickerIdx]`
+    // se saldría del índice entre recomposiciones.
+    val tickerCerca = if (userCity.isNotEmpty())
+        stringResource(R.string.ticker_nearby_city, userCity)
+    else
+        stringResource(R.string.ticker_nearby_anywhere)
+    // Había un quinto mensaje, `league_resets_monday` ("La liga semanal reinicia cada
+    // lunes"), que decía lo mismo que el contador que tiene justo al lado: una de cada
+    // cinco rotaciones repetía la línea de arriba. Fuera el mensaje y fuera la cadena.
+    val tickerMessages = remember(tickerRanking, tickerVotar, tickerRecord, tickerCerca) {
+        listOf(tickerRanking, tickerVotar, tickerRecord, tickerCerca)
+    }
+    var tickerIdx by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(4000L)
+            tickerIdx = (tickerIdx + 1) % tickerMessages.size
+        }
+    }
+    val tickerMessage = tickerMessages[tickerIdx]
     Surface(color = FoodTheme.colors.surface) {
         Column(
             modifier = Modifier
@@ -578,14 +668,10 @@ private fun CountdownTickerRow(countdownText: String, tickerMessage: String, vot
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                // Decía "Reset semanal del ranking", pero el ranking no se reinicia nunca: lo
-                // que vuelve a empezar cada lunes es la liga, como dice la línea de abajo.
+                // Decía "Reset semanal del ranking", pero el ranking no se reinicia nunca:
+                // lo que vuelve a empezar cada lunes es la liga.
                 Text(stringResource(R.string.league_ends_in), color = FoodTheme.colors.textSecondary, fontSize = 12.sp)
-                // `orangeStrong`, no `OrangePrimary`: a 12sp en negrita esto es texto
-                // normal para WCAG (lo "grande" empieza en 14sp negrita), y el naranja de
-                // marca sobre el fondo claro se queda en 2,84 de los 4,5 que pide. Con el
-                // token sube a 4,91 en claro y 8,03 en oscuro, y sigue siendo naranja.
-                Text(countdownText, color = FoodTheme.colors.orangeStrong, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                LeagueCountdownText()
                 if (voteStreak >= 2) {
                     Spacer(Modifier.weight(1f))
                     Surface(
@@ -680,12 +766,16 @@ private fun RankedPlateCard(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
+                        // Paradas explícitas, no repartidas a tercios. Con el título a dos
+                        // líneas el texto sube unos 20dp y ahí el velo repartido solo daba
+                        // ~0,14 de negro: la segunda línea quedaba sobre la foto desnuda.
+                        // Subiendo la parada transparente al 28% el oscurecido arranca
+                        // antes y las DOS líneas tienen más velo que antes la única,
+                        // mientras el centro de la foto se ve más limpio que con el 33%.
                         Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Black.copy(alpha = 0.30f),
-                                Color.Transparent,
-                                Color.Black.copy(alpha = 0.78f)
-                            )
+                            0.00f to Color.Black.copy(alpha = 0.30f),
+                            0.28f to Color.Transparent,
+                            1.00f to Color.Black.copy(alpha = 0.80f)
                         )
                     )
             )
@@ -728,20 +818,32 @@ private fun RankedPlateCard(
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
+                // Dos líneas, no una: es el dato principal de la tarjeta y era el que se
+                // cortaba ("Nachos con jalapeños, salsa de g..."). La tarjeta mide 190dp
+                // fijos y este bloque está anclado abajo, así que la segunda línea crece
+                // hacia dentro de la foto sin desbordar nada.
                 Text(
                     plate.name,
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 // El recurso se lee fuera: buildString no es componible.
                 val gapRecord = stringResource(R.string.gap_to_record, "%.1f")
+                // Orden: sitio primero, recuento despues. Esto va a `maxLines = 1`, asi
+                // que lo que no quepa se pierde por la derecha -- y con el orden anterior
+                // (`local · N votos · ciudad`) la primera en caerse era la CIUDAD, que es
+                // justo el dato que dice si el plato te pilla cerca. El recuento de votos
+                // es el mas prescindible de los tres, asi que se va al final.
+                //
+                // `votesLabel()` se anade siempre y sin separador delante: es el ancla que
+                // garantiza que ningun " · " se quede colgando cuando falten local o ciudad.
                 val subtitle = buildString {
                     if (plate.restaurantName.isNotEmpty()) append("${plate.restaurantName} · ")
+                    if (!plate.city.isNullOrEmpty()) append("${plate.city} · ")
                     append(plate.totalRatings.votesLabel())
-                    if (!plate.city.isNullOrEmpty()) append(" · ${plate.city}")
                     if (gapToTop != null && gapToTop < 1.5) {
                         append(" · " + gapRecord.format(gapToTop))
                     }
@@ -760,43 +862,62 @@ private fun RankedPlateCard(
 
 // ── Empty state ───────────────────────────────────────────────────────────────
 
+// ── Estado vacio del ranking ────────────────────────────────────────
+
+/**
+ * Pintaba un emoji a 52sp y un parrafo, y SOLO la pestana "Siguiendo" ofrecia un boton:
+ * las otras tres pedian una accion ("publica una comida real con foto", "configura tu
+ * ciudad en tu perfil") y no daban forma ninguna de hacerla. El parametro `onExplore` se
+ * pasaba desde arriba y no se usaba dentro: el cable de un boton que alguien quito.
+ *
+ * Ahora usa `EmptyStateCentered`, que es el componente de estado vacio del resto de la
+ * app -- Explorar, Que pido aqui y Perfil lo usan en nueve sitios y este era el unico que
+ * iba por libre. Con el llegan hechos el boton bien pintado (`onOrange` sobre naranja,
+ * 7,41), un icono vectorial en lugar de un emoji que cada movil dibuja a su manera, y un
+ * titulo en negrita: antes el "titulo" era la primera linea de la cadena, separada del
+ * resto con un \n a mano.
+ *
+ * Las cuatro ramas tienen salida. La de "Cerca sin ciudad" lleva al perfil, donde el
+ * lapiz de la barra superior abre la hoja con el campo de ciudad.
+ */
 @Composable
-private fun RankingEmptyState(tab: Int, onExplore: () -> Unit, onExploreUsers: () -> Unit = {}, userCity: String = "") {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 32.dp, vertical = 64.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text(
-            when (tab) { 1 -> "📍"; 2 -> "👥"; else -> "🍽️" },
-            fontSize = 52.sp
+private fun RankingEmptyState(
+    tab: Int,
+    userCity: String,
+    onAddPlate: () -> Unit,
+    onExploreUsers: () -> Unit,
+    onSetCity: () -> Unit
+) {
+    when {
+        // Cerca sin ciudad en el perfil: el unico caso cuya salida no es publicar.
+        tab == 1 && userCity.isEmpty() -> EmptyStateCentered(
+            title       = stringResource(R.string.empty_nearby_no_city_title),
+            message     = stringResource(R.string.empty_nearby_no_city_msg),
+            icon        = Icons.Outlined.LocationOff,
+            actionLabel = stringResource(R.string.empty_set_city_cta),
+            onAction    = onSetCity
         )
-        Text(
-            when {
-                tab == 1 && userCity.isEmpty() ->
-                    stringResource(R.string.empty_nearby_no_city)
-                tab == 1 ->
-                    stringResource(R.string.empty_nearby_city, userCity)
-                tab == 2 -> stringResource(R.string.empty_following_hint)
-                else -> stringResource(R.string.empty_ranking)
-            },
-            color = FoodTheme.colors.textSecondary,
-            fontSize = 15.sp,
-            textAlign = TextAlign.Center
+        tab == 1 -> EmptyStateCentered(
+            title       = stringResource(R.string.empty_nearby_city_title, userCity),
+            message     = stringResource(R.string.empty_nearby_city_msg),
+            icon        = Icons.Outlined.LocationOn,
+            actionLabel = stringResource(R.string.add_title),
+            onAction    = onAddPlate
         )
-        if (tab == 2) {
-            Button(
-                onClick = onExploreUsers,
-                colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary),
-                shape  = RoundedCornerShape(14.dp)
-            ) {
-                Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.explore_users), fontWeight = FontWeight.Bold)
-            }
-        }
+        tab == 2 -> EmptyStateCentered(
+            title       = stringResource(R.string.empty_following_title),
+            message     = stringResource(R.string.empty_following_msg),
+            icon        = Icons.Outlined.Group,
+            actionLabel = stringResource(R.string.explore_users),
+            onAction    = onExploreUsers
+        )
+        else -> EmptyStateCentered(
+            title       = stringResource(R.string.empty_ranking_title),
+            message     = stringResource(R.string.empty_ranking_msg),
+            icon        = Icons.Outlined.Restaurant,
+            actionLabel = stringResource(R.string.add_title),
+            onAction    = onAddPlate
+        )
     }
 }
 

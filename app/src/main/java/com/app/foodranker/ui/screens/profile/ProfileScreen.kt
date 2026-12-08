@@ -22,6 +22,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.AlertDialog
@@ -1407,87 +1408,115 @@ private fun EditProfileSheet(
 
     val websiteValid = website.isBlank() || isValidWebsite(website)
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+    // Receta de "hoja que cabe", copiada de `EmailAuthSheet`, donde se aprendio
+    // rompiendola dos veces (v24 y v25). Aqui no se habia aplicado nunca: es el fallo F2
+    // de la revision de UI, y en `25_editar_perfil.png` se ve que del boton naranja de
+    // guardar solo asoma el borde superior, por debajo de la barra de navegacion.
+    //
+    // Son tres cosas, y la primera es la que de verdad rompia:
+    //
+    // 1. Sin `skipPartiallyExpanded` la hoja se abre a MEDIA PANTALLA. Este formulario
+    //    son tres campos mas el boton y no cabe en esa mitad: lo que sobra queda fuera de
+    //    la parte visible y SOLO se alcanza arrastrando la hoja hacia arriba, cosa que
+    //    nadie adivina.
+    // 2. `ModalBottomSheet` CONSUME los insets de la barra de navegacion, asi que dentro
+    //    de su contenido `navigationBarsPadding()` no anade nada. Hay que leer el inset
+    //    crudo con `asPaddingValues()`, que ese consumo no toca.
+    // 3. Ese hueco va FUERA del `verticalScroll`. Metido dentro se convierte en espacio al
+    //    final del contenido desplazable, la hoja se sigue extendiendo hasta el fondo y el
+    //    ultimo elemento cae igual bajo la barra.
+    //
+    // El teclado lo lleva `imePadding` DENTRO del scroll: ese inset no esta consumido, y
+    // asi el contenido se puede desplazar por encima del teclado. Sin el, al tocar
+    // "Ciudad" el teclado tapa justo el boton de guardar.
+    val huecoBarra = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val estadoHoja = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = estadoHoja) {
+        Box(modifier = Modifier.padding(bottom = huecoBarra)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .imePadding()
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Icon(Icons.Default.Edit, contentDescription = null, tint = OrangePrimary, modifier = Modifier.size(26.dp))
-                Text(stringResource(R.string.prof_edit), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = FoodTheme.colors.textPrimary)
-            }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(Icons.Default.Edit, contentDescription = null, tint = OrangePrimary, modifier = Modifier.size(26.dp))
+                    Text(stringResource(R.string.prof_edit), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = FoodTheme.colors.textPrimary)
+                }
 
-            OutlinedTextField(
-                value = bio,
-                onValueChange = { if (it.length <= com.app.foodranker.utils.InputLimits.BIO) bio = it },
-                label = { Text(stringResource(R.string.prof_bio_label)) },
-                placeholder = { Text(stringResource(R.string.prof_bio_hint)) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = false,
-                maxLines = 3,
-                shape = MaterialTheme.shapes.small,
-                supportingText = { Text("${bio.length}/${com.app.foodranker.utils.InputLimits.BIO}", color = FoodTheme.colors.textSecondary) },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = OrangePrimary,
-                    focusedLabelColor = OrangePrimary
+                OutlinedTextField(
+                    value = bio,
+                    onValueChange = { if (it.length <= com.app.foodranker.utils.InputLimits.BIO) bio = it },
+                    label = { Text(stringResource(R.string.prof_bio_label)) },
+                    placeholder = { Text(stringResource(R.string.prof_bio_hint)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = false,
+                    maxLines = 3,
+                    shape = MaterialTheme.shapes.small,
+                    supportingText = { Text("${bio.length}/${com.app.foodranker.utils.InputLimits.BIO}", color = FoodTheme.colors.textSecondary) },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = OrangePrimary,
+                        focusedLabelColor = OrangePrimary
+                    )
                 )
-            )
 
-            OutlinedTextField(
-                value = city,
-                onValueChange = { if (it.length <= com.app.foodranker.utils.InputLimits.CITY) city = it },
-                label = { Text(stringResource(R.string.prof_city)) },
-                placeholder = { Text(stringResource(R.string.prof_city_hint)) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                shape = MaterialTheme.shapes.small,
-                leadingIcon = {
-                    Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = FoodTheme.colors.textSecondary)
-                },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = OrangePrimary,
-                    focusedLabelColor = OrangePrimary
+                OutlinedTextField(
+                    value = city,
+                    onValueChange = { if (it.length <= com.app.foodranker.utils.InputLimits.CITY) city = it },
+                    label = { Text(stringResource(R.string.prof_city)) },
+                    placeholder = { Text(stringResource(R.string.prof_city_hint)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.small,
+                    leadingIcon = {
+                        Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = FoodTheme.colors.textSecondary)
+                    },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = OrangePrimary,
+                        focusedLabelColor = OrangePrimary
+                    )
                 )
-            )
 
-            OutlinedTextField(
-                value = website,
-                onValueChange = { if (it.length <= com.app.foodranker.utils.InputLimits.WEBSITE) website = it },
-                label = { Text(stringResource(R.string.prof_web)) },
-                placeholder = { Text(stringResource(R.string.prof_web_hint)) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                isError = !websiteValid,
-                supportingText = if (!websiteValid) {
-                    { Text(stringResource(R.string.prof_web_invalid), color = ErrorRed, fontSize = 11.sp) }
-                } else null,
-                shape = MaterialTheme.shapes.small,
-                leadingIcon = {
-                    Icon(Icons.Outlined.Link, contentDescription = null, tint = FoodTheme.colors.textSecondary)
-                },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = OrangePrimary,
-                    focusedLabelColor = OrangePrimary
+                OutlinedTextField(
+                    value = website,
+                    onValueChange = { if (it.length <= com.app.foodranker.utils.InputLimits.WEBSITE) website = it },
+                    label = { Text(stringResource(R.string.prof_web)) },
+                    placeholder = { Text(stringResource(R.string.prof_web_hint)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    isError = !websiteValid,
+                    supportingText = if (!websiteValid) {
+                        { Text(stringResource(R.string.prof_web_invalid), color = ErrorRed, fontSize = 11.sp) }
+                    } else null,
+                    shape = MaterialTheme.shapes.small,
+                    leadingIcon = {
+                        Icon(Icons.Outlined.Link, contentDescription = null, tint = FoodTheme.colors.textSecondary)
+                    },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = OrangePrimary,
+                        focusedLabelColor = OrangePrimary
+                    )
                 )
-            )
 
-            Button(
-                onClick = { onSave(bio, city, website) },
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                enabled = !isSaving && websiteValid,
-                shape = MaterialTheme.shapes.medium,
-                colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary)
-            ) {
-                if (isSaving) {
-                    CircularProgressIndicator(modifier = Modifier.size(22.dp), color = FoodTheme.colors.onOrange)
-                } else {
-                    Text(stringResource(R.string.prof_save_changes), fontWeight = FontWeight.Bold, color = FoodTheme.colors.onOrange)
+                Button(
+                    onClick = { onSave(bio, city, website) },
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    enabled = !isSaving && websiteValid,
+                    shape = MaterialTheme.shapes.medium,
+                    colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary)
+                ) {
+                    if (isSaving) {
+                        CircularProgressIndicator(modifier = Modifier.size(22.dp), color = FoodTheme.colors.onOrange)
+                    } else {
+                        Text(stringResource(R.string.prof_save_changes), fontWeight = FontWeight.Bold, color = FoodTheme.colors.onOrange)
+                    }
                 }
             }
         }
