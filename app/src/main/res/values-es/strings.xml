@@ -28,7 +28,7 @@
     <string name="onb_start">¡Empezar a descubrir! 🚀</string>
 
     <!-- Inicio de sesión -->
-    <string name="auth_tagline">Descubre los mejores platos del mundo,\nvalorados por foodies como tú</string>
+    <string name="auth_tagline">Descubre los mejores platos del mundo, valorados por foodies como tú</string>
     <string name="auth_continue_google">Continuar con Google</string>
     <string name="auth_error_google">No se pudo iniciar sesión con Google. Inténtalo de nuevo.</string>
     <string name="auth_feature_global">Global</string>

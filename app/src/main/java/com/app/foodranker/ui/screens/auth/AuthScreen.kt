@@ -1,11 +1,16 @@
 package com.app.foodranker.ui.screens.auth
 
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.app.foodranker.R
 import android.app.Activity
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -81,8 +86,30 @@ fun AuthScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(
+                // ⚠️ EL ÚLTIMO TONO NO ES `OrangePrimary`, Y NO ES UN DESCUIDO.
+                //
+                // Lo era, y hacía ilegible todo el texto blanco de la mitad de abajo:
+                // **sobre `OrangePrimary` (#FF6B35) ni el blanco sólido pasa de 2,84:1**,
+                // por debajo incluso del 3:1 de texto grande. No es un problema de
+                // opacidad —subirla tiene un techo—, es que ese naranja es demasiado
+                // claro para llevar texto blanco encima.
+                //
+                // #CC4414 es el naranja más vivo que aguanta el 4,5:1 de texto normal
+                // (4,77:1), y con él todas las posiciones pasan con margen:
+                //
+                //   subtítulo          #B83B0F   5,72:1
+                //   pastillas          #C13E11   5,30:1
+                //   "entrar con correo" #C64112   5,04:1
+                //   enlaces legales    #C84213   4,95:1
+                //   borde inferior     #CC4414   4,77:1
+                //
+                // ⚠️ **`OrangePrimary` NO se toca.** Es el color de marca de toda la app
+                // y en el resto de sitios lleva texto NEGRO encima (la pastilla de nota,
+                // el botón de subir), donde el contraste es correcto. Cambiar el token
+                // global para arreglar una pantalla rompería las demás. El tono oscuro
+                // vive solo aquí, que es el único sitio con blanco sobre naranja.
                 Brush.verticalGradient(
-                    listOf(Color(0xFF1A0A00), Color(0xFFBF3D10), OrangePrimary)
+                    listOf(Color(0xFF1A0A00), Color(0xFFBF3D10), Color(0xFFCC4414))
                 )
             ),
         contentAlignment = Alignment.Center
@@ -107,9 +134,16 @@ fun AuthScreen(
                 .background(Color.White.copy(alpha = 0.03f), CircleShape)
         )
 
+        // `verticalScroll` como red de seguridad. La columna va centrada en un `Box` sin
+        // scroll, así que si el contenido no cabe se recorta por arriba y por abajo en
+        // silencio: se perderían a la vez el botón de entrar y los enlaces legales. A
+        // 720x1640 y densidad 320 sobran unos 120dp, pero con el texto del sistema en
+        // grande ese margen se come solo. Con scroll, en el caso normal no cambia nada.
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(horizontal = 32.dp)
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 32.dp, vertical = 24.dp)
         ) {
             // Marca principal
             AnimatedVisibility(
@@ -138,7 +172,9 @@ fun AuthScreen(
                 Text(
                     text = stringResource(R.string.auth_tagline),
                     fontSize = 15.sp,
-                    color = Color.White.copy(alpha = 0.80f),
+                    // 0,80 -> 0,95. Con el degradado ya oscurecido (ver la nota del
+                    // `Brush`), a esta altura el fondo es #B83B0F y el 95% da 5,4:1.
+                    color = Color.White.copy(alpha = 0.95f),
                     textAlign = TextAlign.Center,
                     lineHeight = 22.sp
                 )
@@ -208,7 +244,20 @@ fun AuthScreen(
                     if (isLoading) {
                         CircularProgressIndicator(modifier = Modifier.size(24.dp), color = OrangePrimary, strokeWidth = 2.dp)
                     } else {
-                        Text("G", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4285F4))
+                        // ⚠️ Era `Text("G", color = Color(0xFF4285F4))`: **la letra G de la
+                        // tipografia de la app teñida de azul**, no el logotipo. Las
+                        // directrices de *Sign in with Google* exigen el logotipo oficial
+                        // de cuatro colores, y una imitacion es de las cosas por las que
+                        // Google puede marcar la ficha.
+                        //
+                        // `Image` y no `Icon`: `Icon` aplica tinte por defecto y dejaria
+                        // la G monocroma, que es incumplir otra vez. Ver el comentario del
+                        // propio drawable.
+                        Image(
+                            painter = painterResource(R.drawable.ic_google_g),
+                            contentDescription = null, // decorativo: el texto de al lado ya dice "Google"
+                            modifier = Modifier.size(20.dp)
+                        )
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(stringResource(R.string.auth_continue_google), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     }
@@ -232,18 +281,41 @@ fun AuthScreen(
                 visible = visible,
                 enter = fadeIn(tween(800, delayMillis = 750))
             ) {
-                TextButton(
+                // ⚠️ Era un `TextButton` pelado: texto blanco al 85%, sin borde ni fondo,
+                // centrado justo debajo del botón blanco macizo de Google. No parecía
+                // pulsable, parecía el pie de ese botón.
+                //
+                // Importa más de lo que aparenta: **es el único camino que no pasa por
+                // Google**. Lo usa el revisor de Play (una cuenta de Google no sirve, su
+                // motor de riesgo tumbó tres seguidas) y lo necesita quien no tenga cuenta
+                // de Google. Que fuese el menos visible lo ponía difícil justo a quien
+                // menos alternativa tiene.
+                //
+                // `heightIn` y no `height`, por lo mismo que el botón de Google: con el
+                // texto del sistema al 130% la etiqueta crece y una altura fija la
+                // recortaría.
+                OutlinedButton(
                     onClick = {
                         errorMessage = null
                         viewModel.clearPasswordResetNotice()
                         mostrarHojaCorreo = true
                     },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp),
+                    shape = MaterialTheme.shapes.medium,
+                    border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.70f)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        // Fijo, igual que el de Google: esta pantalla no sigue el tema, su
+                        // fondo es el degradado naranja en claro y en oscuro.
+                        contentColor = Color.White
+                    ),
                     enabled = authState !is AuthState.Loading
                 ) {
                     Text(
                         stringResource(R.string.auth_email_option),
-                        fontSize = 14.sp,
-                        color = Color.White.copy(alpha = 0.85f)
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
@@ -254,13 +326,32 @@ fun AuthScreen(
                 visible = visible,
                 enter = fadeIn(tween(800, delayMillis = 800))
             ) {
+                // ⚠️ CONTRASTE: estaban en blanco al 55% a 12sp, y son los dos enlaces
+                // que mira Play. Sobre el degradado viejo daban **1,98:1**, por debajo
+                // incluso del 3:1 de texto grande.
+                //
+                // Subir la opacidad sola no bastaba —al 80% se quedaba en 2,71:1, y con
+                // blanco sólido en 3,42:1, porque el naranja de abajo tenía un techo de
+                // 2,84:1—, así que se arregló **la causa**: el último tono del degradado
+                // (ver la nota del `Brush` arriba). Con el fondo ya oscurecido, blanco
+                // sólido a 13sp aquí da **4,95:1**.
                 Row(horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
                     TextButton(onClick = onNavigateToTerms, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                        Text(stringResource(R.string.auth_terms), fontSize = 12.sp, color = Color.White.copy(alpha = 0.55f))
+                        Text(
+                            stringResource(R.string.auth_terms),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White
+                        )
                     }
-                    Text("·", fontSize = 12.sp, color = Color.White.copy(alpha = 0.4f), modifier = Modifier.align(Alignment.CenterVertically))
+                    Text("·", fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.align(Alignment.CenterVertically))
                     TextButton(onClick = onNavigateToPrivacy, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                        Text(stringResource(R.string.auth_privacy), fontSize = 12.sp, color = Color.White.copy(alpha = 0.55f))
+                        Text(
+                            stringResource(R.string.auth_privacy),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White
+                        )
                     }
                 }
             }
