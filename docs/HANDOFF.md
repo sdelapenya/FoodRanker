@@ -236,6 +236,44 @@ control "se retiró sin llegar a usarse" (la razón real era otra: el despliegue
 ejecutó). Ahora declara los dos, así el control se descubre por una vía que **no depende
 de la entrada de Search Console**, que es justo lo que está en duda.
 
+#### ⏭️ MAÑANA, LO PRIMERO: pedir indexación de la PORTADA
+
+El 8 de diciembre el botón devolvió **"Cuota superada — has superado tu cuota diaria"**:
+*Solicitar indexación* tiene un límite por propiedad y por día, y entre las pruebas en
+tiempo real y las peticiones se agotó.
+
+**La acción pendiente, y es una sola:** *Inspección de URLs* →
+`https://foodranker.web.app/` → **SOLICITAR INDEXACIÓN**. No un plato: **la portada**. Es
+la que tiene los 60 enlaces, así que una petición abre las 60 páginas.
+
+Señal de que ha funcionado: el *Último rastreo* de la portada deja de ser **29 nov 2026,
+16:51:13**.
+
+#### El sitemap no falla por el fichero — descartado a fondo
+
+Comprobado el 8 de diciembre, y no por el código de estado:
+
+```
+sin BOM · XML valido · namespace sitemaps.org/0.9 correcto · 61 <loc>
+todas dentro del dominio · sin caracteres fuera de ASCII imprimible
+Content-Type: application/xml · Content-Length: 9626 · 0 redirecciones
+con User-Agent de Googlebot: HTTP 200 en 0,12 s
+```
+
+⚠️ **Y el control recién creado falla EXACTAMENTE igual que el viejo**, a los minutos de
+enviarlo. Eso mata la hipótesis de la entrada atascada: si lo estuviera, una entrada nueva
+se habría leído.
+
+**Lo que queda en pie es una sola explicación que une las dos cosas** —el sitemap que no
+se lee y la portada que no se re-rastrea desde el 29 de noviembre—: **Googlebot apenas
+visita este sitio**. Es un dominio `.web.app` nuevo, sin enlaces externos que lo apunten,
+y el presupuesto de rastreo que recibe es mínimo.
+
+**Dónde se comprueba:** Search Console → *Ajustes* → **Estadísticas de rastreo**. Si las
+solicitudes por día son casi cero, está confirmado, y entonces el problema de fondo no es
+técnico sino de autoridad: no hay ninguna página que Google rastree a menudo apuntando
+aquí. Pendiente de mirar.
+
 #### El reparto de la v30: sin llegar a nadie todavía
 
 24 horas después de entrar en producción, **cero aceptaciones nuevas** de los términos
