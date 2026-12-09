@@ -1,6 +1,7 @@
 package com.app.foodranker.ui.screens.explore
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -261,9 +262,18 @@ fun ExploreScreen(
                     ),
                     fontSize = 14.sp, color = FoodTheme.colors.textSecondary
                 )
+                // ⚠️ Esto iba en naranja, alineado a la derecha y nombrando un criterio
+                // de orden: lee como control. Y era un Text pelado -- el unico sitio
+                // tocable era el icono de la barra. Ahora abre el mismo menu. El padding
+                // no es decorativo: ensancha el area de toque, que con 12sp se queda muy
+                // por debajo de los 48dp.
                 Text(
                     text = stringResource(uiState.sortBy.label),
-                    fontSize = 12.sp, color = FoodTheme.colors.orangeStrong, fontWeight = FontWeight.Medium
+                    fontSize = 12.sp, color = FoodTheme.colors.orangeStrong, fontWeight = FontWeight.Medium,
+                    modifier = Modifier
+                        .clip(MaterialTheme.shapes.small)
+                        .clickable { showSortMenu = true }
+                        .padding(horizontal = 8.dp, vertical = 10.dp)
                 )
             }
 
@@ -374,6 +384,9 @@ private fun ExploreGridCard(plate: com.app.foodranker.data.model.Plate, onClick:
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().aspectRatio(0.75f),
         shape = MaterialTheme.shapes.medium,
+        // Era el unico Card de la app sin containerColor. Solo se ve el instante que
+        // tarda en cargar la foto, pero sin esto heredaba el gris de Material.
+        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = FoodTheme.colors.surface),
         elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -403,12 +416,24 @@ private fun ExploreGridCard(plate: com.app.foodranker.data.model.Plate, onClick:
             // Gradiente + info
             Box(
                 modifier = Modifier.fillMaxSize()
+                    // ⚠️ Dos cosas iban mal en este degradado.
+                    //
+                    // 1. `startY = 100f` son PIXELES, no dp: donde empieza a oscurecer
+                    //    dependia de la densidad de la pantalla. A 320 arranca al 24% de
+                    //    la tarjeta; a 440 arrancaria mas arriba y se comeria mas foto.
+                    //    Mismo fallo que ya se arreglo en la tarjeta de Inicio, aqui se
+                    //    habia quedado. Con paradas fraccionarias da igual la densidad.
+                    //
+                    // 2. Solo llegaba a 0,75 en el borde de abajo, asi que el NOMBRE del
+                    //    plato caia donde la opacidad ronda 0,50. Medido sobre una foto
+                    //    blanca --un arroz, un mantel-- eso da 3,95, por debajo del 4,5
+                    //    que pide 13sp en negrita. Ahora el bloque de texto entero queda
+                    //    entre 0,57 y 0,80: de 4,9 para arriba en el peor caso.
                     .background(
                         androidx.compose.ui.graphics.Brush.verticalGradient(
-                            listOf(
-                                androidx.compose.ui.graphics.Color.Transparent,
-                                androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.75f)
-                            ), startY = 100f
+                            0.30f to androidx.compose.ui.graphics.Color.Transparent,
+                            0.62f to androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f),
+                            1.00f to androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.85f)
                         )
                     )
             )

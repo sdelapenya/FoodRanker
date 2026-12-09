@@ -82,7 +82,26 @@ private val LightColorScheme = lightColorScheme(
     surface          = SurfaceWhite,
     onBackground     = TextPrimary,
     onSurface        = TextPrimary,
-    error            = ErrorRed
+    error            = ErrorRed,
+    // ⚠️ F14 — LA FAMILIA surfaceContainer* NO SE PODIA DEJAR SIN PONER.
+    //
+    // `surface` y `background` no le valen a todo: desde Material3 1.2, `ModalBottomSheet`
+    // saca su fondo de `surfaceContainerLow` y `DropdownMenu` de `surfaceContainer`. Como
+    // aqui no se daba ninguno de los dos, Material generaba los suyos, y los suyos son el
+    // MORADO de referencia. Medido en el pixel sobre el banco:
+    //
+    //     fondo del menu de orden      0xF3EDF7   (deberia ser blanco)
+    //     fondo de "Editar perfil"     0xF7F2FA   (deberia ser blanco)
+    //
+    // Las 8 hojas inferiores de la app y el menu de orden llevaban toda la vida saliendo
+    // en lila dentro de una app blanca y naranja. Es sutil, y por eso nadie lo vio.
+    surfaceContainerLowest  = SurfaceWhite,
+    surfaceContainerLow     = SurfaceWhite,   // hojas inferiores
+    surfaceContainer        = SurfaceWhite,   // menus desplegables
+    surfaceContainerHigh    = BackgroundLight,
+    surfaceContainerHighest = SurfaceMuted,
+    surfaceBright           = SurfaceWhite,
+    surfaceDim              = SurfaceMuted
 )
 
 private val DarkColorScheme = darkColorScheme(
@@ -96,7 +115,15 @@ private val DarkColorScheme = darkColorScheme(
     onSurface        = TextPrimaryDark,
     error            = ErrorRed,
     surfaceVariant   = SurfaceMutedDark,
-    outline          = DividerDark
+    outline          = DividerDark,
+    // Misma escalera que en claro: ver el comentario de F14 ahi arriba.
+    surfaceContainerLowest  = BackgroundDark,
+    surfaceContainerLow     = SurfaceDark,     // hojas inferiores
+    surfaceContainer        = SurfaceDark,     // menus desplegables
+    surfaceContainerHigh    = SurfaceMutedDark,
+    surfaceContainerHighest = SurfaceMutedDark,
+    surfaceBright           = SurfaceMutedDark,
+    surfaceDim              = BackgroundDark
 )
 
 // ── Tema principal ────────────────────────────────────────────────────────

@@ -21,7 +21,7 @@ Estado: `⬜ pendiente` · `🔍 en revisión` · `✅ cerrada`
 | 4 | Inicio · Siguiendo | `12_inicio_siguiendo.png` | ✅ **verificado en el banco** |
 | 5 | Explorar · Platos (`ExploreScreen`) | `14_explorar.png` | ✅ **arreglada** |
 | 6 | Explorar · Personas | recapturada 2026-12-09 | ✅ **arreglada** (queda F13) |
-| 7 | Explorar · cuadrícula y orden | `38`, `39` | ⬜ |
+| 7 | Explorar · cuadrícula y orden | recapturada 2026-12-09 | ✅ **arreglada** |
 | 8 | Detalle de plato (`PlateDetailScreen`) | `32`, `29`, `30` | ⬜ |
 | 9 | Publicar plato (`AddPlateScreen`) | `26`, `27` | ⬜ |
 | 10 | Qué pido aquí (`NearbyDishesScreen`) | `16`, `17` | ⬜ |
@@ -294,6 +294,54 @@ datos de producción, no una pasada de pantalla. No existe hoy ningún campo de 
 ⚠️ Lo que **no** es: el `endAt(q + "")` **sí** lleva el ``. Son los bytes
 `EF A3 BF`, y como es un carácter de uso privado no se imprime ni en `grep` ni en una
 salida de terminal. Estuve a punto de dar por roto algo que estaba bien.
+
+### ✅ F14 · Las hojas inferiores y los menús salían en el lila de Material — RESUELTO 2026-12-09
+**Toda la app** — `Theme.kt:72` y `:88`
+
+Encontrado al revisar el menú de orden de la pantalla 7, pero no es de esa pantalla: es
+global. **Medido en el píxel sobre el banco, no de memoria:**
+
+| | color real | debería ser |
+|---|---|---|
+| fondo del menú de orden | **`#F3EDF7`** | `#FFFFFF` |
+| fondo de la hoja "Editar perfil" | **`#F7F2FA`** | `#FFFFFF` |
+
+`lightColorScheme(...)` fijaba `primary`, `background`, `surface`, `onSurface`… pero
+**nunca la familia `surfaceContainer*`**. Y desde Material3 1.2, `ModalBottomSheet` saca su
+fondo de `surfaceContainerLow` y `DropdownMenu` de `surfaceContainer`. Sin valor propio,
+Material genera los suyos, y los suyos son el **morado de referencia**.
+
+Así que **las 8 hojas inferiores de la app** (las de F12) y el menú de orden llevaban
+desde siempre saliendo en lila dentro de una app blanca y naranja. Es sutil — por eso
+nadie lo había visto — pero una vez lo ves no se va.
+
+**Arreglo**: la escalera completa en los dos esquemas, apoyada en los tokens que ya
+existían.
+
+| | claro | oscuro |
+|---|---|---|
+| `surfaceContainerLowest` | `SurfaceWhite` | `BackgroundDark` |
+| `surfaceContainerLow` — **hojas** | `SurfaceWhite` | `SurfaceDark` |
+| `surfaceContainer` — **menús** | `SurfaceWhite` | `SurfaceDark` |
+| `surfaceContainerHigh` | `BackgroundLight` | `SurfaceMutedDark` |
+| `surfaceContainerHighest` | `SurfaceMuted` | `SurfaceMutedDark` |
+| `surfaceBright` / `surfaceDim` | `SurfaceWhite` / `SurfaceMuted` | `SurfaceMutedDark` / `BackgroundDark` |
+
+⚠️ **La barra inferior no se ve afectada**: `DiscoverScreen.kt:408` ya ponía su
+`containerColor` a mano. Comprobado antes de tocar nada.
+
+### F15 · El esquema CLARO no pone `surfaceVariant` ni `outline`, el oscuro sí
+**Toda la app** — `Theme.kt:72`
+
+Encontrado mientras se arreglaba F14 y **deliberadamente no tocado ahí**. El esquema
+oscuro pone los dos (`SurfaceMutedDark`, `DividerDark`) y el claro ninguno, así que en
+claro siguen valiendo los de Material: `surfaceVariant` `#E7E0EC` y `outline` `#79747E`,
+los dos morados. Es la misma clase de fallo que F14.
+
+No se mete dentro de F14 porque **afecta a componentes distintos y no se puede predecir
+dónde sale** (bordes de campos de texto que no fijen el suyo, pistas de barras de
+progreso…). Merece su propia pasada con su verificación. La asimetría entre los dos
+esquemas es, casi seguro, un descuido.
 
 ## Decisiones tomadas
 
@@ -773,6 +821,76 @@ normal no abre nada sola.
 - La letra de reserva del avatar (`textSecondary` sobre `divider`) da **3,90** en claro y
   **4,80** en oscuro, con umbral 3,0 porque va a 18sp en negrita. Pasa. Y en la práctica
   casi nunca se ve: los usuarios sin foto propia traen un avatar generado por URL.
+
+### Pantalla 7 · Explorar · cuadrícula y orden — 2026-12-09
+
+Tres cosas propias, más **F14**, que salió de aquí pero es de toda la app.
+
+#### 1. "Mejor puntuación" parecía un botón y no lo era
+
+En naranja, alineada a la derecha y nombrando un criterio de orden: lee como control.
+Pero era un `Text` pelado, y el único sitio tocable estaba en la barra de arriba. Ahora
+abre el mismo menú. El `padding` que lleva no es decorativo: ensancha el área de toque,
+que con 12sp se queda muy por debajo de los 48dp.
+
+#### 2. El degradado de la tarjeta de cuadrícula tenía DOS fallos, no uno
+
+El que vi leyendo el código:
+
+- **`startY = 100f` son píxeles, no dp.** Dónde empieza a oscurecer dependía de la
+  densidad: a 320 arranca al 24% de la tarjeta, a 440 arrancaría más arriba y se comería
+  más foto. Es el mismo fallo que ya se arregló en la tarjeta de Inicio con paradas
+  fraccionarias; aquí se había quedado sin hacer.
+
+Y el que solo apareció **al medirlo**, y que iba a dejar pasar:
+
+- **Solo llegaba a 0,75 en el borde de abajo**, así que el **nombre del plato** cae donde
+  la opacidad ronda 0,50. Sobre una foto clara — un arroz, un mantel blanco — eso da
+  **3,95**, por debajo del 4,5 que pide 13sp en negrita.
+
+| opacidad del degradado | blanco puro sobre foto blanca |
+|---|---|
+| 0,40 | 2,85 |
+| 0,50 | **3,95** ← ahí caia el nombre |
+| 0,55 | 4,74 |
+| 0,60 | 5,74 |
+
+Paradas nuevas: `0,30 → transparente`, `0,62 → negro 0,55`, `1,00 → negro 0,85`. Con eso
+el bloque de texto entero queda entre 0,57 y 0,80, o sea de **4,9 para arriba** en el peor
+caso.
+
+⚠️ **Casi me lo salto.** Mi propuesta inicial era cambiar solo la dependencia de la
+densidad y dejar el alfa como estaba, y lo justifiqué con un "la ciudad se ve un poco
+floja" sin número. Al medirlo resultó que **la ciudad estaba bien** (6,66 en el peor
+caso, porque cae donde el degradado ya es oscuro) **y el que fallaba era el nombre**. La
+intuición apuntaba al sitio equivocado.
+
+#### 3. `ExploreGridCard` era el único `Card` de la app sin `containerColor`
+
+Solo se ve el instante que tarda en cargar la foto, pero heredaba el gris de Material.
+
+#### Verificado en el banco — 720x1640, densidad 320, tres botones
+
+**F14, medido en el píxel antes y después:**
+
+| | antes | después |
+|---|---|---|
+| menú de orden (claro) | `#F3EDF7` | **`#FFFFFF`** |
+| hoja "Editar perfil" (claro) | `#F7F2FA` | **`#FFFFFF`** |
+| hoja "Entrar con correo" (oscuro) | — | **`#1C1C1E`** = `SurfaceDark`, no el `#211F26` de Material |
+
+Y la pantalla 7: la etiqueta "Mejor puntuación" **abre el menú** al tocarla, y el
+degradado de la cuadrícula se nota — los nombres de los platos caen ahora sobre banda
+oscura de verdad.
+
+#### Lo que se miró y NO era un fallo
+
+- **El orden no coincide con la nota que se ve, y está bien.** "Mejor puntuación" ordena
+  por `rankingScore` mientras la tarjeta muestra `averageScore`. Iba a darlo por bug hasta
+  leer `Plate.kt:45-53`: es una **media bayesiana**, deliberada y documentada, para que un
+  10,0 con un voto no encabece nada. No se toca.
+- Las etiquetas del menú ("Mejor puntuación" / "Más valorados") se parecen, pero se
+  distinguen, y en inglés más aún ("Highest rated" / "Most rated"). No se toca copia.
 
 ## Lote de verificación en el banco de pruebas — 2026-12-08
 
