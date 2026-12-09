@@ -94,8 +94,20 @@ fun AddPlateScreen(
     val hasData = plateName.isNotEmpty() || imageUri != null || viewModel.formVenue != null
     var showDiscardDialog by remember { mutableStateOf(false) }
 
-    BackHandler(enabled = currentStep == 1 && hasData) {
-        showDiscardDialog = true
+    // ⚠️ Esto estaba en `currentStep == 1 && hasData`, asi que EN EL PASO 2 NO EXISTIA.
+    //
+    // Reproducido en el banco: con la foto puesta y el nombre escrito, un gesto de atras
+    // en el paso 2 se llevaba por delante foto, local, las tres notas, el precio y el
+    // comentario, sin preguntar; al volver a entrar, el formulario estaba vacio. Y la
+    // flecha de la barra SI hacia lo correcto en ese mismo paso (volver al paso 1), de
+    // modo que el mismo gesto hacia dos cosas distintas segun el paso -- y la destructiva
+    // era justo la que no avisaba.
+    //
+    // La asimetria estaba del reves: protegia el caso barato (un nombre a medio escribir)
+    // y dejaba sin red el caro. Ahora el atras del sistema hace exactamente lo mismo que
+    // la flecha, que es lo unico que el usuario puede dar por hecho.
+    BackHandler(enabled = currentStep > 1 || hasData) {
+        if (currentStep > 1) viewModel.formCurrentStep-- else showDiscardDialog = true
     }
 
     if (showDiscardDialog) {
@@ -103,14 +115,18 @@ fun AddPlateScreen(
             onDismissRequest = { showDiscardDialog = false },
             title = { Text(stringResource(R.string.add_discard_title), fontWeight = FontWeight.Bold) },
             text  = { Text(stringResource(R.string.add_discard_body)) },
+            // F16: un TextButton sin color usa `primary`, o sea el naranja de marca, y como
+            // LETRA se queda en 2,69 sobre el fondo del dialogo. Y "Descartar" iba en
+            // `colorScheme.error` (0xFFEF4444), que da 3,57 en claro y 3,70 en oscuro: los
+            // dos botones del dialogo que borra el trabajo eran los dos ilegibles.
             confirmButton = {
                 TextButton(onClick = { showDiscardDialog = false; onNavigateBack() }) {
-                    Text(stringResource(R.string.add_discard), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.add_discard), color = FoodTheme.colors.errorStrong, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDiscardDialog = false }) {
-                    Text(stringResource(R.string.add_keep_editing))
+                    Text(stringResource(R.string.add_keep_editing), color = FoodTheme.colors.orangeStrong)
                 }
             }
         )
@@ -354,9 +370,13 @@ fun AddPlateScreen(
                                         onClick = { viewModel.formWouldOrderAgain = value },
                                         modifier = Modifier.weight(1f).height(48.dp),
                                         shape = RoundedCornerShape(14.dp),
+                                        // Era `Color.White` sobre el naranja: 2,84. No es un
+                                        // juicio de 0,16, es una incoherencia -- TODOS los
+                                        // demas botones de esta pantalla ya usaban `onOrange`
+                                        // (negro, 7,41) y este se quedo descolgado.
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = if (selected) OrangePrimary else Color.Transparent,
-                                            contentColor = if (selected) Color.White else FoodTheme.colors.textSecondary
+                                            contentColor = if (selected) FoodTheme.colors.onOrange else FoodTheme.colors.textSecondary
                                         ),
                                         border = if (selected) null
                                                  else androidx.compose.foundation.BorderStroke(1.dp, FoodTheme.colors.textSecondary.copy(alpha = 0.4f))
@@ -469,7 +489,9 @@ fun AddPlateScreen(
                         if (state is AddPlateState.Error) {
                             Text(
                                 text = (state as AddPlateState.Error).message,
-                                color = ErrorRed,
+                                // `ErrorRed` es el rojo de `colorScheme.error` y vale de
+                                // fondo, pero como letra da 3,76 sobre blanco.
+                                color = FoodTheme.colors.errorStrong,
                                 fontSize = 13.sp
                             )
                         } else if (!isValid) {
@@ -575,9 +597,14 @@ private fun PhotoPickerSection(
         exit = slideOutVertically(tween(200)) { -20 } + fadeOut(tween(200))
     ) {
         if (imageValidationError != null) {
+            // Esta tarjeta estaba escrita a pelo en claro (0xFFFFEDED con 0xFFB00020) y no
+            // cambiaba con el tema: visto en el banco, en modo OSCURO era un bloque casi
+            // blanco, lo unico claro de una pantalla negra. Los valores claros se conservan
+            // tal cual dentro de `errorSoft`/`onErrorSoft`; lo que faltaba era la pareja
+            // oscura. Ver Color.kt.
             Card(
                 shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFFFFEDED))
+                colors = CardDefaults.cardColors(containerColor = FoodTheme.colors.errorSoft)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -588,7 +615,7 @@ private fun PhotoPickerSection(
                     Text(
                         imageValidationError,
                         fontSize = 13.sp,
-                        color = androidx.compose.ui.graphics.Color(0xFFB00020),
+                        color = FoodTheme.colors.onErrorSoft,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -641,7 +668,12 @@ fun FoodTextField(
             else onValueChange(new.take(maxLength))
         },
         label = { Text(label) },
-        placeholder = { Text(placeholder, color = FoodTheme.colors.textSecondary.copy(alpha = 0.5f)) },
+        // El `.copy(alpha = 0.5f)` que llevaba dejaba el texto de pista en #B5B8BF sobre
+        // blanco: 1,98 de contraste en claro y 2,46 en oscuro, de los 4,5 que pide un
+        // texto normal. No era un adorno apagado, es la pista que te dice que escribir.
+        // Sin el alpha sube a 4,83 y 5,86, y sigue distinguiendose de lo escrito, que va
+        // en `textPrimary` a 17,06 -- la jerarquia la daba el color, no la transparencia.
+        placeholder = { Text(placeholder, color = FoodTheme.colors.textSecondary) },
         modifier = modifier.fillMaxWidth(),
         singleLine = singleLine,
         maxLines = maxLines,
@@ -656,9 +688,13 @@ fun FoodTextField(
             }
             else -> null
         },
+        // La etiqueta flotante del campo enfocado son ~12sp SIN negrita, asi que le tocan
+        // los 4,5 enteros y el naranja de marca se queda en 2,84. Medido en el banco: el
+        // pixel de "Nombre del plato *" con el campo enfocado daba #FF6B35 clavado.
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = OrangePrimary,
-            focusedLabelColor = OrangePrimary
+            focusedBorderColor = FoodTheme.colors.orangeStrong,
+            focusedLabelColor = FoodTheme.colors.orangeStrong,
+            cursorColor = FoodTheme.colors.orangeStrong
         )
     )
 }
@@ -672,7 +708,12 @@ fun ScoreSlider(label: String, emoji: String, value: Float, onValueChange: (Floa
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("$emoji $label", fontWeight = FontWeight.Medium, color = FoodTheme.colors.textPrimary)
-            Text("${"%.1f".format(value)}", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = OrangePrimary)
+            // 18sp en negrita cuenta como texto grande, asi que el minimo son 3,0 -- y el
+            // naranja de marca se queda en 2,84. Son 0,16, pero aqui no cabe el argumento
+            // de "nadie lo lee" que si vale para la barra de progreso de 3dp de arriba:
+            // este numero ES la nota que estas poniendo, y es lo unico que te dice donde
+            // has dejado el deslizador.
+            Text("${"%.1f".format(value)}", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = FoodTheme.colors.orangeStrong)
         }
         Slider(
             value = value,

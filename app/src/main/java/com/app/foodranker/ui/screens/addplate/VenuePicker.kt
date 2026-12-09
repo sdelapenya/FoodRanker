@@ -93,7 +93,7 @@ fun VenuePicker(
         Spacer(Modifier.height(12.dp))
         when {
             isLoadingDishes -> Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = OrangePrimary)
+                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = FoodTheme.colors.orangeStrong)
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.vp_searching_dishes), fontSize = 12.sp, color = FoodTheme.colors.textSecondary)
             }
@@ -173,14 +173,14 @@ fun VenuePicker(
 
         if (isLoading) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = OrangePrimary)
+                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = FoodTheme.colors.orangeStrong)
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.vp_searching), fontSize = 12.sp, color = FoodTheme.colors.textSecondary)
             }
         }
 
         error?.let {
-            Text(it, color = ErrorRed, fontSize = 12.sp)
+            Text(it, color = FoodTheme.colors.errorStrong, fontSize = 12.sp)
         }
 
         suggestions.forEach { s ->

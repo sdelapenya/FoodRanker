@@ -52,6 +52,26 @@ val OnSuccessSoftDark       = Color(0xFFD5EEE0)
 val OnSuccessSoftMutedLight = Color(0xFF516D5E)
 val OnSuccessSoftMutedDark  = Color(0xFF9EC6B0)
 
+// El rojo de error, en las mismas tres piezas que el naranja y el verde.
+//
+// ⚠️ No existía, y por eso la tarjeta de "no hemos detectado comida en esta foto" estaba
+// escrita a pelo en claro (0xFFFFEDED con 0xFFB00020) dentro de AddPlateScreen. Visto en
+// el banco: en modo OSCURO era un bloque casi blanco, lo único claro de una pantalla
+// negra. Los valores claros se conservan tal cual —median 6,48 entre sí y estaban bien—,
+// solo les falta la pareja oscura.
+//
+// `ErrorRed` (0xFFEF4444) se queda para `colorScheme.error`, pero NO vale como letra:
+// da 3,76 sobre blanco y 3,70 sobre el fondo de los diálogos en oscuro (0xFF2C2C2E, que
+// es `surfaceContainerHigh`, no el `surface` de las tarjetas — medirlo contra el fondo
+// equivocado era lo que lo hacía parecer aprobado en oscuro). Para texto va `errorStrong`:
+// 0xFFC62828 da 5,62 sobre blanco y 0xFFFF8A8A da 7,50 sobre el oscuro.
+val ErrorSoftLight   = Color(0xFFFFEDED)
+val ErrorSoftDark    = Color(0xFF3A1E1E)
+val OnErrorSoftLight = Color(0xFFB00020)
+val OnErrorSoftDark  = Color(0xFFF3C9C4)
+val ErrorStrongLight = Color(0xFFC62828)
+val ErrorStrongDark  = Color(0xFFFF8A8A)
+
 // El verde "fuerte" de los acentos (XP ganado, el usuario actual en la liga). El de
 // modo claro no vale en oscuro: 0xFF168963 sobre fondo oscuro se queda en 3,4.
 val SuccessStrongLight = Color(0xFF117A56)

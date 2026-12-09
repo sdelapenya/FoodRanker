@@ -56,6 +56,11 @@ TOKENS = {
     "onSuccessSoft":      ("FF153B2A", "FFD5EEE0"),
     "onSuccessSoftMuted": ("FF516D5E", "FF9EC6B0"),
     "successStrong":      ("FF117A56", "FF3FD69B"),
+    # Error: el par suave de la tarjeta de aviso, y el rojo legible COMO LETRA.
+    # `ErrorRed` (el de colorScheme.error) no vale de letra: 3,76 sobre blanco.
+    "errorSoft":          ("FFFFEDED", "FF3A1E1E"),
+    "onErrorSoft":        ("FFB00020", "FFF3C9C4"),
+    "errorStrong":        ("FFC62828", "FFFF8A8A"),
     # Texto e iconos sobre el naranja de marca. Negro en los dos modos: el blanco que
     # usaba el esquema claro daba 2,84, por debajo incluso del 3,0 del texto grande.
     "onOrange":           ("FF000000", "FF000000"),
@@ -84,6 +89,8 @@ PARES_ACENTO = [
     ("onOrange", "orange"),
     ("orangeStrong", "surface"), ("orangeStrong", "background"),
     ("rankGold", "surface"), ("rankSilver", "surface"), ("rankBronze", "surface"),
+    ("onErrorSoft", "errorSoft"),
+    ("errorStrong", "surface"), ("errorStrong", "background"), ("errorStrong", "errorSoft"),
 ]
 
 AA_NORMAL, AA_GRANDE = 4.5, 3.0

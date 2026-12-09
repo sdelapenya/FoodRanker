@@ -23,7 +23,7 @@ Estado: `⬜ pendiente` · `🔍 en revisión` · `✅ cerrada`
 | 6 | Explorar · Personas | recapturada 2026-12-09 | ✅ **arreglada** (queda F13) |
 | 7 | Explorar · cuadrícula y orden | recapturada 2026-12-09 | ✅ **arreglada** |
 | 8 | Detalle de plato (`PlateDetailScreen`) | recapturada 2026-12-09 | ✅ **arreglada** |
-| 9 | Publicar plato (`AddPlateScreen`) | `26`, `27` | ⬜ |
+| 9 | Publicar plato (`AddPlateScreen`) | recapturada 2026-12-09 | ✅ **arreglada** |
 | 10 | Qué pido aquí (`NearbyDishesScreen`) | `16`, `17` | ⬜ |
 | 11 | Liga semanal (`LeagueScreen`) | `18_liga.png` | ⬜ |
 | 12 | Notificaciones (`NotificationsScreen`) | `13_notificaciones.png` | ⬜ |
@@ -364,7 +364,109 @@ dónde sale** (bordes de campos de texto que no fijen el suyo, pistas de barras 
 progreso…). Merece su propia pasada con su verificación. La asimetría entre los dos
 esquemas es, casi seguro, un descuido.
 
+### F16 · Un `TextButton` sin color explicito se pinta a 2,69
+**Toda la app** — 28 sitios en 8 ficheros, ~18 sin color
+
+`TextButton` toma su `contentColor` de `colorScheme.primary`, que es el naranja de marca.
+Como LETRA sobre el fondo de un diálogo (`#F8F9FA`) eso da **2,69** de los 4,5 que pide un
+texto normal. No es un caso de 0,16: se queda a la mitad.
+
+Encontrado en la pantalla 9, en el diálogo de descartar, donde se juntaba con que
+"Descartar" iba en `colorScheme.error` (3,57 en claro y **3,70 en oscuro**, medido contra
+`surfaceContainerHigh` `#2C2C2E`, que es el fondo real de un `AlertDialog` — medirlo contra
+el `surface` de las tarjetas era lo que lo hacía parecer aprobado en oscuro). Los dos
+botones del diálogo que borra tu trabajo eran los dos ilegibles. Los dos de esa pantalla
+ya están arreglados.
+
+**No se arregla de golpe a propósito.** Los 16 restantes viven en siete pantallas que
+todavía no se han revisado, y tocarlas a ciegas es justo lo que esta revisión intenta
+evitar. Caen según lleguemos a cada una, igual que F9.
+
+Ficheros con `TextButton`: `AuthScreen`, `EmailAuthSheet`, `OnboardingScreen`,
+`PlateDetailScreen`, `AceptarTerminosScreen`, `BloqueadosScreen`, `ProfileScreen`.
+
 ## Decisiones tomadas
+
+### Pantalla 9 · Publicar plato — 2026-12-09
+
+**Lo primero: la deuda anotada de F9 en esta pantalla ya no existía.** La cabecera del
+selector de foto ya terminaba en `#CE4310`, con los textos blancos a 4,74 y 5,73, y con el
+comentario que lo explica dentro del propio código. Se arregló en una sesión anterior y
+la lista de pendientes no se enteró. Van tres veces esta semana: **la lista de pendientes
+no es fuente de verdad, el código sí.**
+
+**Aplicado:**
+
+1. **El atrás del sistema en el paso 2 tiraba el formulario entero sin preguntar.**
+   `BackHandler` estaba en `enabled = currentStep == 1 && hasData`, así que en el paso 2
+   sencillamente no existía. Reproducido en el banco: con foto y nombre puestos, un gesto
+   de atrás en el paso 2 llevaba al ranking, y al volver a entrar el formulario estaba
+   vacío. La asimetría estaba del revés — protegía el caso barato (un nombre a medio
+   escribir) y dejaba sin red el caro (foto, local, tres notas, precio y comentario):
+
+   |                  | flecha de la barra   | atrás del sistema        |
+   |------------------|----------------------|--------------------------|
+   | Paso 1 con datos | pregunta             | pregunta                 |
+   | **Paso 2**       | vuelve al paso 1     | **borraba todo, callado** |
+
+   Ahora el atrás hace exactamente lo mismo que la flecha. Verificado en el banco: el
+   formulario sobrevive, con foto, nombre y descripción intactos.
+
+2. **F15 confirmado como real** (ver su ficha). Se dejó para su propio commit.
+
+3. **Contraste de la pantalla**, todo medido sobre captura, no calculado sobre el código:
+   - Etiqueta flotante del campo enfocado: `#FF6B35` sobre blanco, **2,84 de 4,5**. Son
+     ~12sp SIN negrita, no hay rebaja de texto grande que valga. → `orangeStrong`.
+     Afecta a `FoodTextField`, que también usa `PlateDetailScreen`.
+   - **`placeholder` a `alpha = 0.5f`: 1,98 en claro y 2,46 en oscuro.** Se renderizaba
+     como `#B5B8BF`. No es un adorno apagado, es la pista que te dice qué escribir. Sin el
+     alpha, 4,83 y 5,86 — y sigue distinguiéndose de lo escrito, que va en `textPrimary`
+     a 17,06. La jerarquía la daba el color, no la transparencia.
+   - Los tres "7,0" de los deslizadores, 18sp negrita: 2,84 de 3,0. → `orangeStrong`.
+     Aquí no vale el argumento de "nadie lo lee" que sí justifica el `contraste-ok` de la
+     barra de progreso de 3dp: ese número **es** la nota que estás poniendo.
+   - Botones Sí/No: `Color.White` sobre el naranja, 2,84. **No es un juicio de 0,16, es
+     una incoherencia** — todos los demás botones de la pantalla ya usaban `onOrange`
+     (negro, 7,41) y este se quedó descolgado. → `onOrange`.
+   - Los dos indicadores de carga del `VenuePicker`: 2,84 de 3,0. → `orangeStrong`.
+   - Los dos textos en `ErrorRed` (el de publicar y el del local): 3,76 sobre blanco.
+     → `errorStrong`.
+   - Los dos `TextButton` del diálogo de descartar: ver F16.
+
+4. **La tarjeta de "no hemos detectado comida" estaba escrita a pelo en claro**
+   (`0xFFFFEDED` con `0xFFB00020`) y no cambiaba con el tema. Visto en el banco: en modo
+   **oscuro era un bloque casi blanco**, lo único claro de una pantalla negra. Hacía falta
+   un trio de tokens de error que no existía:
+
+   | token         | claro     | oscuro    | para qué                               |
+   |---------------|-----------|-----------|----------------------------------------|
+   | `errorSoft`   | `#FFEDED` | `#3A1E1E` | fondo de tarjeta de aviso              |
+   | `onErrorSoft` | `#B00020` | `#F3C9C4` | su texto (10,09 entre sí)              |
+   | `errorStrong` | `#C62828` | `#FF8A8A` | rojo legible COMO LETRA (5,62 / 7,50)  |
+
+   Los valores claros se conservan tal cual: medían bien, solo les faltaba la pareja
+   oscura. `ErrorRed` se queda donde estaba, en `colorScheme.error`, porque de fondo sí
+   vale. `check_contrast.py` ya vigila los tres.
+
+**Mirado y descartado como fallo:**
+
+- El texto "Publicar plato" no lleva color explícito, pero `ButtonDefaults` lo resuelve a
+  `onPrimary`, que en los dos esquemas es negro: 7,41. No era fallo.
+- El `VenuePicker` ya estaba tratado en una pasada anterior (`accentSoft`/`successSoft`).
+- La barra de progreso de 3dp sigue a 2,84, con su `contraste-ok` y su razón escrita.
+- El pulgar y la pista activa del `Slider` siguen en el naranja de marca: ahí es un área
+  de color, no una letra, y es el uso legítimo del color de marca.
+
+**Verificado en el banco** (720x1640, densidad 320, tres botones) en claro y en oscuro,
+midiendo el píxel de cada cambio: "7,0" `C64600`, texto de "Sí" `000000` sobre `FF6B35`,
+"Descartar" `C62828`, "Seguir editando" `C64600`, tarjeta de error oscura `3A1E1E` con
+texto `F3C9C4`. El formulario de prueba se descartó al terminar: **no se publicó nada**.
+
+**Observación, no arreglada:** en oscuro "Seguir editando" (`FF8A50`) y "Descartar"
+(`FF8A8A`) comparten R y G y solo se diferencian en el azul. Se distinguen, pero menos que
+en claro. Si alguna vez molesta, lo suyo es dejar la opción segura en un color neutro para
+que el rojo cante solo.
+
 
 ### Pantalla 1 · Entrada — 2026-12-08
 
