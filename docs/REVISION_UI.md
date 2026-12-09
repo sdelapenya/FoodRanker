@@ -351,39 +351,49 @@ existían.
 ⚠️ **La barra inferior no se ve afectada**: `DiscoverScreen.kt:408` ya ponía su
 `containerColor` a mano. Comprobado antes de tocar nada.
 
-### F15 · El esquema CLARO no pone `surfaceVariant` ni `outline`, el oscuro sí
-**Toda la app** — `Theme.kt:72`
+### F15 · ✅ RESUELTO 2026-12-09 — el lila de Material, otra vez, por otros cuatro tokens
+**Toda la app** — `Theme.kt`
 
-Encontrado mientras se arreglaba F14 y **deliberadamente no tocado ahí**. El esquema
-oscuro pone los dos (`SurfaceMutedDark`, `DividerDark`) y el claro ninguno, así que en
-claro siguen valiendo los de Material: `surfaceVariant` `#E7E0EC` y `outline` `#79747E`,
-los dos morados. Es la misma clase de fallo que F14.
+Encontrado mientras se arreglaba F14 y dejado abierto a propósito. **Confirmado como real
+el 9 de diciembre midiendo el píxel en la pantalla de publicar**, no estaba solo sobre el
+papel:
 
-No se mete dentro de F14 porque **afecta a componentes distintos y no se puede predecir
-dónde sale** (bordes de campos de texto que no fijen el suyo, pistas de barras de
-progreso…). Merece su propia pasada con su verificación. La asimetría entre los dos
-esquemas es, casi seguro, un descuido.
+| | antes | después | lo nuestro |
+|---|---|---|---|
+| Etiqueta de campo, claro | `49454F` lila | `6B7280` | `6B7280` |
+| Borde del campo, claro | `79747E` lila | `6B7280` | — |
+| Etiqueta de campo, oscuro | `CAC4D0` lila | `9098A6` | `9098A6` |
+| Borde del campo, oscuro | `2C2C2E` (**1,22**) | `9098A6` (**5,86**) | — |
 
-### F16 · Un `TextButton` sin color explicito se pinta a 2,69
-**Toda la app** — 28 sitios en 8 ficheros, ~18 sin color
+Lo delator es que en la MISMA tarjeta convivían "Nombre del plato" en el gris morado de
+Material y "Categoría" en nuestro gris azulado. No era un problema de contraste — los dos
+de Material pasan de sobra (9,34 y 4,55) — sino de familia de color.
 
-`TextButton` toma su `contentColor` de `colorScheme.primary`, que es el naranja de marca.
-Como LETRA sobre el fondo de un diálogo (`#F8F9FA`) eso da **2,69** de los 4,5 que pide un
-texto normal. No es un caso de 0,16: se queda a la mitad.
+**Pero arrastraba algo peor que el lila.** En el esquema oscuro `outline` SÍ estaba puesto,
+a `DividerDark`: o sea, a un color de SEPARADOR. Resultado: `2C2C2E` sobre `1C1C1E`,
+**1,22 de contraste**, los campos de texto de toda la app sin borde visible en modo oscuro.
+`outline` es el borde de un control; lo que divide es `outlineVariant`, que es quien se
+queda ahora con `DividerDark`.
 
-Encontrado en la pantalla 9, en el diálogo de descartar, donde se juntaba con que
-"Descartar" iba en `colorScheme.error` (3,57 en claro y **3,70 en oscuro**, medido contra
-`surfaceContainerHigh` `#2C2C2E`, que es el fondo real de un `AlertDialog` — medirlo contra
-el `surface` de las tarjetas era lo que lo hacía parecer aprobado en oscuro). Los dos
-botones del diálogo que borra tu trabajo eran los dos ilegibles. Los dos de esa pantalla
-ya están arreglados.
+**Alcance, comprobado antes de tocar nada:** no hay ni un uso explícito de `outline`,
+`surfaceVariant` ni `onSurfaceVariant` en las pantallas, y los ocho `HorizontalDivider`
+fijan su color a mano. Lo que cambia son los bordes y etiquetas SIN FOCO de los campos de
+texto. De los 13 `OutlinedTextField` de la app, los 6 de `ProfileScreen` y los de
+`ExploreScreen`, `PlateDetailScreen` y `AddPlateScreen` fijan solo sus colores CON foco,
+así que también les llega.
 
-**No se arregla de golpe a propósito.** Los 16 restantes viven en siete pantallas que
-todavía no se han revisado, y tocarlas a ciegas es justo lo que esta revisión intenta
-evitar. Caen según lleguemos a cada una, igual que F9.
+⚠️ **Una afirmación mía que resultó falsa y se corrigió en el propio código:** di por hecho
+que esto también alcanzaba a los iconos no seleccionados de la barra inferior, porque su
+color por defecto es `onSurfaceVariant`. **No es verdad**: "Liga" y "Perfil" ya fijaban su
+`unselectedIconColor` en `DiscoverScreen.kt`. Medido el píxel antes y después: `6B7280` las
+dos veces. Lo escribí en un comentario antes de comprobarlo.
 
-Ficheros con `TextButton`: `AuthScreen`, `EmailAuthSheet`, `OnboardingScreen`,
-`PlateDetailScreen`, `AceptarTerminosScreen`, `BloqueadosScreen`, `ProfileScreen`.
+**Verificado en el banco** en claro y en oscuro: publicar plato (pasos 1 y 2), el buscador
+de Explorar, el campo de comentario del detalle y la hoja de editar perfil.
+
+⚠️ **Lo que NO se ha podido verificar:** los tres campos de `EmailAuthSheet`, que son los
+únicos de la app sin `colors=` propio. Para verlos hay que cerrar sesión, y la cuenta del
+banco es la del revisor de Play. Por código les toca la misma mejora que al resto.
 
 ## Decisiones tomadas
 

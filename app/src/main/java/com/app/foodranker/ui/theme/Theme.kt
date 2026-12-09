@@ -90,6 +90,28 @@ private val LightColorScheme = lightColorScheme(
     onBackground     = TextPrimary,
     onSurface        = TextPrimary,
     error            = ErrorRed,
+    // ⚠️ F15 — EL LILA DE MATERIAL, OTRA VEZ, POR OTROS CUATRO TOKENS.
+    //
+    // Aqui no se ponia ninguno de los cuatro, asi que Material generaba los suyos, y los
+    // suyos son morados. Medido en el pixel sobre el banco, en la pantalla de publicar:
+    //
+    //     etiqueta de un campo de texto   0x49454F   (onSurfaceVariant de Material)
+    //     borde de un campo de texto      0x79747E   (outline de Material)
+    //
+    // Lo delator es que en la MISMA tarjeta conviven "Nombre del plato" en el gris morado
+    // de Material y "Categoria" en nuestro 0x6B7280, que es un gris azulado. No es un
+    // problema de contraste -- los dos de Material pasan de sobra (9,34 y 4,55) -- es que
+    // son de otra familia de color.
+    //
+    // ⚠️ La barra inferior NO se ve afectada, aunque lo parezca: `onSurfaceVariant` es el
+    // color por defecto de un icono no seleccionado, pero "Liga" y "Perfil" ya fijaban su
+    // `unselectedIconColor` a mano en DiscoverScreen.kt. Comprobado midiendo el pixel
+    // antes y despues del cambio: 0x6B7280 las dos veces. Lo que SI cambia son los bordes
+    // y las etiquetas sin foco de los campos de texto de toda la app.
+    surfaceVariant   = SurfaceMuted,
+    onSurfaceVariant = TextSecondary,
+    outline          = TextSecondary,
+    outlineVariant   = DividerColor,
     // ⚠️ F14 — LA FAMILIA surfaceContainer* NO SE PODIA DEJAR SIN PONER.
     //
     // `surface` y `background` no le valen a todo: desde Material3 1.2, `ModalBottomSheet`
@@ -122,7 +144,14 @@ private val DarkColorScheme = darkColorScheme(
     onSurface        = TextPrimaryDark,
     error            = ErrorRed,
     surfaceVariant   = SurfaceMutedDark,
-    outline          = DividerDark,
+    // ⚠️ `outline` estaba puesto, pero a un color de SEPARADOR, y eso en oscuro dejaba
+    // los campos de texto SIN BORDE: 0x2C2C2E sobre 0x1C1C1E da 1,2 de contraste. Visto
+    // en el banco. `outline` es el borde de un control, no una linea divisoria -- lo que
+    // divide es `outlineVariant`, que es quien se queda con DividerDark. El propio
+    // Material usa aqui un 5,37; con TextSecondaryDark quedan 5,86.
+    onSurfaceVariant = TextSecondaryDark,
+    outline          = TextSecondaryDark,
+    outlineVariant   = DividerDark,
     // Misma escalera que en claro: ver el comentario de F14 ahi arriba.
     surfaceContainerLowest  = BackgroundDark,
     surfaceContainerLow     = SurfaceDark,     // hojas inferiores
