@@ -22,7 +22,7 @@ Estado: `⬜ pendiente` · `🔍 en revisión` · `✅ cerrada`
 | 5 | Explorar · Platos (`ExploreScreen`) | `14_explorar.png` | ✅ **arreglada** |
 | 6 | Explorar · Personas | recapturada 2026-12-09 | ✅ **arreglada** (queda F13) |
 | 7 | Explorar · cuadrícula y orden | recapturada 2026-12-09 | ✅ **arreglada** |
-| 8 | Detalle de plato (`PlateDetailScreen`) | `32`, `29`, `30` | ⬜ |
+| 8 | Detalle de plato (`PlateDetailScreen`) | recapturada 2026-12-09 | ✅ **arreglada** |
 | 9 | Publicar plato (`AddPlateScreen`) | `26`, `27` | ⬜ |
 | 10 | Qué pido aquí (`NearbyDishesScreen`) | `16`, `17` | ⬜ |
 | 11 | Liga semanal (`LeagueScreen`) | `18_liga.png` | ⬜ |
@@ -51,13 +51,34 @@ estar dentro. Si no se llegan a capturar, se revisan leyendo el código.
 Vistos de pasada al hacer las capturas, **sin analizar todavía**. Cada uno se trata al
 llegar a su pantalla, no antes.
 
-### F1 · El título del plato sale dos veces, y la primera ocupa seis líneas
-**Pantalla 8 · Detalle de plato** — `29_detalle_plato.png`
+### ✅ F1 · El título del plato sale TRES veces, y la primera ocupa seis líneas — RESUELTO 2026-12-09
+**Pantalla 8 · Detalle de plato** — `PlateDetailScreen.kt:124`
 
-La barra superior pinta el nombre completo (*"Nachos con jalapeños, salsa de guacamole,
-verduras, carne picada y más salsas"*) en **seis líneas**, y se come un cuarto de la
-pantalla. Justo debajo, la tarjeta lo repite **entero otra vez**. Dos veces lo mismo antes
-de llegar a un solo dato útil.
+La barra superior pintaba el nombre completo (*"Nachos con jalapeños, salsa de guacamole,
+verduras, carne picada y más salsas"*) en **seis líneas**. Justo debajo, la tarjeta lo
+repite **entero otra vez**.
+
+⚠️ **Dos cosas que esta nota no decía y que solo se ven con la captura delante:**
+
+1. **La barra está ANCLADA.** No se va al bajar. Así que no era "se come un cuarto de la
+   primera pantalla": eran **298px de 1640 — un 18% — en TODAS las posiciones de
+   scroll**, repitiendo un texto que estaba entero ahí debajo.
+2. **El nombre aparece TRES veces, no dos**: la barra (`:124`), la tarjeta a 24sp (`:336`)
+   y sobre el degradado cuando el plato no tiene foto (`:305`).
+
+Y un efecto secundario feo: la flecha de volver y los iconos de guardar y compartir
+quedaban **centrados verticalmente contra un bloque de seis líneas**, flotando en mitad
+del texto.
+
+**Arreglo: `maxLines = 1` con puntos suspensivos.** La barra vuelve a los 64dp estándar,
+los iconos se recolocan solos y el nombre completo sigue justo debajo. Medido en el banco:
+de **298px a 127px**, 171px recuperados en cada pantalla — ahora la tarjeta entera y el
+encabezado "Comentarios (2)" caben en el primer vistazo, donde antes el título de la
+tarjeta apenas empezaba abajo del todo.
+
+⚠️ **Descartado: que el título aparezca solo al bajar.** Es más trabajo, y
+**precisamente porque la barra está anclada** una sola línea ya cumple su función de
+contexto en todo el scroll.
 
 ### ✅ F2 · El botón de guardar de "Editar perfil" era inalcanzable — RESUELTO 2026-12-08
 
@@ -891,6 +912,45 @@ oscura de verdad.
   10,0 con un voto no encabece nada. No se toca.
 - Las etiquetas del menú ("Mejor puntuación" / "Más valorados") se parecen, pero se
   distinguen, y en inglés más aún ("Highest rated" / "Most rated"). No se toca copia.
+
+### Pantalla 8 · Detalle de plato — 2026-12-09
+
+**F1** (arriba, ya resuelto) y un lote de 2,84, el mismo de siempre. Esta pantalla era la
+que más concentraba.
+
+#### Texto sobre tarjeta clara — pedían 4,5 y daban 2,84
+
+| línea | qué |
+|---|---|
+| `:378` | **"Ver en mapa"**, 13sp |
+| `:402` | "Ver más / Ver menos" de la descripción, 13sp |
+| `:1171` | "Ver más / Ver menos" de un comentario, 12sp |
+| `:1127` | **"★ 10,0"** de cada valoración, 14sp negrita |
+
+#### Iconos y estados — pedían 3,0 y daban 2,84
+
+Guardar cuando está activo (`:142`), compartir (`:147`), el mapa (`:376`), la flecha de
+enviar (`:556`), el "+" (`:728`), los dos indicadores de carga (`:554`, `:674`), y el borde
+con foco y el cursor del campo de comentario (`:527`, `:541`).
+
+Todos a `orangeStrong`: **4,91** en claro, **7,29** en oscuro.
+
+#### Lo que se miró y NO se toca
+
+- **`Surface(color = OrangePrimary)` en `:312` y `:417`** — ahí el naranja es **fondo**, y
+  como fondo vale. Igual que los contenedores de botón (`:764`, `:1291`, `:1411`), el del
+  FAB (`:240`) y el del chip seleccionado (`:1379`).
+- **El "8,5 / 10" del marcador en vivo (`:1323`)** estaba en mi lista hasta que miré el
+  contenedor: va sobre una `Card` de `#1A1F19`, casi negra. Ahí el naranja de marca
+  contrasta de sobra. **Otra vez la misma leccion: mirar el fondo antes de dar por malo un
+  color.**
+- **La chincheta de ubicación (`:349`)** ya llevaba su `contraste-ok` con el motivo
+  escrito: es decorativa y el local y la ciudad van al lado.
+
+#### Verificado en el banco — 720x1640, densidad 320, tres botones
+
+Barra a una línea con los iconos bien alineados, "Ver en mapa", la flecha de enviar y la
+nota de la valoración en el naranja oscuro. Comprobado en claro **y en oscuro**.
 
 ## Lote de verificación en el banco de pruebas — 2026-12-08
 

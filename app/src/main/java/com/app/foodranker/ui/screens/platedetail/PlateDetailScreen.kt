@@ -122,10 +122,22 @@ fun PlateDetailScreen(
         topBar = {
             TopAppBar(
                 title = {
+                    // ⚠️ F1. Esto no llevaba maxLines, y con un nombre largo --"Nachos con
+                    // jalapenos, salsa de guacamole, verduras, carne picada y mas salsas"--
+                    // la barra se iba a SEIS lineas. Y la barra esta ANCLADA: no se va al
+                    // bajar. Medido en el banco ocupaba 298px de 1640, un 18% de la
+                    // pantalla en TODAS las posiciones de scroll, para repetir un texto que
+                    // esta entero en la tarjeta de justo debajo.
+                    //
+                    // De paso arregla un efecto feo: la flecha de volver y los iconos de
+                    // guardar y compartir quedaban centrados contra ese bloque de seis
+                    // lineas, flotando en mitad del texto.
                     Text(
                         uiState.plate?.name ?: stringResource(R.string.det_loading_title),
                         fontWeight = FontWeight.Bold,
-                        color = FoodTheme.colors.textPrimary
+                        color = FoodTheme.colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 },
                 navigationIcon = {
@@ -139,12 +151,12 @@ fun PlateDetailScreen(
                         Icon(
                             imageVector = if (uiState.isSaved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
                             contentDescription = if (uiState.isSaved) stringResource(R.string.det_saved) else stringResource(R.string.det_save),
-                            tint = if (uiState.isSaved) OrangePrimary else FoodTheme.colors.textPrimary
+                            tint = if (uiState.isSaved) FoodTheme.colors.orangeStrong else FoodTheme.colors.textPrimary
                         )
                     }
                     Box {
                         IconButton(onClick = { showShareMenu = true }) {
-                            Icon(Icons.Default.Share, contentDescription = stringResource(R.string.det_share), tint = OrangePrimary)
+                            Icon(Icons.Default.Share, contentDescription = stringResource(R.string.det_share), tint = FoodTheme.colors.orangeStrong)
                         }
                         DropdownMenu(
                             expanded = showShareMenu,
@@ -373,9 +385,9 @@ fun PlateDetailScreen(
                                             },
                                             contentPadding = PaddingValues(0.dp)
                                         ) {
-                                            Icon(Icons.Default.Map, contentDescription = null, tint = OrangePrimary, modifier = Modifier.size(16.dp))
+                                            Icon(Icons.Default.Map, contentDescription = null, tint = FoodTheme.colors.orangeStrong, modifier = Modifier.size(16.dp))
                                             Spacer(Modifier.width(4.dp))
-                                            Text(stringResource(R.string.det_view_map), color = OrangePrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                            Text(stringResource(R.string.det_view_map), color = FoodTheme.colors.orangeStrong, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                                         }
                                     }
                                     if (plate.description.isNotEmpty()) {
@@ -399,7 +411,7 @@ fun PlateDetailScreen(
                                             ) {
                                                 Text(
                                                     if (descExpanded) stringResource(R.string.det_see_less) else stringResource(R.string.det_see_more),
-                                                    color = OrangePrimary,
+                                                    color = FoodTheme.colors.orangeStrong,
                                                     fontSize = 13.sp,
                                                     fontWeight = FontWeight.Medium
                                                 )
@@ -524,7 +536,7 @@ fun PlateDetailScreen(
                                         singleLine = true,
                                         shape = RoundedCornerShape(20.dp),
                                         colors = OutlinedTextFieldDefaults.colors(
-                                            focusedBorderColor = OrangePrimary,
+                                            focusedBorderColor = FoodTheme.colors.orangeStrong,
                                             unfocusedBorderColor = FoodTheme.colors.divider,
                                             // Esto era un parche: la Card de alrededor estaba
                                             // clavada en blanco y el color de texto por defecto
@@ -538,7 +550,7 @@ fun PlateDetailScreen(
                                             // siguiente que pase lo copiará a otro sitio.
                                             focusedTextColor = FoodTheme.colors.textPrimary,
                                             unfocusedTextColor = FoodTheme.colors.textPrimary,
-                                            cursorColor = OrangePrimary
+                                            cursorColor = FoodTheme.colors.orangeStrong
                                         )
                                     )
                                     IconButton(
@@ -551,9 +563,9 @@ fun PlateDetailScreen(
                                         enabled = commentText.isNotBlank() && !uiState.isSubmittingComment
                                     ) {
                                         if (uiState.isSubmittingComment) {
-                                            CircularProgressIndicator(modifier = Modifier.size(20.dp), color = OrangePrimary)
+                                            CircularProgressIndicator(modifier = Modifier.size(20.dp), color = FoodTheme.colors.orangeStrong)
                                         } else {
-                                            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.det_send), tint = OrangePrimary)
+                                            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.det_send), tint = FoodTheme.colors.orangeStrong)
                                         }
                                     }
                                 }
@@ -671,7 +683,7 @@ fun PlateDetailScreen(
                 Text(stringResource(R.string.det_who_interacted), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = FoodTheme.colors.textPrimary)
                 if (uiState.engagement.isLoading) {
                     Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = OrangePrimary)
+                        CircularProgressIndicator(color = FoodTheme.colors.orangeStrong)
                     }
                 } else if (uiState.engagement.likedByUsers.isEmpty() && uiState.engagement.savedByUsers.isEmpty()) {
                     Text(stringResource(R.string.det_nobody_yet), fontSize = 14.sp, color = FoodTheme.colors.textSecondary)
@@ -725,7 +737,7 @@ fun PlateDetailScreen(
                             if (alreadyAdded) {
                                 Text(stringResource(R.string.det_already_added), fontSize = 12.sp, color = SuccessGreen, fontWeight = FontWeight.Medium)
                             } else {
-                                Icon(Icons.Default.Add, contentDescription = null, tint = OrangePrimary, modifier = Modifier.size(20.dp))
+                                Icon(Icons.Default.Add, contentDescription = null, tint = FoodTheme.colors.orangeStrong, modifier = Modifier.size(20.dp))
                             }
                         }
                         HorizontalDivider(color = FoodTheme.colors.divider)
@@ -1124,7 +1136,7 @@ fun RatingItem(rating: Rating, onEdit: (() -> Unit)? = null, onReport: (() -> Un
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("★ ${"%.1f".format(rating.averageScore)}", fontWeight = FontWeight.Bold, color = OrangePrimary, fontSize = 14.sp)
+                        Text("★ ${"%.1f".format(rating.averageScore)}", fontWeight = FontWeight.Bold, color = FoodTheme.colors.orangeStrong, fontSize = 14.sp)
                         if (onEdit != null) {
                             Spacer(Modifier.width(8.dp))
                             IconButton(onClick = onEdit, modifier = Modifier.size(28.dp)) {
@@ -1168,7 +1180,7 @@ fun RatingItem(rating: Rating, onEdit: (() -> Unit)? = null, onReport: (() -> Un
                         ) {
                             Text(
                                 if (commentExpanded) stringResource(R.string.det_see_less) else stringResource(R.string.det_see_more),
-                                color = OrangePrimary,
+                                color = FoodTheme.colors.orangeStrong,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium
                             )
