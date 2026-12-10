@@ -26,7 +26,17 @@ data class LeagueUiState(
     val city: String = "",
     /** La liga es una sola para todos, no por ciudad. Lo decide el servidor (LEAGUE_SCOPE). */
     val isGlobalLeague: Boolean = false,
-    val weekKey: String = "",
+    // Arranca con la semana calculada aqui, no vacia. El titulo de la cabecera lleva el
+    // " · " DENTRO del propio string (lg_title_city / lg_title_global), asi que con
+    // weekKey vacia la pantalla pone "Liga Local ·" con el separador colgando y nada
+    // detras. Y no es un parpadeo: el catch de load() hace copy() sin tocar weekKey, y la
+    // cabecera se pinta ANTES del return de la rama loadFailed, asi que si falla la carga
+    // ese titulo roto se queda fijo encima del mensaje de error.
+    //
+    // currentWeekKey() se escribio para esto -- lo dice su comentario -- y no la llamaba
+    // nadie. El valor real lo sobrescribe el servidor en cuanto responde getLeagueId; este
+    // solo tapa el hueco de antes. Los dos calculan la misma semana ISO en UTC.
+    val weekKey: String = LeagueViewModel.currentWeekKey(),
     val isLoading: Boolean = false,
     val error: String? = null,
     // Distingue "no tienes ciudad" de "la carga falló": sin esto, cualquier error deja

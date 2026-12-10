@@ -488,10 +488,28 @@ entera cabe en una línea — mejor que antes, porque el texto es más corto.
   en el splash, antes de llegar. Es el mismo token y el mismo cambio ya verificados en las
   pantallas 9 y 10.
 
-**Visto y NO arreglado:** mientras carga, el título pone **"⚔️ Liga Local ·"**, con el
-separador colgando y nada detrás — el " · " va dentro del propio string (`lg_title_city`)
-y la etiqueta de semana está vacía hasta que llega el `weekKey`. Son unos segundos cada
-vez que se abre. Obliga a tocar los strings en los dos idiomas y da poco a cambio.
+**El título "⚔️ Liga Local ·" — lo descarté por dos razones y las dos eran falsas.**
+
+Lo di por cosmético ("unos segundos al abrir") y por caro ("obliga a tocar los strings en
+los dos idiomas"). Al revisarlo de verdad:
+
+- **No es un parpadeo.** El `catch` de `load()` hace `.copy(…)` **sin tocar `weekKey`**, y
+  la cabecera se pinta ANTES del `return@LazyColumn` de la rama `loadFailed`. Si falla la
+  carga — sin red, o si `getLeagueId` peta — el título roto se queda **fijo** encima del
+  "No se pudo cargar la liga". Reproducido en el banco cortando la red, con antes/después.
+- **No cuesta tocar strings.** `LeagueViewModel.currentWeekKey()` ya existía, su propio
+  comentario dice que es "solo para mostrar la semana en la pantalla añade tu ciudad", y
+  **no la llamaba nadie**: código muerto. El arreglo es poner esa llamada como valor por
+  defecto de `weekKey`.
+
+⚠️ **Lección: clasificar la gravedad desde la captura, sin abrir el camino de error del
+ViewModel, es justo lo que la regla de revisar contra el código existe para evitar.** Lo
+descarté dos veces con un razonamiento que no había comprobado.
+
+| | antes | después |
+|---|---|---|
+| Liga, carga fallida | `⚔️ Liga Local ·` (fijo) | `⚔️ Liga Local · Semana 50` |
+| Liga, carga correcta | `⚔️ Liga semanal · Semana 50` | igual (lo sobrescribe el servidor) |
 
 ### Pantalla 10 · Qué pido aquí — 2026-12-10
 
