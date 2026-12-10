@@ -26,7 +26,7 @@ Estado: `⬜ pendiente` · `🔍 en revisión` · `✅ cerrada`
 | 9 | Publicar plato (`AddPlateScreen`) | recapturada 2026-12-09 | ✅ **arreglada** |
 | 10 | Qué pido aquí (`NearbyDishesScreen`) | recapturada 2026-12-10 | ✅ **arreglada** (queda F17) |
 | 11 | Liga semanal (`LeagueScreen`) | recapturada 2026-12-10 | ✅ **arreglada** (F10 cerrado) |
-| 12 | Notificaciones (`NotificationsScreen`) | `13_notificaciones.png` | ⬜ |
+| 12 | Notificaciones (`NotificationsScreen`) | recapturada 2026-12-10 | ✅ **arreglada** |
 | 13 | Mi perfil (`ProfileScreen`) | `19`–`22` | ⬜ |
 | 14 | Editar perfil | `25_editar_perfil.png` | ⬜ |
 | 15 | Perfil ajeno | `35`, `36` | ⬜ |
@@ -436,6 +436,62 @@ abrir los ajustes de ubicación del sistema con `Settings.ACTION_LOCATION_SOURCE
 Merece su propio cambio y su propia verificación.
 
 ## Decisiones tomadas
+
+### Pantalla 12 · Notificaciones — 2026-12-10
+
+Esta pantalla no arrastraba deuda anotada: se revisó entera de cero.
+
+**El hallazgo que solo da la cara leyendo el píxel: el separador se pintaba ENCIMA de la
+fila.** `NotificationItem` emítía un `Row` y un `HorizontalDivider` como **dos hermanos
+sin `Column`** que los ordenara. Como el composable se llama dentro de un
+`AnimatedVisibility`, cuyo ámbito de contenido es un **Box**, los dos hijos se alineaban
+arriba a la izquierda y se superponían.
+
+Medido: `#2C2C2E` (`DividerDark`) en el borde SUPERIOR del elemento, y nada donde caería
+si estuvieran en columna. El síntoma visible era una **raya suelta encima de la primera
+fila**, pegada a la barra de título. Con la lista llena el resultado *parecía* correcto
+por casualidad — cada línea quedaba en el borde de arriba de su fila — y por eso llevaba
+ahí sin que nadie lo notara.
+
+**Aplicado:**
+
+1. **El separador**, a un `Column` de verdad, y solo cuando no es el último elemento.
+2. **Los diez círculos de icono** estaban escritos a pelo y **solo en claro**: en tema
+   oscuro eran discos casi blancos sobre `#0D0D0D`, entre **16,45 y 18,29** de contraste.
+   Clase F11 exacta: el comprobador caza constantes con nombre, no literales hex.
+   Ahora son tokens. **Son cinco pares nuevos, no nueve**, porque cuatro de los colores ya
+   existían en el tema con diferencia imperceptible (máximo por canal entre paréntesis):
+   `#FFF4E0`→`accentSoft` (1), `#E8F5E9`→`successSoft` (5), `#FDECEA`→`errorSoft` (3),
+   `#EEEEEE`→`surfaceMuted` (6). Los oscuros conservan el tono y llevan la luminancia a la
+   banda de los soft que ya había (1,27–1,41 contra el fondo); los cinco quedan en 1,33.
+3. **"Borrar todas" no preguntaba nada.** `clearAll()` hace `batch.delete()` contra
+   Firestore de un solo toque, irreversible y sin deshacer. Ahora hay diálogo, con los dos
+   `TextButton` coloreados a mano (F16): `errorStrong` el destructivo, `orangeStrong` el de
+   cancelar, igual que el diálogo de descartar de la pantalla 9.
+4. **Dos contrastes a `orangeStrong`**: el indicador de carga y el punto de "no leída",
+   los dos en **2,69** de los 3,0 que pide un gráfico.
+
+⚠️ **Un susto que no era nuestro.** La captura de después salía 37 px más abajo que la de
+antes. En vez de darlo por bueno, se instaló la versión VIEJA **en la misma sesión del
+emulador**: también medía 212. Es el inset de la barra de estado, que cambia entre
+arranques del emulador. **Comparar capturas de sesiones distintas no vale para medir
+posiciones.**
+
+**Comprobado y NO era fallo:** `commentText` ya viene cortado a 120 caracteres en el
+servidor (`functions/lib/index.js:1891`), así que no hay filas que crezcan sin límite; a
+130 % no se corta nada, ni la lista ni el diálogo; `LightStatusBarIcons` lleva contador de
+referencias y se restaura al salir, así que esta pantalla no lo necesita; marcar como
+leídas después de pintar es deliberado y está comentado; y no hay ni un `TextButton`
+previo, así que F16 no tenía deuda aquí.
+
+**Visto y no tocado:** el tinte de fila no leída (`OrangePrimary` al 5 %) da **1,05** de
+contraste, casi invisible — pero da lo mismo en los dos temas, y la negrita más el punto
+llevan la señal. Y los dos botones del diálogo miden 1,15 **entre sí** por luminancia;
+en pantalla se separan por tono y se distinguen bien, así que se deja como en la 9.
+
+**Verificado en el banco**: lista y diálogo, en claro y oscuro, al 100 % y al 130 %, con
+antes/después real del separador y del círculo. El diálogo se canceló siempre: **no se
+borró ninguna notificación**.
 
 ### Pantalla 11 · Liga semanal — 2026-12-10
 

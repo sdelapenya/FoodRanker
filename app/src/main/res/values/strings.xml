@@ -367,6 +367,9 @@
 
     <!-- Notificaciones -->
     <string name="ntf_title">Notifications</string>
+    <string name="ntf_clear_confirm_title">Clear all notifications?</string>
+    <string name="ntf_clear_confirm_body">They will be deleted for good. This cannot be undone.</string>
+    <string name="ntf_clear_confirm_ok">Delete all</string>
     <string name="ntf_clear">Clear notifications</string>
     <string name="ntf_empty">No notifications</string>
     <string name="ntf_empty_hint">When someone interacts with your dishes\nit will show up here</string>

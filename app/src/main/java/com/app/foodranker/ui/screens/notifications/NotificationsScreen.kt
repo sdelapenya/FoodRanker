@@ -44,6 +44,30 @@ fun NotificationsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
+    // El icono de la barra hacia un batch.delete() contra Firestore de un solo toque,
+    // sin preguntar y sin deshacer. Mismo caso que el atras que borraba el plato entero
+    // en AddPlateScreen.
+    var confirmarBorrado by remember { mutableStateOf(false) }
+
+    if (confirmarBorrado) {
+        AlertDialog(
+            onDismissRequest = { confirmarBorrado = false },
+            title = { Text(stringResource(R.string.ntf_clear_confirm_title), fontWeight = FontWeight.Bold) },
+            text  = { Text(stringResource(R.string.ntf_clear_confirm_body)) },
+            confirmButton = {
+                TextButton(onClick = { confirmarBorrado = false; viewModel.clearAll() }) {
+                    // Color explicito: un TextButton sin el se va a `primary`, que sobre
+                    // la hoja del dialogo se queda en 2,69. Ver F16.
+                    Text(stringResource(R.string.ntf_clear_confirm_ok), color = FoodTheme.colors.errorStrong)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmarBorrado = false }) {
+                    Text(stringResource(R.string.action_cancel), color = FoodTheme.colors.orangeStrong)
+                }
+            }
+        )
+    }
 
     Scaffold(
         containerColor = FoodTheme.colors.background,
@@ -57,7 +81,7 @@ fun NotificationsScreen(
                 },
                 actions = {
                     if (uiState.notifications.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.clearAll() }) {
+                        IconButton(onClick = { confirmarBorrado = true }) {
                             Icon(
                                 Icons.Default.DeleteSweep,
                                 contentDescription = stringResource(R.string.ntf_clear),
@@ -72,7 +96,7 @@ fun NotificationsScreen(
     ) { paddingValues ->
         if (uiState.isLoading) {
             Box(modifier = Modifier.fillMaxSize().padding(paddingValues), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = OrangePrimary)
+                CircularProgressIndicator(color = FoodTheme.colors.orangeStrong)
             }
         } else if (uiState.notifications.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize().padding(paddingValues), contentAlignment = Alignment.Center) {
@@ -104,6 +128,7 @@ fun NotificationsScreen(
                     ) {
                         NotificationItem(
                             notification = notif,
+                            mostrarSeparador = index < uiState.notifications.lastIndex,
                             onClick = {
                                 if (notif.type == "moderation_rejected") {
                                     // El plato fue eliminado — mostrar aviso en lugar de navegar
@@ -131,65 +156,87 @@ fun NotificationsScreen(
     }
 }
 
+/**
+ * Una fila de la lista, con su separador DEBAJO.
+ *
+ * El Column no es decorativo. Antes el Row y el HorizontalDivider eran dos hermanos
+ * sueltos, y como esto se llama dentro de un AnimatedVisibility -- cuyo ambito de
+ * contenido es un Box -- los dos se alineaban arriba y se superponian: el separador se
+ * pintaba sobre el borde SUPERIOR de la fila, no entre filas. Se veia como una raya
+ * suelta encima de la primera, pegada a la barra de titulo (medido en el pixel: el
+ * color del separador estaba en el borde de arriba del elemento, y abajo no habia nada).
+ */
 @Composable
-private fun NotificationItem(notification: FoodNotification, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() }
-            .background(if (!notification.isRead) OrangePrimary.copy(alpha = 0.05f) else Color.Transparent)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        val (icon, iconBg) = when (notification.type) {
-            "like"                -> "❤️" to Color(0xFFFFEBEE)
-            "rating"              -> "⭐"  to Color(0xFFFFF8E1)
-            "comment"             -> "💬" to Color(0xFFE8F4FD)
-            "follow"              -> "✨" to Color(0xFFF3E8FD)
-            "league_result"       -> (if (notification.position == 1) "🥇" else "🏅") to Color(0xFFFFF4E0)
-            "level_up"            -> "🎉" to Color(0xFFE8F5E9)
-            "new_plate"           -> "🍽️" to Color(0xFFFFF1E6)
-            "badge"               -> "🏅" to Color(0xFFFFF4E0)
-            "moderation_approved" -> "✅" to Color(0xFFE8F5E9)
-            "moderation_rejected" -> "⚠️" to Color(0xFFFDECEA)
-            else                  -> "🔔" to Color(0xFFEEEEEE)
-        }
-        Box(
+private fun NotificationItem(
+    notification: FoodNotification,
+    mostrarSeparador: Boolean,
+    onClick: () -> Unit
+) {
+    Column {
+        Row(
             modifier = Modifier
-                .size(44.dp)
-                .background(iconBg, CircleShape),
-            contentAlignment = Alignment.Center
+                .fillMaxWidth()
+                .clickable { onClick() }
+                .background(if (!notification.isRead) OrangePrimary.copy(alpha = 0.05f) else Color.Transparent)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text(icon, fontSize = 20.sp)
-        }
-
-        Column(modifier = Modifier.weight(1f)) {
-            // Sin remember: buildAnnotatedText es componible y su lambda no lo admite.
-            // Compose ya evita rehacer el texto si la notificacion no cambia.
-            val bodyText = buildAnnotatedText(notification)
-            Text(
-                bodyText,
-                fontSize = 14.sp,
-                color = FoodTheme.colors.textPrimary,
-                fontWeight = if (!notification.isRead) FontWeight.SemiBold else FontWeight.Normal
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                timeAgo(notification.createdAt),
-                fontSize = 12.sp,
-                color = FoodTheme.colors.textSecondary
-            )
-        }
-
-        // Punto no leído
-        if (!notification.isRead) {
+            // Estaban escritos a pelo y solo en claro: en tema oscuro eran discos casi
+            // blancos sobre el fondo negro. Cuatro de ellos ya existian en el tema con
+            // diferencia imperceptible y se reutilizan; los otros cinco tienen par propio
+            // en Color.kt. Ver alli el detalle.
+            val (icon, iconBg) = when (notification.type) {
+                "like"                -> "❤️" to FoodTheme.colors.notifLikeSoft
+                "rating"              -> "⭐"  to FoodTheme.colors.notifRatingSoft
+                "comment"             -> "💬" to FoodTheme.colors.notifCommentSoft
+                "follow"              -> "✨" to FoodTheme.colors.notifFollowSoft
+                "league_result"       -> (if (notification.position == 1) "🥇" else "🏅") to FoodTheme.colors.accentSoft
+                "level_up"            -> "🎉" to FoodTheme.colors.successSoft
+                "new_plate"           -> "🍽️" to FoodTheme.colors.notifPlateSoft
+                "badge"               -> "🏅" to FoodTheme.colors.accentSoft
+                "moderation_approved" -> "✅" to FoodTheme.colors.successSoft
+                "moderation_rejected" -> "⚠️" to FoodTheme.colors.errorSoft
+                else                  -> "🔔" to FoodTheme.colors.surfaceMuted
+            }
             Box(
-                modifier = Modifier.size(8.dp).background(OrangePrimary, CircleShape)
-            )
+                modifier = Modifier
+                    .size(44.dp)
+                    .background(iconBg, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(icon, fontSize = 20.sp)
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                // Sin remember: buildAnnotatedText es componible y su lambda no lo admite.
+                // Compose ya evita rehacer el texto si la notificacion no cambia.
+                val bodyText = buildAnnotatedText(notification)
+                Text(
+                    bodyText,
+                    fontSize = 14.sp,
+                    color = FoodTheme.colors.textPrimary,
+                    fontWeight = if (!notification.isRead) FontWeight.SemiBold else FontWeight.Normal
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    timeAgo(notification.createdAt),
+                    fontSize = 12.sp,
+                    color = FoodTheme.colors.textSecondary
+                )
+            }
+
+            // Punto no leído
+            if (!notification.isRead) {
+                Box(
+                    modifier = Modifier.size(8.dp).background(FoodTheme.colors.orangeStrong, CircleShape)
+                )
+            }
+        }
+        if (mostrarSeparador) {
+            HorizontalDivider(color = FoodTheme.colors.divider, modifier = Modifier.padding(horizontal = 16.dp))
         }
     }
-    HorizontalDivider(color = FoodTheme.colors.divider, modifier = Modifier.padding(horizontal = 16.dp))
 }
 
 // Construye el texto de la notificación según el tipo.

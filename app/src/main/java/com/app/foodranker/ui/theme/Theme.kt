@@ -36,6 +36,13 @@ data class FoodRankerColorTokens(
     val rankSilver:         Color,
     val rankBronze:         Color,
     // Texto e iconos SOBRE el naranja de marca. Negro, no blanco: blanco da 2,84.
+    // Circulos de icono de la lista de avisos -- ver Color.kt.
+    val notifLikeSoft:      Color,
+    val notifRatingSoft:    Color,
+    val notifCommentSoft:   Color,
+    val notifFollowSoft:    Color,
+    val notifPlateSoft:     Color,
+
     val onOrange:           Color,
     val isDark:     Boolean
 )
@@ -64,6 +71,11 @@ val LocalFoodColors = staticCompositionLocalOf {
         rankGold           = RankGoldLight,
         rankSilver         = RankSilverLight,
         rankBronze         = RankBronzeLight,
+        notifLikeSoft      = NotifLikeSoftLight,
+        notifRatingSoft    = NotifRatingSoftLight,
+        notifCommentSoft   = NotifCommentSoftLight,
+        notifFollowSoft    = NotifFollowSoftLight,
+        notifPlateSoft     = NotifPlateSoftLight,
         onOrange           = Color.Black,
         isDark       = false
     )
@@ -193,6 +205,11 @@ fun FoodRankerTheme(
         rankGold           = RankGoldDark,
         rankSilver         = RankSilverDark,
         rankBronze         = RankBronzeDark,
+        notifLikeSoft      = NotifLikeSoftDark,
+        notifRatingSoft    = NotifRatingSoftDark,
+        notifCommentSoft   = NotifCommentSoftDark,
+        notifFollowSoft    = NotifFollowSoftDark,
+        notifPlateSoft     = NotifPlateSoftDark,
         onOrange           = Color.Black,
         isDark        = true
     ) else FoodRankerColorTokens(
@@ -218,6 +235,11 @@ fun FoodRankerTheme(
         rankGold           = RankGoldLight,
         rankSilver         = RankSilverLight,
         rankBronze         = RankBronzeLight,
+        notifLikeSoft      = NotifLikeSoftLight,
+        notifRatingSoft    = NotifRatingSoftLight,
+        notifCommentSoft   = NotifCommentSoftLight,
+        notifFollowSoft    = NotifFollowSoftLight,
+        notifPlateSoft     = NotifPlateSoftLight,
         onOrange           = Color.Black,
         isDark        = false
     )

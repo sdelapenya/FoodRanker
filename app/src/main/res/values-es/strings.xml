@@ -372,6 +372,9 @@
 
     <!-- Notificaciones -->
     <string name="ntf_title">Notificaciones</string>
+    <string name="ntf_clear_confirm_title">¿Borrar todas las notificaciones?</string>
+    <string name="ntf_clear_confirm_body">Se borran para siempre. Esto no se puede deshacer.</string>
+    <string name="ntf_clear_confirm_ok">Borrar todas</string>
     <string name="ntf_clear">Limpiar notificaciones</string>
     <string name="ntf_empty">Sin notificaciones</string>
     <string name="ntf_empty_hint">Cuando alguien interactúe con tus platos\naparecerá aquí</string>

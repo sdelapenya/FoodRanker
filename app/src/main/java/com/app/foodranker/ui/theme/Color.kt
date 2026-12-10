@@ -74,6 +74,30 @@ val ErrorStrongDark  = Color(0xFFFF8A8A)
 
 // El verde "fuerte" de los acentos (XP ganado, el usuario actual en la liga). El de
 // modo claro no vale en oscuro: 0xFF168963 sobre fondo oscuro se queda en 3,4.
+// Circulos de icono de la lista de avisos. Estaban escritos a pelo en
+// NotificationsScreen y SOLO en claro: en tema oscuro eran discos casi blancos sobre
+// #0D0D0D (medido entre 16,45 y 18,29 de contraste, lo mas deslumbrante posible).
+//
+// Solo hay cinco pares porque los otros cuatro colores del switch ya existian en el
+// tema con diferencia imperceptible y se reutilizan: #FFF4E0 -> accentSoft (1 por
+// canal), #E8F5E9 -> successSoft (5), #FDECEA -> errorSoft (3), #EEEEEE ->
+// surfaceMuted (6).
+//
+// Los oscuros conservan el TONO del claro y llevan la luminancia a la banda de los
+// soft que ya habia (1,27-1,41 contra el fondo oscuro); los cinco quedan en 1,33.
+// Se separan entre si por tono y no por claridad, igual que los claros, que tienen
+// 1,010 de contraste minimo entre ellos.
+val NotifLikeSoftLight    = Color(0xFFFFEBEE)
+val NotifLikeSoftDark     = Color(0xFF3E2024)
+val NotifRatingSoftLight  = Color(0xFFFFF8E1)
+val NotifRatingSoftDark   = Color(0xFF2E2918)
+val NotifCommentSoftLight = Color(0xFFE8F4FD)
+val NotifCommentSoftDark  = Color(0xFF1C2A36)
+val NotifFollowSoftLight  = Color(0xFFF3E8FD)
+val NotifFollowSoftDark   = Color(0xFF322241)
+val NotifPlateSoftLight   = Color(0xFFFFF1E6)
+val NotifPlateSoftDark    = Color(0xFF34261B)
+
 val SuccessStrongLight = Color(0xFF117A56)
 val SuccessStrongDark  = Color(0xFF3FD69B)
 
