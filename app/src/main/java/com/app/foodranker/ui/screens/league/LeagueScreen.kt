@@ -67,8 +67,6 @@ fun LeagueScreen(
     val uiState by viewModel.uiState.collectAsState()
     val currentUserId = viewModel.currentUserId
 
-    var remainingMs by remember { mutableLongStateOf(LeagueViewModel.millisUntilNextMonday()) }
-
     // Recargar ranking cada vez que el usuario vuelve a esta pantalla (ej: después de votar)
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -77,24 +75,6 @@ fun LeagueScreen(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    // Countdown ticker
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(1000L)
-            remainingMs = LeagueViewModel.millisUntilNextMonday()
-        }
-    }
-
-    val days    = (remainingMs / 86_400_000L).toInt()
-    val hours   = ((remainingMs / 3_600_000L) % 24).toInt()
-    val minutes = ((remainingMs / 60_000L) % 60).toInt()
-    val seconds = ((remainingMs / 1_000L) % 60).toInt()
-    val countdownText = if (days > 0) {
-        "${days}d %02d:%02d:%02d".format(hours, minutes, seconds)
-    } else {
-        "%02d:%02d:%02d".format(hours, minutes, seconds)
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -156,30 +136,7 @@ fun LeagueScreen(
                             fontSize = 20.sp
                         )
                         Spacer(Modifier.height(6.dp))
-                        // Un único Text, no tres dentro de un Row: con la fuente del
-                        // sistema grande cada uno envolvía por su cuenta y la frase salía
-                        // descolocada ("· Reinicia" encima y "lunes" suelto debajo). Así
-                        // el salto de línea lo decide el texto, como cualquier párrafo.
-                        //
-                        // Aquí ponía "Top 3 gana badge 🏅": ese badge NO existe ni hay
-                        // nada que cierre la semana, así que la app prometía un premio
-                        // que no entregaba (lo notó un tester). Hasta que el cierre de
-                        // liga esté hecho, se dice solo lo que es verdad.
-                        Text(
-                            buildAnnotatedString {
-                                withStyle(SpanStyle(color = Color.White.copy(alpha = 0.72f))) {
-                                    append(stringResource(R.string.lg_ends_in))
-                                }
-                                withStyle(SpanStyle(color = OrangePrimary, fontWeight = FontWeight.Bold)) {
-                                    append(countdownText)
-                                }
-                                withStyle(SpanStyle(color = Color.White.copy(alpha = 0.72f))) {
-                                    append(stringResource(R.string.lg_restart))
-                                }
-                            },
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium
-                        )
+                        LeagueCountdownLine()
 
                         if (uiState.entries.isNotEmpty()) {
                             Spacer(Modifier.height(16.dp))
@@ -195,7 +152,7 @@ fun LeagueScreen(
                     Box(
                         modifier = Modifier.fillMaxWidth().padding(48.dp),
                         contentAlignment = Alignment.Center
-                    ) { CircularProgressIndicator(color = OrangePrimary) }
+                    ) { CircularProgressIndicator(color = FoodTheme.colors.orangeStrong) }
                 }
                 return@LazyColumn
             }
@@ -280,7 +237,7 @@ fun LeagueScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary),
                             shape = RoundedCornerShape(14.dp)
                         ) {
-                            Text(stringResource(R.string.lg_vote_now), fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.lg_vote_now), fontWeight = FontWeight.Bold, color = FoodTheme.colors.onOrange)
                         }
                     }
                 }
@@ -419,6 +376,70 @@ fun LeagueScreen(
             }
         }
     }
+}
+
+// ── Cuenta atrás ─────────────────────────────────────────────────────────────
+
+/**
+ * "Termina en X · Reinicia cada lunes", con su reloj dentro.
+ *
+ * Es un composable propio y no un String calculado en el cuerpo de LeagueScreen: leer un
+ * estado en el cuerpo invalida ese ámbito ENTERO, así que cada tic volvía a componer la
+ * pantalla entera y, con ella, la lambda del LazyColumn: cabecera, podio y todas las
+ * filas visibles, una vez por segundo mientras la pantalla estuviera abierta. Mismo
+ * arreglo que LeagueCountdownText() en DiscoverScreen.
+ *
+ * Un único Text, no tres dentro de un Row: con la fuente del sistema grande cada uno
+ * envolvía por su cuenta y la frase salía descolocada ("· Reinicia" encima y "lunes"
+ * suelto debajo). Así el salto de línea lo decide el texto, como cualquier párrafo.
+ *
+ * Aquí ponía "Top 3 gana badge 🏅": ese badge NO existe ni hay nada que cierre la
+ * semana, así que la app prometía un premio que no entregaba (lo notó un tester). Hasta
+ * que el cierre de liga esté hecho, se dice solo lo que es verdad.
+ */
+@Composable
+private fun LeagueCountdownLine() {
+    var remainingMs by remember { mutableLongStateOf(LeagueViewModel.millisUntilNextMonday()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            // Latido adaptativo. Con más de una hora por delante no se enseñan segundos,
+            // así que despertar cada segundo era repintar 59 veces lo mismo.
+            delay(if (remainingMs > 3_600_000L) 60_000L else 1_000L)
+            remainingMs = LeagueViewModel.millisUntilNextMonday()
+        }
+    }
+    val totalSecs = (remainingMs / 1_000L).coerceAtLeast(0L)
+    val days    = (totalSecs / 86_400L).toInt()
+    val hours   = ((totalSecs % 86_400L) / 3_600L).toInt()
+    val minutes = ((totalSecs % 3_600L) / 60L).toInt()
+    val seconds = (totalSecs % 60L).toInt()
+    // Antes ponía "3d 15:07:21": segundos que nadie mira a tres días vista, y lo único que
+    // obligaba a latir cada segundo. Cada tramo enseña solo lo que se mueve.
+    val countdownText = when {
+        days > 0  -> stringResource(R.string.countdown_days_hours, days, hours)
+        hours > 0 -> stringResource(R.string.countdown_hours_mins, hours, minutes)
+        else      -> stringResource(R.string.countdown_mins_secs, minutes, seconds)
+    }
+    // OrangePrimary, NO orangeStrong, justo al revés que en DiscoverScreen. Allí el reloj
+    // va sobre el fondo claro y el naranja de marca se queda en 2,84. Aquí va sobre la
+    // cabecera oscura, que es un degradado FIJO en los dos temas: medido en el píxel, bajo
+    // esta línea el fondo es #282D26, donde OrangePrimary da 5,16 y orangeStrong claro se
+    // hunde a 2,98. Copiar aquí el token de Inicio sería cambiar un aprobado por un fallo.
+    Text(
+        buildAnnotatedString {
+            withStyle(SpanStyle(color = Color.White.copy(alpha = 0.72f))) {
+                append(stringResource(R.string.lg_ends_in))
+            }
+            withStyle(SpanStyle(color = OrangePrimary, fontWeight = FontWeight.Bold)) {
+                append(countdownText)
+            }
+            withStyle(SpanStyle(color = Color.White.copy(alpha = 0.72f))) {
+                append(stringResource(R.string.lg_restart))
+            }
+        },
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Medium
+    )
 }
 
 // ── Podium ───────────────────────────────────────────────────────────────────
@@ -612,7 +633,7 @@ private fun LeagueRow(
                 "${entry.xp} XP",
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp,
-                color = if (isCurrentUser) FoodTheme.colors.successStrong else OrangePrimary
+                color = if (isCurrentUser) FoodTheme.colors.successStrong else FoodTheme.colors.orangeStrong
             )
         }
     }

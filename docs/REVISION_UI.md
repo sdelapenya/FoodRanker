@@ -25,7 +25,7 @@ Estado: `⬜ pendiente` · `🔍 en revisión` · `✅ cerrada`
 | 8 | Detalle de plato (`PlateDetailScreen`) | recapturada 2026-12-09 | ✅ **arreglada** |
 | 9 | Publicar plato (`AddPlateScreen`) | recapturada 2026-12-09 | ✅ **arreglada** |
 | 10 | Qué pido aquí (`NearbyDishesScreen`) | recapturada 2026-12-10 | ✅ **arreglada** (queda F17) |
-| 11 | Liga semanal (`LeagueScreen`) | `18_liga.png` | ⬜ |
+| 11 | Liga semanal (`LeagueScreen`) | recapturada 2026-12-10 | ✅ **arreglada** (F10 cerrado) |
 | 12 | Notificaciones (`NotificationsScreen`) | `13_notificaciones.png` | ⬜ |
 | 13 | Mi perfil (`ProfileScreen`) | `19`–`22` | ⬜ |
 | 14 | Editar perfil | `25_editar_perfil.png` | ⬜ |
@@ -227,24 +227,33 @@ para quien solo quiere pulsar y entrar. Prioridad baja.
 
 ---
 
-### F10 · El mismo reloj de la liga, con el mismo fallo, en `LeagueScreen`
+### F10 · RESUELTO (2026-12-10) · El reloj de la liga, a 1 Hz, en `LeagueScreen`
 
-**Pantalla ~9 · Liga** — encontrado al arreglar la pantalla 2, no al mirar su captura.
+`LeagueScreen` repetía literal el patrón que se quitó de Inicio: `remainingMs` con un
+`LaunchedEffect` a 1 Hz y las cuatro divisiones **en el cuerpo de la función**. En Compose
+leer un estado en el cuerpo invalida ese ámbito entero, así que cada segundo se recomponía
+la pantalla y con ella la lambda del `LazyColumn`: cabecera, podio y todas las filas
+visibles, una vez por segundo mientras la pantalla estuviera abierta.
 
-`LeagueScreen.kt:70-97` repite el patrón que acabamos de quitar de Inicio, copiado literal:
-`remainingMs` con un `LaunchedEffect` a 1 Hz y las cuatro divisiones **en el cuerpo de la
-función**, con el mismo formato `"5d 07:08:48"`. Ahí el texto va dentro de un
-`buildAnnotatedString` que mezcla tres tramos (`lg_ends_in` + contador + `lg_restart`), así
-que no se arregla sacando el `Text` a un composable propio sin cambiar cómo fluye la línea.
+La nota pedía elegir entre dos caminos y daba por hecho que el `buildAnnotatedString` de
+tres tramos complicaba el arreglo bueno. **No lo complica**: lo que se extrae no es el
+`Text` del contador, es la frase entera. `LeagueCountdownLine()` se lleva los tres tramos
+dentro, y el estado deja de leerse en el cuerpo. El tercer camino no estaba en la lista.
 
-Cuando toque esa pantalla hay que decidir entre dos caminos:
+Síntoma visible, no solo teórico: la cabecera ponía **"3d 15:07:21"**, segundos a tres días
+vista, mientras Inicio ya ponía **"3d 15h"**. Ahora las dos ponen lo mismo.
 
-- Mover el cálculo dentro del `Scaffold`, que ya es un ámbito más estrecho que la función
-  entera. Barato, pero sigue invalidando toda la cabecera oscura.
-- Extraer el reloj y su formato a un fichero compartido que usen las dos pantallas. Más
-  limpio y quita la duplicación, pero hay que resolver el `buildAnnotatedString`.
+⚠️ **El color NO se copia de Inicio, y es el detalle que más fácil sería estropear.**
+`LeagueCountdownText()` usa `orangeStrong` porque allí el reloj va sobre el fondo claro.
+Aquí va sobre la cabecera oscura, que es un degradado **fijo en los dos temas**. Medido en
+el píxel de la captura, bajo esa línea el fondo es `#282D26`:
 
-No se ha tocado ahora: es otra pantalla y la revisión va de una en una.
+| color | sobre `#282D26` | veredicto |
+|---|---|---|
+| `OrangePrimary` (el que hay) | **5,16** | pasa los 4,5 |
+| `orangeStrong` claro | **2,98** | lo rompería |
+
+La razón queda escrita junto al `color =`, con los números, para que no se "arregle" luego.
 
 ### F11 · `check_theme_colors.py` solo caza los colores del tema CLARO
 
@@ -427,6 +436,62 @@ abrir los ajustes de ubicación del sistema con `Settings.ACTION_LOCATION_SOURCE
 Merece su propio cambio y su propia verificación.
 
 ## Decisiones tomadas
+
+### Pantalla 11 · Liga semanal — 2026-12-10
+
+**Lo que iba a reportar como el peor fallo de la sesión y no existía.** El texto del CTA
+(`Text(ctaText, …)`) no lleva color explícito y su contenedor puede ser `successStrong`.
+Di por hecho que ahí entraba `contentColorFor`, que para un color ajeno al esquema
+devuelve `Unspecified` y cae a `LocalContentColor`: casi-blanco sobre verde brillante,
+**1,66** en oscuro.
+
+Lo comprobé desensamblando material3 1.4.0 (el AAR de la caché de Gradle) antes de
+contarlo. `buttonColors(containerColor = X)` hace
+`getDefaultButtonColors(scheme).copy(…)`, y ese `copy` es un `takeOrElse` inlineado que
+compara cada argumento contra `16L` — el valor empaquetado de `Color.Unspecified` — y se
+queda con el del objeto base. **No hay ninguna llamada a `contentColorFor`.** El color de
+contenido se queda en `onPrimary`, que en este tema es negro: **3,94** en claro y
+**11,30** en oscuro. No hay fallo y no se tocó nada.
+
+⚠️ **Lección: una creencia sobre cómo resuelve la librería es verificable, y hay que
+verificarla.** La severidad del "fallo" dependía entera de esa creencia.
+
+Lo mismo con el reloj: `millisUntilNextMonday()` ya cierra con `maxOf(0L, …)`, así que la
+aritmética de esta pantalla no puede sacar negativos. El `coerceAtLeast(0L)` de Inicio es
+cinturón y tirantes, no un arreglo que hubiera que portar.
+
+**Aplicado:**
+
+1. **F10, el reloj a 1 Hz** — ver su ficha. Extraído a `LeagueCountdownLine()`, con latido
+   adaptativo y los formatos cortos. El color se queda en `OrangePrimary` a propósito.
+2. **El indicador de carga**, `OrangePrimary` sobre `#F8F9FA` = **2,69** de los 3,0 que
+   pide un gráfico. Leído en el píxel de la captura, no solo en el código. A
+   `orangeStrong`: 4,66 en claro y 8,33 en oscuro.
+3. **El "45 XP" de cada fila**, 14sp en negrita — texto grande para el comprobador, umbral
+   3,0 — en `OrangePrimary` sobre `surface` = **2,84** en claro (en oscuro ya daba 6,00).
+   A `orangeStrong`: 4,91 y 7,29.
+4. **Nit**: el botón de la liga vacía era el único de los tres idénticos sin `color =`.
+   Se pinta igual (negro); ahora los tres se leen igual.
+
+**Verificado en pantalla**: la cabecera en claro y en oscuro, y al 130 % de escala de
+fuente. El contador pone **"3d 14h"** donde antes ponía "3d 15:07:21", y al 130 % la frase
+entera cabe en una línea — mejor que antes, porque el texto es más corto.
+
+**NO verificado en pantalla**, y conviene saberlo:
+
+- **Las filas, el CTA, la tarjeta de progreso y la de "fuera del top".** La cuenta del
+  revisor no tiene ciudad, así que la pantalla cae a la liga global, que tiene **una sola
+  entrada**: pinta el podio y debajo el "añade tu ciudad". Llegar a las filas exigiría
+  escribir XP, que es solo Admin SDK y tocaría datos de usuarios reales.
+- **El indicador de carga con su color nuevo.** Los datos de la liga vienen de la caché de
+  Firestore y el estado de carga no dura ni un fotograma; cortar la red deja la app clavada
+  en el splash, antes de llegar. Es el mismo token y el mismo cambio ya verificados en las
+  pantallas 9 y 10.
+
+**Visto y NO arreglado:** mientras carga, el título pone **"⚔️ Liga Local ·"**, con el
+separador colgando y nada detrás — el " · " va dentro del propio string (`lg_title_city`)
+y la etiqueta de semana está vacía hasta que llega el `weekKey`. Son unos segundos cada
+vez que se abre. Obliga a tocar los strings en los dos idiomas y da poco a cambio.
 
 ### Pantalla 10 · Qué pido aquí — 2026-12-10
 
