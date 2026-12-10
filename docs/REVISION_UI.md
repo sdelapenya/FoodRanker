@@ -27,7 +27,7 @@ Estado: `⬜ pendiente` · `🔍 en revisión` · `✅ cerrada`
 | 10 | Qué pido aquí (`NearbyDishesScreen`) | recapturada 2026-12-10 | ✅ **arreglada** (queda F17) |
 | 11 | Liga semanal (`LeagueScreen`) | recapturada 2026-12-10 | ✅ **arreglada** (F10 cerrado) |
 | 12 | Notificaciones (`NotificationsScreen`) | recapturada 2026-12-10 | ✅ **arreglada** |
-| 13 | Mi perfil (`ProfileScreen`) | `19`–`22` | ⬜ |
+| 13 | Mi perfil (`ProfileScreen`) | recapturada 2026-12-10 | ✅ **arreglada** (F3 no existía) |
 | 14 | Editar perfil | `25_editar_perfil.png` | ⬜ |
 | 15 | Perfil ajeno | `35`, `36` | ⬜ |
 | 16 | Seguidores / Siguiendo (`FollowListScreen`) | `37_seguidores.png` | ⬜ |
@@ -115,11 +115,22 @@ sin aplicar en el `BottomSheet`. ⚠️ Comprobar si pasa igual con navegación 
 tres botones la barra ocupa más, y es justo el caso que el emulador por defecto no
 reproduce.
 
-### F3 · "Likes dados" y "Valoraciones dadas" se cortan por abajo
-**Pantalla 13 · Mi perfil** — `19_perfil.png`
+### ⚠️ F3 · NO EXISTE — comprobado en el banco 2026-12-10
+**Pantalla 13 · Mi perfil**
 
-En la tarjeta de estadísticas, la segunda línea de las etiquetas (*"dados"*, *"dadas"*)
-queda partida por el borde inferior de la tarjeta.
+Decía: *"en la tarjeta de estadísticas, la segunda línea de las etiquetas (dados, dadas)
+queda partida por el borde inferior de la tarjeta"*.
+
+**No se reproduce.** Buscado al 100% y al 130%, en claro y en oscuro: las etiquetas sí se
+parten en dos líneas, pero la tarjeta crece con ellas y no se corta nada. Leído el código,
+`ProfileStats2x2` no tiene ningún mecanismo que pueda recortar — ni altura fija ni `clip`;
+la `Column` deja 16dp por debajo. La captura que lo documentaba (`19_perfil.png`) ya no
+está en el repo, así que no hay con qué comparar.
+
+**Lección, la tercera de la misma familia en dos días**: una ficha de la libreta no vale
+como prueba. F9 en Publicar plato ya estaba arreglada, la barra de navegación de F15 no
+estaba afectada, y esto directamente no pasa. Comprobar siempre contra el código y contra
+la pantalla antes de "arreglar".
 
 ### F4 · El primer plato del feed empieza al 40% de la pantalla
 **Pantalla 2 · Inicio · Top** — `10_inicio.png`
@@ -1420,6 +1431,94 @@ El subtítulo de la tarjeta de plato, con la sesión iniciada, sale como
 *"Acapulco Gastro Burgers · **Alcázar de San Juan** · 1 v…"*: con el reorden cabe la
 ciudad **entera** y hasta empieza el recuento. Antes del cambio se cortaba en
 *"Alcázar de …"*. El reorden rinde mejor de lo previsto.
+
+## Pantalla 13 · Mi perfil (`ProfileScreen`) — 2026-12-10
+
+Commits `4b0828e` (la pantalla) y `74c5535` (`Theme.kt`, global).
+
+### Lo que la libreta daba por cierto y no lo era
+
+- **F3 no existe.** Ver su ficha, reescrita arriba.
+- **La predicción de F12 sobre la hoja de "Nueva lista" falla.** Decía que era *"la que más
+  papeletas tiene de estar rota igual"* que F2, por no tener `imePadding`. Se abrió la hoja
+  y se tocó el campo: **el teclado no lo tapa**, la hoja sube sola. `ModalBottomSheet` ya
+  gestiona el IME por su cuenta en la versión que usamos. Las otras dos filas de F12 en
+  este fichero (`:1707` platos de una lista, `:1901` editar plato) siguen sin comprobar:
+  la primera necesita una lista con platos y la segunda un plato propio, y la cuenta del
+  revisor no tiene ninguna de las dos cosas.
+
+### Lo que sí había, y no estaba anotado
+
+**Cinco de los doce emoji de "Nueva lista" no se podían elegir.** Doce opciones de 36dp
+más sus huecos suman 520dp y en 360dp quedan ~312dp útiles: entran siete. Un `Row` no se
+desplaza, así que las cinco últimas (♪ ☺ ✓ ● ▲) eran inalcanzables. Visto en el banco: la
+octava aparecía cortada por el borde derecho. Arreglado con `horizontalScroll`, y
+comprobado deslizando que las cinco se alcanzan.
+
+**Los iconos de la barra de estado se quedaban oscuros sobre la cabecera oscura.** Es el
+hallazgo global de esta pantalla y está en `Theme.kt`, no aquí. Detalle en el commit
+`74c5535`: el `SideEffect` del tema se pisaba el `DisposableEffect` de
+`LightStatusBarIcons()`, porque Compose despacha los `DisposableEffect` **antes** que los
+`SideEffect` en una misma composición. Pasaba tras cualquier recreación de la Activity, y
+el caso real es **cambiar el idioma desde esta misma pantalla**. 1,14 → 19,64.
+
+### F9 en la cabecera del perfil — cerrado
+
+El error de método que casi se cuela: medí el blanco contra la **última parada** del
+degradado y daba 4,56, que pasa. Pero el nombre, la bio y la ciudad no caen ahí — caen
+**entre la segunda y la tercera parada**, porque la columna está pegada abajo y la
+cabecera mide 220dp más el inset. Midiendo el color interpolado en la banda de cada texto:
+
+| | hoy | umbral | con la paleta nueva |
+|---|---|---|---|
+| nombre, 22sp | **2,51** | 3,0 | 5,99 |
+| bio, 13sp al 85% | **2,14** | 4,5 | 4,99 |
+| ciudad, 12sp al 75% | **1,91** | 4,5 | 5,14 |
+
+Los dos tonos nuevos no son nuevos: `BF3D10` es el de Entrada y `A33308` el de Publicar
+plato. La ciudad sube de 0,75 a 0,85 de alpha porque a 12sp es texto normal y al 75% se
+quedaba en 4,32. Comprobado a tres alturas de barra de estado por si cambia el inset.
+**Medido en pantalla: 2,43 → 6,56.**
+
+### Decisiones de contraste
+
+- Los cinco iconos de las filas de ajustes iban a `OrangePrimary` al 85% sobre su propio
+  tinte al 6%: **2,33 leído en el píxel**, con umbral 3,0 por ser gráfico. Con
+  `orangeStrong`, 4,61.
+- La barra de progreso del nivel pasa a `orangeStrong`. **Es una excepción deliberada a lo
+  que se hizo en Publicar plato**, donde una barra de 3dp a 2,84 se dejó con su
+  `contraste-ok`. Aquí son 8dp sobre el `divider`, dan **2,29** —faltan 0,71, no 0,16— y
+  es el gráfico principal de la tarjeta.
+- Dos colores clavados a mano: `#D32F2F` en el "Eliminar" del diálogo de plato (2,80 en
+  oscuro) y `#FFCC80` en el borde de la tarjeta de rival. El segundo es **exactamente**
+  `AccentSoftBorderLight`: el par de tokens ya existía y `LeagueScreen` ya lo usaba. Sin
+  él, en oscuro ese borde decorativo daba 9,29 — gritando como si fuese texto.
+- Tres `TextButton` sin color (F16) igualados a `textSecondary`, que es lo que ya hacían
+  los otros dos "Cancelar" de este mismo fichero.
+- **No se tocó** `EditProfileSheet` (líneas 1450–1513): es la pantalla 14 y cae en su turno.
+
+### Lo que queda abierto de esta pantalla
+
+- **La Liga tiene el problema contrario, y es mío de la pantalla 11.** Su cabecera oscura
+  **no** se dibuja bajo la barra de estado —el `Scaffold` sin `topBar` le mete el inset
+  por arriba—, así que la franja de la barra es `background` claro y los iconos blancos
+  que pide `LightStatusBarIcons()` quedan a **1,05**. Comprobado con `git stash` que
+  **es anterior** al arreglo de `Theme.kt` y no una regresión suya. El comentario de
+  `LeagueScreen.kt:64` ("Cabecera oscura bajo la barra de estado") es falso. Lo más
+  pequeño y correcto sería **quitar esa llamada** de la Liga, no mover el layout.
+- A 130% la pestaña "Guardados (1)" vuelve a partirse en mitad de palabra
+  (*"Guardado / s (1)"*), pese al comentario que dice que bajar a 12sp lo evitaba. Evita
+  el caso del 100%, no el del 130%.
+- `TrendingScreen.kt:106` usa el mismo degradado `OrangePrimary → #FF8C42` que acabamos de
+  retirar de aquí. Mirar al llegar a esa pantalla.
+
+### Cierre del banco de esta pantalla
+
+**No se creó ninguna lista** (la hoja se descartó las dos veces), no se publicó nada y no
+se guardó ningún cambio de perfil. Tamaño de letra y modo claro/oscuro devueltos a su
+sitio. Emulador apagado.
+
+---
 
 ### Cierre del banco
 
