@@ -252,7 +252,19 @@ fun FoodRankerTheme(
             // (Play Console lo marca como "API obsoleta para la vista de extremo a
             // extremo"). Con enableEdgeToEdge() la barra es transparente y el color lo
             // pone el propio contenido; aquí solo se elige el tono de los iconos.
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
+            //
+            // ⚠️ El `if` no sobra. Este bloque es un SideEffect y `LightStatusBarIcons()`
+            // usa un DisposableEffect: en una misma composición Compose despacha primero
+            // los DisposableEffect y DESPUÉS los SideEffect, así que el tema se pisaba la
+            // elección de la pantalla. Se veía en cualquier recreación de la Activity
+            // estando en Perfil, Liga o Entrada -- cambiar el tamaño de letra, girar, o
+            // cambiar el idioma desde la propia pantalla de Perfil: los iconos se
+            // quedaban OSCUROS sobre la cabecera oscura, medido en 1,14 de contraste, y
+            // solo se arreglaban saliendo y volviendo. Solo pasaba en tema claro, porque
+            // en oscuro los dos piden lo mismo.
+            if (darkStatusBarRequests.get() == 0) {
+                WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
+            }
         }
     }
 
