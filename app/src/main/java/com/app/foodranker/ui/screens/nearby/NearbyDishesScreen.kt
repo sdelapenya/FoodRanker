@@ -10,6 +10,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AddCircleOutline
@@ -21,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -95,7 +98,7 @@ fun NearbyDishesScreen(
         Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
             when {
                 uiState.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = OrangePrimary)
+                    CircularProgressIndicator(color = FoodTheme.colors.orangeStrong)
                 }
 
                 uiState.noLocationPermission -> EmptyStateCentered(
@@ -106,7 +109,19 @@ fun NearbyDishesScreen(
                     onAction = { permisoUbicacion.launch(PERMISOS_UBICACION) }
                 )
 
-                uiState.results.isEmpty() -> Column {
+                // ⚠️ ESTA COLUMNA NO TENIA SCROLL, y es la rama que mas contenido mete.
+                //
+                // Debajo del estado vacio van hasta 10 locales de Places (el repositorio
+                // pide `setMaxResultCount(10)`), y sin scroll la mitad no se alcanzaban.
+                // Medido en el banco a 720x1640 con densidad 320: el bloque vacio ocupa
+                // 566 de los 1348 px de contenido, quedan 782, la cabecera se lleva ~70 y
+                // cada fila de local ~138 -> caben unas CINCO de las diez.
+                //
+                // Y es justo la pantalla donde mas duele: es el momento de "no hay nada
+                // nuestro por aqui, pero mira estos sitios donde podrias ser el primero".
+                uiState.results.isEmpty() -> Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState())
+                ) {
                     EmptyStateCentered(
                         icon = Icons.Default.MyLocation,
                         title = stringResource(R.string.nrb_empty),
@@ -126,7 +141,7 @@ fun NearbyDishesScreen(
                     )
                     if (uiState.isSearchingPlaces) {
                         Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(modifier = Modifier.size(24.dp), color = OrangePrimary)
+                            CircularProgressIndicator(modifier = Modifier.size(24.dp), color = FoodTheme.colors.orangeStrong)
                         }
                     }
                     if (uiState.placesSuggestions.isNotEmpty()) {
@@ -145,16 +160,38 @@ fun NearbyDishesScreen(
                                     .padding(horizontal = 16.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                // Esta misma lista, en VenuePicker, ya corta nombre y
+                                // direccion a una linea y se salta la direccion si viene
+                                // vacia. Aqui no, y eso hacia crecer unas filas mas que
+                                // otras en la unica lista de la app que no cabia entera.
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(suggestion.name, fontWeight = FontWeight.SemiBold, color = FoodTheme.colors.textPrimary)
-                                    Text(suggestion.address, fontSize = 12.sp, color = FoodTheme.colors.textSecondary)
+                                    Text(
+                                        suggestion.name,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = FoodTheme.colors.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (suggestion.address.isNotBlank()) {
+                                        Text(
+                                            suggestion.address,
+                                            fontSize = 12.sp,
+                                            color = FoodTheme.colors.textSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                                 // Sin una pista visual, la lista parecía decorativa: los
                                 // testers informaron de que no se podía "hacer nada" con ella.
+                                //
+                                // ⚠️ Y la pista que se añadió por eso iba en el naranja de
+                                // marca sobre el fondo gris claro: 2,69, ni se acerca al
+                                // 3,0 que WCAG pide a un grafico. Con `orangeStrong`, 4,66.
                                 Icon(
                                     Icons.Default.AddCircleOutline,
                                     contentDescription = stringResource(R.string.nrb_post_here),
-                                    tint = OrangePrimary
+                                    tint = FoodTheme.colors.orangeStrong
                                 )
                             }
                             HorizontalDivider(color = FoodTheme.colors.divider, modifier = Modifier.padding(horizontal = 16.dp))
@@ -169,12 +206,33 @@ fun NearbyDishesScreen(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
+                                // ⚠️ El nombre no tenia `weight` ni `maxLines`, y comparte
+                                // Row con la distancia. Un Row mide primero a los hijos SIN
+                                // peso, asi que un nombre que necesite todo el ancho deja a
+                                // la distancia sin margen para medirse.
+                                //
+                                // REPRODUCIDO en el banco subiendo la escala de fuente al
+                                // 130%, con "Pasteleria Panaderia Fuentes":
+                                //
+                                //     antes:  `Pasteleria Panaderia Fuentes1,0`  y el "km"
+                                //             partido solo a la linea siguiente
+                                //     ahora:  `Pasteleria Panaderia Fue...  1,0 km`
+                                //
+                                // Al 100% todavia no se ve, porque ese nombre entra con unos
+                                // ocho caracteres de margen -- pero los nombres los pone
+                                // Google Places, no nosotros, y el 130% lo usa gente de
+                                // verdad. El Spacer es la leccion de PlateCard: con el
+                                // nombre al maximo, el hueco seria cero.
                                 Text(
                                     nearbyVenue.venue.name,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 15.sp,
-                                    color = FoodTheme.colors.textPrimary
+                                    color = FoodTheme.colors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
                                 )
+                                Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     formatDistance(nearbyVenue.distanceMeters),
                                     fontSize = 12.sp,

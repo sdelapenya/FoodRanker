@@ -24,7 +24,7 @@ Estado: `⬜ pendiente` · `🔍 en revisión` · `✅ cerrada`
 | 7 | Explorar · cuadrícula y orden | recapturada 2026-12-09 | ✅ **arreglada** |
 | 8 | Detalle de plato (`PlateDetailScreen`) | recapturada 2026-12-09 | ✅ **arreglada** |
 | 9 | Publicar plato (`AddPlateScreen`) | recapturada 2026-12-09 | ✅ **arreglada** |
-| 10 | Qué pido aquí (`NearbyDishesScreen`) | `16`, `17` | ⬜ |
+| 10 | Qué pido aquí (`NearbyDishesScreen`) | recapturada 2026-12-10 | ✅ **arreglada** (queda F17) |
 | 11 | Liga semanal (`LeagueScreen`) | `18_liga.png` | ⬜ |
 | 12 | Notificaciones (`NotificationsScreen`) | `13_notificaciones.png` | ⬜ |
 | 13 | Mi perfil (`ProfileScreen`) | `19`–`22` | ⬜ |
@@ -395,7 +395,94 @@ de Explorar, el campo de comentario del detalle y la hoja de editar perfil.
 únicos de la app sin `colors=` propio. Para verlos hay que cerrar sesión, y la cuenta del
 banco es la del revisor de Play. Por código les toca la misma mejora que al resto.
 
+### F17 · "Sin ubicación" y "sin permiso" se tratan como lo mismo, y eso deja un callejón sin salida
+**`NearbyDishesViewModel.load()`** — ABIERTO, encontrado 2026-12-10
+
+```kotlin
+val location = venueRepository.currentLocation()
+if (location == null) {
+    _uiState.value = NearbyDishesUiState(noLocationPermission = true)
+    return@launch
+}
+```
+
+`currentLocation()` devuelve null por DOS motivos distintos: que no haya permiso, o que la
+ubicación del sistema esté apagada / no haya fijación. Los dos acaban en
+`noLocationPermission = true`.
+
+**Reproducido por accidente durante la verificación de la pantalla 10**, con el permiso
+concedido (comprobado en `dumpsys package`: `granted=true` en las dos) y la ubicación del
+sistema apagada:
+
+- La pantalla dice **"Necesitamos tu ubicación — activa el permiso de ubicación"**, cuando
+  el permiso ya está activo.
+- El botón "Activar ubicación" relanza la petición de permiso. Como ya está concedido, el
+  sistema responde al instante sin enseñar nada, `load()` se vuelve a ejecutar, vuelve a
+  fallar y se vuelve a la misma pantalla. **Pulsarlo no hace absolutamente nada**, y no hay
+  ninguna pista de qué hay que tocar de verdad.
+
+No se arregla dentro de la pasada de la pantalla 10 porque **no es un fallo de UI**: toca el
+ViewModel y necesita decidir qué mensaje y qué acción dar en el caso nuevo (lo normal sería
+abrir los ajustes de ubicación del sistema con `Settings.ACTION_LOCATION_SOURCE_SETTINGS`).
+Merece su propio cambio y su propia verificación.
+
 ## Decisiones tomadas
+
+### Pantalla 10 · Qué pido aquí — 2026-12-10
+
+**Dos cosas que PARECIAN fallos y no lo eran**, comprobadas antes de proponerlas: el
+"★ 9,3" que salía pegado al nombre del plato **tiene** su hueco de 8dp (es el Spacer que
+se añadió en la pantalla 5, funcionando), y `PlateCardHorizontal` ya usa los tokens de
+medalla.
+
+**Aplicado:**
+
+1. **La lista de locales de Google no se podía recorrer.** La rama `results.isEmpty()` es un
+   `Column` pelado con un `forEach`, **sin scroll**, y debajo del estado vacío mete hasta 10
+   locales (`setMaxResultCount(10)` en `VenueRepository`). Medido en el banco: el bloque
+   vacío ocupa **566 de los 1348 px** de contenido, quedan 782, la cabecera se lleva ~70 y
+   cada fila ~138 → **caben unas cinco de las diez**. Y es justo el momento de "no hay nada
+   nuestro por aquí, pero mira estos sitios donde podrías ser el primero". Resuelto con
+   `Modifier.verticalScroll(rememberScrollState())`.
+
+2. **El icono `+` de la fila iba a 2,69.** Tiene gracia: el comentario que hay encima dice
+   que se añadió porque *"los testers informaron de que no se podía hacer nada con la
+   lista"*. La pista que se puso porque no se veía, no se veía. → `orangeStrong` (4,66).
+
+3. **Nombre y dirección de la sugerencia, a una línea**, y la dirección se salta si viene
+   vacía. Esa misma lista, en `VenuePicker`, ya lo hacía así; aquí no, y hacía crecer unas
+   filas más que otras en la única lista de la app que no cabía entera.
+
+4. **Los dos `CircularProgressIndicator`**, de 2,69 a `orangeStrong`.
+
+5. **El nombre del local en los resultados no tenía `weight` ni `maxLines`** y compartía
+   `Row` con la distancia. Lo propuse como fallo LATENTE, diciendo que no lo había
+   reproducido — el nombre más largo de los datos de hoy entra con unos ocho caracteres de
+   margen. **Luego sí se reprodujo**, subiendo la escala de fuente al 130% (la misma técnica
+   que se usó en la pantalla 1), con `git stash` para tener el antes y el después:
+
+   | | antes | después |
+   |---|---|---|
+   | 130%, "Pastelería Panadería Fuentes" | `Pastelería Panadería Fuentes1,0` y **"km" solo en la línea siguiente** | `Pastelería Panadería Fue…  1,0 km`, en una línea |
+
+   ⚠️ **Mi predicción del modo de fallo era inexacta**: dije que la distancia
+   "desaparecería". Lo que hace de verdad es quedarse sin ancho, pegarse al nombre y partir
+   en dos líneas. El arreglo es el mismo, pero conviene anotar que lo describí mal antes de
+   verlo.
+
+**Encontrado de rebote y NO arreglado:** ver F17 (callejón sin salida cuando el permiso está
+concedido pero la ubicación del sistema está apagada).
+
+**Verificado en el banco** a 720x1640 densidad 320: la lista de resultados en claro al 100% y
+al 130%, con antes/después, y el indicador de carga en oscuro.
+
+⚠️ **Lo que NO se ha podido verificar en pantalla:** la rama `results.isEmpty()` entera — o
+sea el scroll nuevo, el icono `+` y las filas de sugerencia. Para llegar a ella hace falta
+estar en un sitio sin platos propios cerca, y **el emulador no deja mover el GPS**: la
+consola acepta `geo fix` y el proveedor sigue devolviendo la misma posición. Se llegó a la
+OTRA rama vacía de la misma pantalla (quitando el permiso) para medir al píxel la altura del
+bloque, que es el dato que sostiene el cálculo del scroll; el alto de fila sale del código.
+
 
 ### Pantalla 9 · Publicar plato — 2026-12-09
 
