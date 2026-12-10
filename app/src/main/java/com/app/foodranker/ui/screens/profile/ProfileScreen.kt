@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items as lazyItems
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -434,7 +435,7 @@ fun ProfileScreen(
                                 modifier = Modifier.weight(1f),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (uiState.isFollowing) FoodTheme.colors.divider else OrangePrimary,
-                                    contentColor = if (uiState.isFollowing) FoodTheme.colors.textPrimary else Color.White
+                                    contentColor = if (uiState.isFollowing) FoodTheme.colors.textPrimary else FoodTheme.colors.onOrange
                                 ),
                                 shape = RoundedCornerShape(12.dp)
                             ) {
@@ -453,7 +454,7 @@ fun ProfileScreen(
                                         .clickable { onNavigateToFollowList(userId, true) }
                                         .padding(8.dp)
                                 ) {
-                                    Text(uiState.followerCount.formatCompact(), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = OrangePrimary)
+                                    Text(uiState.followerCount.formatCompact(), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = FoodTheme.colors.orangeStrong)
                                     Text(stringResource(R.string.prof_followers), fontSize = 11.sp, color = FoodTheme.colors.textSecondary)
                                 }
                                 Column(
@@ -462,7 +463,7 @@ fun ProfileScreen(
                                         .clickable { onNavigateToFollowList(userId, false) }
                                         .padding(8.dp)
                                 ) {
-                                    Text(uiState.followingCount.formatCompact(), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = OrangePrimary)
+                                    Text(uiState.followingCount.formatCompact(), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = FoodTheme.colors.orangeStrong)
                                     Text(stringResource(R.string.prof_following), fontSize = 11.sp, color = FoodTheme.colors.textSecondary)
                                 }
                             }
@@ -841,7 +842,9 @@ fun ProfileScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) { Text(stringResource(R.string.action_cancel)) }
+                TextButton(onClick = { showDeleteDialog = false }) {
+                    Text(stringResource(R.string.action_cancel), color = FoodTheme.colors.textSecondary)
+                }
             }
         )
     }
@@ -859,7 +862,7 @@ private fun ProfileSectionTitle(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = OrangePrimary.copy(alpha = 0.92f),
+                tint = FoodTheme.colors.orangeStrong,
                 modifier = Modifier.size(24.dp)
             )
             Text(title, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = FoodTheme.colors.textPrimary)
@@ -919,7 +922,7 @@ private fun ProfileSocialChip(value: String, label: String, onClick: () -> Unit)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 4.dp)
     ) {
-        Text(value, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = OrangePrimary)
+        Text(value, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = FoodTheme.colors.orangeStrong)
         Text(label, fontSize = 12.sp, color = FoodTheme.colors.textSecondary, fontWeight = FontWeight.Medium)
     }
 }
@@ -1004,8 +1007,8 @@ private fun ProfileAccountDangerZone(
                 icon = Icons.Default.CardGiftcard,
                 title = stringResource(R.string.prof_invite),
                 subtitle = stringResource(R.string.prof_invite_sub),
-                iconTint = OrangePrimary,
-                arrowTint = OrangePrimary,
+                iconTint = FoodTheme.colors.orangeStrong,
+                arrowTint = FoodTheme.colors.orangeStrong,
                 backgroundColor = FoodTheme.colors.accentSoft,
                 onClick = onReferral
             )
@@ -1056,7 +1059,7 @@ private fun ProfileAccountDangerZone(
                         opcionesIdioma.firstOrNull { it.first == idiomaActual }?.second
                             ?: R.string.lang_system
                     ),
-                    iconTint = OrangePrimary.copy(alpha = 0.85f),
+                    iconTint = FoodTheme.colors.orangeStrong,
                     onClick = { mostrarDialogoIdioma = true }
                 )
 
@@ -1095,7 +1098,7 @@ private fun ProfileAccountDangerZone(
                         },
                         confirmButton = {
                             TextButton(onClick = { mostrarDialogoIdioma = false }) {
-                                Text(stringResource(R.string.action_cancel))
+                                Text(stringResource(R.string.action_cancel), color = FoodTheme.colors.textSecondary)
                             }
                         }
                     )
@@ -1107,7 +1110,7 @@ private fun ProfileAccountDangerZone(
                 icon = Icons.Outlined.Notifications,
                 title = stringResource(R.string.prof_notifications),
                 subtitle = stringResource(R.string.prof_notifications_sub),
-                iconTint = OrangePrimary.copy(alpha = 0.85f),
+                iconTint = FoodTheme.colors.orangeStrong,
                 onClick = {
                     // Se abren los ajustes del sistema en vez de montar interruptores
                     // propios: desde Android 8 cada canal (likes, moderación, recordatorio)
@@ -1136,7 +1139,7 @@ private fun ProfileAccountDangerZone(
             ProfileMenuRow(
                 icon = Icons.Default.Block,
                 title = stringResource(R.string.block_list_entry),
-                iconTint = OrangePrimary.copy(alpha = 0.85f),
+                iconTint = FoodTheme.colors.orangeStrong,
                 onClick = onBloqueados
             )
 
@@ -1145,7 +1148,7 @@ private fun ProfileAccountDangerZone(
             ProfileMenuRow(
                 icon = Icons.Outlined.Lock,
                 title = stringResource(R.string.prof_privacy),
-                iconTint = OrangePrimary.copy(alpha = 0.85f),
+                iconTint = FoodTheme.colors.orangeStrong,
                 onClick = onPrivacy
             )
 
@@ -1154,7 +1157,7 @@ private fun ProfileAccountDangerZone(
             ProfileMenuRow(
                 icon = Icons.AutoMirrored.Outlined.Article,
                 title = stringResource(R.string.prof_terms),
-                iconTint = OrangePrimary.copy(alpha = 0.85f),
+                iconTint = FoodTheme.colors.orangeStrong,
                 onClick = onTerms
             )
 
@@ -1243,7 +1246,14 @@ private fun ProfileHero(
         modifier = Modifier
             .fillMaxWidth()
             .height(220.dp + paddingTop)
-            .background(Brush.verticalGradient(listOf(CabeceraOscura, OrangePrimary, Color(0xFFFF8C42))))
+            // F9. Encima van el nombre, la bio y la ciudad, los tres en BLANCO, y caen
+            // entre la segunda y la tercera parada -- no sobre la ultima, asi que medir
+            // solo el tono final no vale. Con `OrangePrimary -> FF8C42` el peor punto de
+            // cada texto daba 2,51 / 2,14 / 1,91. Los dos tonos de abajo no son nuevos:
+            // BF3D10 es el de la pantalla de Entrada y A33308 el de Publicar plato.
+            // Ahora el peor punto da 5,99 / 4,99 / 5,14, comprobado ademas a tres
+            // alturas distintas de barra de estado.
+            .background(Brush.verticalGradient(listOf(CabeceraOscura, Color(0xFFBF3D10), Color(0xFFA33308))))
     ) {
         // Brillo tipo "historias" detrás del avatar y scrim superior legible sobre la barra
         Box(
@@ -1320,10 +1330,12 @@ private fun ProfileHero(
                     Icon(
                         Icons.Outlined.LocationOn,
                         contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.75f),
+                        // 0.85 y no 0.75: a 12sp esto es texto normal y pide 4,5. Al 75%
+                        // sobre el degradado nuevo se queda en 4,32; al 85% da 5,14.
+                        tint = Color.White.copy(alpha = 0.85f),
                         modifier = Modifier.size(14.dp)
                     )
-                    Text(city, fontSize = 12.sp, color = Color.White.copy(alpha = 0.75f))
+                    Text(city, fontSize = 12.sp, color = Color.White.copy(alpha = 0.85f))
                 }
             }
         }
@@ -1386,7 +1398,7 @@ private fun VerticalDivider() {
 @Composable
 fun StatItem(value: String, label: String, modifier: Modifier = Modifier) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
-        Text(text = value, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = OrangePrimary, textAlign = TextAlign.Center)
+        Text(text = value, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = FoodTheme.colors.orangeStrong, textAlign = TextAlign.Center)
         Spacer(Modifier.height(2.dp))
         Text(text = label, fontSize = 11.sp, color = FoodTheme.colors.textSecondary, textAlign = TextAlign.Center)
     }
@@ -1570,7 +1582,11 @@ private fun LevelCard(xp: Int, badges: List<String>, leagueWins: Int = 0) {
             LinearProgressIndicator(
                 progress = { progress },
                 modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
-                color = OrangePrimary,
+                // 8dp de alto sobre `divider`: OrangePrimary se queda en 2,29 con umbral
+                // 3,0 de grafico. No es el caso de la barra de 3dp de Publicar plato
+                // (2,84, 0,16 corto y marcada contraste-ok): aqui falta 0,71 y la barra
+                // es el grafico principal de la tarjeta. `orangeStrong` da 3,97.
+                color = FoodTheme.colors.orangeStrong,
                 trackColor = FoodTheme.colors.divider
             )
 
@@ -1620,7 +1636,7 @@ private fun LevelCard(xp: Int, badges: List<String>, leagueWins: Int = 0) {
             text = { Text(stringResource(b.descriptionRes), fontSize = 14.sp) },
             confirmButton = {
                 TextButton(onClick = { badgeDetail = null }) {
-                    Text(stringResource(R.string.prof_understood), color = OrangePrimary, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.prof_understood), color = FoodTheme.colors.orangeStrong, fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -1654,7 +1670,7 @@ private fun CollectionsSection(
             verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.prof_my_lists), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = FoodTheme.colors.textPrimary)
             TextButton(onClick = { showCreate = true }) {
-                Text(stringResource(R.string.prof_new_list), color = OrangePrimary, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.prof_new_list), color = FoodTheme.colors.orangeStrong, fontWeight = FontWeight.Medium)
             }
         }
 
@@ -1729,7 +1745,7 @@ private fun CollectionsSection(
 
                 if (isLoadingCollectionPlates) {
                     Box(modifier = Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = OrangePrimary)
+                        CircularProgressIndicator(color = FoodTheme.colors.orangeStrong)
                     }
                 } else if (collectionPlates.isEmpty()) {
                     Box(modifier = Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.Center) {
@@ -1819,7 +1835,9 @@ private fun CollectionsSection(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { collectionToDelete = null }) { Text(stringResource(R.string.action_cancel)) }
+                TextButton(onClick = { collectionToDelete = null }) {
+                    Text(stringResource(R.string.action_cancel), color = FoodTheme.colors.textSecondary)
+                }
             }
         )
     }
@@ -1829,7 +1847,14 @@ private fun CollectionsSection(
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(stringResource(R.string.prof_new_list_title), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = FoodTheme.colors.textPrimary)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Doce opciones de 36dp mas sus huecos suman 520dp, y en un movil de
+                // 360dp quedan ~312dp utiles: solo entran siete. Las cinco ultimas no se
+                // podian elegir de ninguna manera, porque un Row no se desplaza. Visto en
+                // el banco: la octava aparecia cortada por el borde derecho.
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     emojiOptions.forEach { emoji ->
                         Surface(modifier = Modifier.size(36.dp).clickable { newEmoji = emoji },
                             shape = MaterialTheme.shapes.small,
@@ -1842,7 +1867,9 @@ private fun CollectionsSection(
                     label = { Text(stringResource(R.string.prof_list_name)) }, placeholder = { Text(stringResource(R.string.prof_list_hint)) },
                     modifier = Modifier.fillMaxWidth(), singleLine = true,
                     shape = MaterialTheme.shapes.small,
-                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = OrangePrimary, focusedLabelColor = OrangePrimary))
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = FoodTheme.colors.orangeStrong,
+                        focusedLabelColor = FoodTheme.colors.orangeStrong))
                 Button(onClick = { onCreateCollection(newName, newEmoji); showCreate = false; newName = "" },
                     enabled = newName.isNotBlank(), modifier = Modifier.fillMaxWidth().height(50.dp),
                     shape = MaterialTheme.shapes.small,
@@ -1888,7 +1915,7 @@ private fun EditPlateSheet(
             },
             confirmButton = {
                 TextButton(onClick = { confirmDelete = false; onDelete() }) {
-                    Text(stringResource(R.string.action_delete), color = Color(0xFFD32F2F), fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.action_delete), color = FoodTheme.colors.errorStrong, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -1925,7 +1952,7 @@ private fun EditPlateSheet(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(Icons.Default.Edit, contentDescription = null, tint = OrangePrimary)
+                Icon(Icons.Default.Edit, contentDescription = null, tint = FoodTheme.colors.orangeStrong)
                 Text(
                     text = stringResource(R.string.prof_edit_plate, plate.name),
                     style = MaterialTheme.typography.titleMedium,
@@ -1959,7 +1986,9 @@ private fun EditPlateSheet(
                         fontSize = 11.sp
                     )
                 },
-                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = OrangePrimary, focusedLabelColor = OrangePrimary)
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = FoodTheme.colors.orangeStrong,
+                    focusedLabelColor = FoodTheme.colors.orangeStrong)
             )
             OutlinedTextField(
                 value = description,
@@ -1970,7 +1999,9 @@ private fun EditPlateSheet(
                 singleLine = false, maxLines = 4,
                 shape = MaterialTheme.shapes.small,
                 supportingText = { Text("${description.length}/$maxLen", color = FoodTheme.colors.textSecondary, fontSize = 11.sp) },
-                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = OrangePrimary, focusedLabelColor = OrangePrimary)
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = FoodTheme.colors.orangeStrong,
+                    focusedLabelColor = FoodTheme.colors.orangeStrong)
             )
             Button(
                 onClick = { onSave(name, description) },
@@ -2077,7 +2108,7 @@ fun PlateGridItem(plate: Plate, modifier: Modifier = Modifier, showEditButton: B
                 Text(plate.name, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = FoodTheme.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("${plate.city}, ${plate.country}", fontSize = 11.sp, color = FoodTheme.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (plate.likes > 0) {
-                    Text("❤️ ${plate.likes.formatCompact()}", fontSize = 11.sp, color = OrangePrimary)
+                    Text("❤️ ${plate.likes.formatCompact()}", fontSize = 11.sp, color = FoodTheme.colors.orangeStrong)
                 }
             }
         }
@@ -2092,7 +2123,7 @@ private fun RivalCard(rivalName: String, rivalXp: Int, gap: Int) {
             .padding(horizontal = 16.dp, vertical = 6.dp),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = FoodTheme.colors.accentSoft),
-        border = BorderStroke(1.dp, Color(0xFFFFCC80)),
+        border = BorderStroke(1.dp, FoodTheme.colors.accentSoftBorder),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Row(
