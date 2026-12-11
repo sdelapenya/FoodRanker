@@ -31,7 +31,7 @@ Estado: `⬜ pendiente` · `🔍 en revisión` · `✅ cerrada`
 | 14 | Editar perfil | recapturada 2026-12-11 | ✅ **arreglada** (F12 acertaba) |
 | 15 | Perfil ajeno | recapturada 2026-12-11 | ✅ **arreglada** |
 | 16 | Seguidores / Siguiendo (`FollowListScreen`) | recapturada 2026-12-11 | ✅ **arreglada** |
-| 17 | Invita amigos (`ReferralScreen`) | `23_invita_amigos.png` | ⬜ |
+| 17 | Invita amigos (`ReferralScreen`) | recapturada 2026-12-11 | ✅ **arreglada** |
 | 18 | Usuarios bloqueados (`BloqueadosScreen`) | `24_bloqueados.png` | ⬜ |
 | 19 | Idioma | `40_idioma.png` | ⬜ |
 | 20 | Términos de Servicio (`TermsOfServiceScreen`) | `02_terminos.png` | ⬜ |
@@ -1811,6 +1811,95 @@ parque actual (~15 usuarios) es hipotético.
 No se siguió ni se dejó de seguir a nadie: la pantalla es de solo lectura y no se pulsó
 ninguna fila. Tamaño de letra y modo claro devueltos a su sitio. Emulador apagado y
 `adb devices` vacío.
+
+
+---
+
+## Pantalla 17 · Invita amigos (`ReferralScreen`) — 2026-12-11
+
+### Lo gordo no era color: la pantalla NO hacía scroll
+
+El `Column` raíz llevaba `fillMaxSize()` y ningún `verticalScroll`. Comprobado en el banco
+intentando deslizar: la captura antes y después era la misma salvo el reloj.
+
+| | qué se perdía |
+|---|---|
+| al 100% | la tarjeta **"Cómo funciona" entera** — asomaba su borde blanco en y=1490 y ahí se acababa |
+| al 130% | además el botón **"Compartir mi código" partido por la mitad**: una franja naranja sin texto |
+
+O sea que al 130% la acción principal de la pantalla no se podía pulsar, y con cualquier
+tamaño de letra los tres pasos que explican el mecanismo —incluido "tú ganas 100 XP y tu
+amigo 50"— eran inalcanzables.
+
+### La cabecera: decisión de Sergio, mismo naranja y tinta negra
+
+Se le ofrecieron dos salidas y eligió la primera:
+
+1. **Dejar el degradado `#FF8C00 → #FF5722` y pasar la tinta a `onOrange` (negro).**
+2. Degradado oscuro `#BF3D10 → #A33308` con tinta blanca, como la cabecera del perfil.
+
+La elegida mantiene la pantalla viva y además es el patrón que ya usan el botón
+"Compartir" de esta misma pantalla y los chips de Publicar plato.
+
+⚠️ Ojo: estos colores están escritos a pelo y **no siguen al tema**, así que el fallo se
+daba en claro Y en oscuro. Ahora pasa en los dos.
+
+### Todo medido en la captura, antes y después
+
+| | antes | umbral | después |
+|---|---|---|---|
+| titular de la cabecera, 20sp Black | **2,87** | 3,0 | 7,80 |
+| frase de la cabecera, 14sp al 88% | **2,69** | 4,5 | 6,51 |
+| el código, 26sp Black | **2,84** | 3,0 | 4,91 |
+| icono de copiar | **2,84** | 3,0 | 4,91 |
+| indicador de carga | 2,84 (por cálculo) | 3,0 | 4,91 |
+
+Los tres de la tarjeta fallaban solo en claro: en oscuro `OrangePrimary` sobre `#1C1C1E` da
+6,00. En oscuro, con `orangeStrong`, el código queda en 7,29.
+
+⚠️ El código a 26sp Black es texto grande, así que su umbral era 3,0 y fallaba por 0,16.
+**No se le aplicó la excusa de "contraste-ok" que sí llevan otros 2,84 del proyecto**: el
+código es exactamente lo que se viene a leer a esta pantalla.
+
+### El ViewModel se tragaba el error
+
+`load()` hacía `Fallos.reportar` y `isLoading = false` sin poner nada en el estado, y la
+pantalla no tiene rama de error. Si fallaba, el código salía como "—", el botón de
+compartir quedaba desactivado (`referralCode.isNotEmpty()`) y nadie decía por qué. Ahora
+`ReferralUiState` tiene `error` y lo enseña el mismo snackbar que ya existía para el aviso
+de copiado. Misma familia que el `toggleFollow` de la pantalla 15.
+
+### Lo que se comprobó y está bien — sobre todo el XP
+
+Lo que más importaba: **el XP lo reparte el Admin SDK, no el cliente.** `applyReferralCode`
+solo escribe el documento de `referrals` y marca `referredByUserId`; `onReferralCreated`
+hace el resto dentro de una transacción con marca `processed`, para que un reintento del
+disparador no duplique `referralCount` ni el XP.
+
+Y los números que enseña la pantalla **cuadran con el servidor**, comprobado uno a uno:
+`referralCount * 100` contra `XP_REFERRAL_REFERRER = 100`, y el texto "tú ganas 100 XP y tu
+amigo 50 XP" contra `XP_REFERRAL_REFERRED = 50`.
+
+También hay en el código un comentario que ya corrigió un texto falso: la frase decía "y
+sube posiciones en la liga", y es mentira porque invitar llama a `awardXP` y nunca a
+`addLeagueXP`.
+
+### Visto y NO tocado
+
+- La etiqueta del segundo contador dice "XP ganados" para `referralCount * 100`, que en
+  rigor son los XP ganados **por invitar**, no los totales. El contexto lo salva (va al
+  lado de "Amigos invitados") y cambiarlo obliga a tocar los dos idiomas.
+- `RewardManager.XP_REFERRAL = 100` existe y la pantalla escribe el 100 a mano. Da igual
+  hoy, pero son dos sitios que pueden separarse.
+- El `Snackbar` fija `Color(0xFF2A2A2A)` y `Color.White` a pelo: 14,35, correcto en los dos
+  temas, pero es otro color escrito a mano que el comprobador no ve (F11).
+
+### Cierre del banco de la pantalla 17
+
+Pantalla de solo lectura salvo copiar al portapapeles y compartir: **no se pulsó ni copiar
+ni compartir**, así que no salió nada de la app. El código de invitación de la cuenta del
+revisor ya existía, no se creó ninguno. Tamaño de letra y modo claro devueltos. Emulador
+apagado y `adb devices` vacío.
 
 ---
 

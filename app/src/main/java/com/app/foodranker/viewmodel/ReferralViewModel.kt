@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.app.foodranker.utils.ErrorMapper
 import com.app.foodranker.utils.Fallos
 import com.app.foodranker.utils.ReferralManager
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -21,7 +22,9 @@ data class ReferralUiState(
     val referralCount: Int = 0,
     val shareText: String = "",
     val isLoading: Boolean = false,
-    val copiedFeedback: String? = null
+    val copiedFeedback: String? = null,
+    /** Fallo al cargar el código. Lo enseña el mismo snackbar que el aviso de copiado. */
+    val error: String? = null
 )
 
 @HiltViewModel
@@ -55,8 +58,15 @@ class ReferralViewModel @Inject constructor(
                     isLoading = false
                 )
             } catch (e: Exception) {
+                // Sin esto el fallo era mudo: el código se quedaba en "—", el botón de
+                // compartir desactivado (`referralCode.isNotEmpty()`) y nadie decía por
+                // qué -- parecía que la pantalla simplemente no funciona. El snackbar
+                // ya estaba montado para el aviso de copiado.
                 Fallos.reportar(e, "invitaciones: cargar")
-                _uiState.value = _uiState.value.copy(isLoading = false)
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    error = ErrorMapper.toUserMessage(e)
+                )
             }
         }
     }
@@ -67,5 +77,9 @@ class ReferralViewModel @Inject constructor(
 
     fun clearCopiedFeedback() {
         _uiState.value = _uiState.value.copy(copiedFeedback = null)
+    }
+
+    fun clearError() {
+        _uiState.value = _uiState.value.copy(error = null)
     }
 }

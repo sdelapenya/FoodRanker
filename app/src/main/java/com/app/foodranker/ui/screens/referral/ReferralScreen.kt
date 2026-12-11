@@ -5,6 +5,8 @@ import com.app.foodranker.R
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -43,6 +45,12 @@ fun ReferralScreen(
         viewModel.clearCopiedFeedback()
     }
 
+    LaunchedEffect(uiState.error) {
+        val msg = uiState.error ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(msg)
+        viewModel.clearError()
+    }
+
     Scaffold(
         snackbarHost = {
             SnackbarHost(snackbarHostState) { data ->
@@ -66,10 +74,19 @@ fun ReferralScreen(
         },
         containerColor = FoodTheme.colors.background
     ) { padding ->
+        // ⚠️ El `verticalScroll` no es cosmético: sin él esta pantalla NO cabía. Visto
+        // en el banco con la geometría del Redmi (720x1640, 320dpi): al 100% la tarjeta
+        // "Cómo funciona" entera quedaba fuera -- asomaba su borde blanco y ahí se
+        // acababa, así que los tres pasos que explican el mecanismo (incluido "tú ganas
+        // 100 XP y tu amigo 50") no se podían leer de ninguna manera. Y al 130% de
+        // fuente se partia por la mitad el botón "Compartir mi código", que es LA
+        // acción de la pantalla. Comprobado que no desplazaba: la captura antes y
+        // después de deslizar era la misma salvo el reloj.
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(20.dp)
@@ -99,9 +116,18 @@ fun ReferralScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text("🍽️", fontSize = 48.sp)
+                        // ⚠️ La tinta era BLANCA y el degradado es naranja claro: medido
+                        // en pantalla daba 2,87 con umbral 3,0 el titular y 2,69 con
+                        // umbral 4,5 la frase. Y falla en los DOS temas, porque estos
+                        // colores están escritos a pelo y no siguen al tema.
+                        //
+                        // No se toca el degradado: la tinta pasa a `onOrange` (negro),
+                        // que es lo que ya hacen el botón "Compartir" de esta misma
+                        // pantalla y los chips de Publicar plato. Sobre esta gama da
+                        // 9,00 arriba y 6,64 abajo; la frase al 88%, 7,91 y 6,02.
                         Text(
                             stringResource(R.string.ref_headline),
-                            color = Color.White,
+                            color = FoodTheme.colors.onOrange,
                             fontWeight = FontWeight.Black,
                             fontSize = 20.sp,
                             textAlign = TextAlign.Center
@@ -112,7 +138,7 @@ fun ReferralScreen(
                         // sin comer ni valorar nada.
                         Text(
                             stringResource(R.string.ref_sub),
-                            color = Color.White.copy(alpha = 0.88f),
+                            color = FoodTheme.colors.onOrange.copy(alpha = 0.88f),
                             fontSize = 14.sp,
                             textAlign = TextAlign.Center
                         )
@@ -161,7 +187,12 @@ fun ReferralScreen(
                         Box(
                             modifier = Modifier.fillMaxWidth().height(48.dp),
                             contentAlignment = Alignment.Center
-                        ) { CircularProgressIndicator(color = OrangePrimary, modifier = Modifier.size(24.dp)) }
+                        ) {
+                            CircularProgressIndicator(
+                                color = FoodTheme.colors.orangeStrong,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
                     } else {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -172,7 +203,11 @@ fun ReferralScreen(
                                 uiState.referralCode.ifEmpty { "—" },
                                 fontSize = 26.sp,
                                 fontWeight = FontWeight.Black,
-                                color = OrangePrimary,
+                                // 26sp Black es texto grande, así que el umbral es 3,0 de
+                                // gráfico -- y `OrangePrimary` se quedaba en 2,84 sobre la
+                                // tarjeta blanca. No es un 0,16 cualquiera: el código es
+                                // LO que se viene a leer a esta pantalla. 4,91.
+                                color = FoodTheme.colors.orangeStrong,
                                 letterSpacing = 4.sp
                             )
                             IconButton(
@@ -183,7 +218,11 @@ fun ReferralScreen(
                                 },
                                 enabled = uiState.referralCode.isNotEmpty()
                             ) {
-                                Icon(Icons.Default.ContentCopy, contentDescription = stringResource(R.string.ref_copy), tint = OrangePrimary)
+                                Icon(
+                                    Icons.Default.ContentCopy,
+                                    contentDescription = stringResource(R.string.ref_copy),
+                                    tint = FoodTheme.colors.orangeStrong
+                                )
                             }
                         }
                     }
@@ -218,6 +257,10 @@ fun ReferralScreen(
 
             // How it works
             HowItWorksCard()
+
+            // Con `spacedBy(20.dp)` no hay hueco DESPUÉS del último hijo, y la tarjeta
+            // acababa pegada al borde al llegar abajo del todo.
+            Spacer(Modifier.height(4.dp))
         }
     }
 }
