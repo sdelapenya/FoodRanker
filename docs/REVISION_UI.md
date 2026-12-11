@@ -1499,13 +1499,17 @@ quedaba en 4,32. Comprobado a tres alturas de barra de estado por si cambia el i
 
 ### Lo que queda abierto de esta pantalla
 
-- **La Liga tiene el problema contrario, y es mío de la pantalla 11.** Su cabecera oscura
-  **no** se dibuja bajo la barra de estado —el `Scaffold` sin `topBar` le mete el inset
-  por arriba—, así que la franja de la barra es `background` claro y los iconos blancos
-  que pide `LightStatusBarIcons()` quedan a **1,05**. Comprobado con `git stash` que
-  **es anterior** al arreglo de `Theme.kt` y no una regresión suya. El comentario de
-  `LeagueScreen.kt:64` ("Cabecera oscura bajo la barra de estado") es falso. Lo más
-  pequeño y correcto sería **quitar esa llamada** de la Liga, no mover el layout.
+- ✅ **RESUELTO el 2026-12-11: la Liga tenía el problema contrario, y era mío de la
+  pantalla 11.** Su cabecera oscura **no** se dibuja bajo la barra de estado —el
+  `Scaffold` sin `topBar` le mete el inset por arriba—, así que la franja de la barra es
+  `background` claro y los iconos blancos que pedía `LightStatusBarIcons()` quedaban a
+  **1,05: el reloj invisible**. Comprobado con `git stash`, reconstruyendo e instalando la
+  versión anterior, que **era previo** al arreglo de `Theme.kt` y no una regresión suya.
+  El comentario de `LeagueScreen.kt:64` ("Cabecera oscura bajo la barra de estado") decía
+  justo lo contrario de lo que pasaba. Arreglado quitando la llamada, que es lo mínimo:
+  mover el layout habría cambiado el aspecto de la pantalla sin necesidad. Medido
+  **1,05 → 5,63** en claro, 19,44 en oscuro, y comprobado el traspaso `Perfil → atrás →
+  Liga`, que es el caso para el que se escribió el contador de `darkStatusBarRequests`.
 - A 130% la pestaña "Guardados (1)" vuelve a partirse en mitad de palabra
   (*"Guardado / s (1)"*), pese al comentario que dice que bajar a 12sp lo evitaba. Evita
   el caso del 100%, no el del 130%.

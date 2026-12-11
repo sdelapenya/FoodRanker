@@ -61,8 +61,13 @@ fun LeagueScreen(
     onNavigateToProfile: () -> Unit = {},
     viewModel: LeagueViewModel = hiltViewModel()
 ) {
-    // Cabecera oscura bajo la barra de estado — ver LightStatusBarIcons.
-    LightStatusBarIcons()
+    // Aqui NO va LightStatusBarIcons(), aunque la cabecera sea oscura: este Scaffold no
+    // tiene topBar y el LazyColumn aplica su `padding`, asi que la cabecera empieza por
+    // DEBAJO de la barra de estado. Esa franja es `background`, claro en tema claro, y
+    // pedir iconos blancos los dejaba a 1,05 de contraste -- el reloj invisible. Lo decia
+    // un comentario que afirmaba justo lo contrario. Sin la llamada, los iconos siguen al
+    // tema: oscuros en claro, claros en oscuro, que es lo correcto sobre `background`.
+    // Si algun dia la cabecera se sube bajo la barra de estado, hay que volver a ponerla.
 
     val uiState by viewModel.uiState.collectAsState()
     val currentUserId = viewModel.currentUserId
