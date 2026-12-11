@@ -51,8 +51,18 @@ fun FollowListScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { viewModel.load() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.action_refresh), tint = OrangePrimary)
+                    // `enabled` no sobra: `load()` no tiene guardia de reentrada, así que
+                    // cada toque de más era otra consulta a Firestore. Y mientras carga el
+                    // cuerpo se sustituye por el indicador, o sea que el botón se queda
+                    // ahí, pulsable, sin nada que refrescar.
+                    IconButton(onClick = { viewModel.load() }, enabled = !uiState.isLoading) {
+                        Icon(
+                            Icons.Default.Refresh,
+                            contentDescription = stringResource(R.string.action_refresh),
+                            // Medido en pantalla: `OrangePrimary` daba 2,84 sobre la barra
+                            // blanca, con umbral 3,0 de gráfico. `orangeStrong` da 4,91.
+                            tint = FoodTheme.colors.orangeStrong
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = FoodTheme.colors.surface)
@@ -63,7 +73,12 @@ fun FollowListScreen(
             uiState.isLoading -> Box(
                 modifier = Modifier.fillMaxSize().padding(padding),
                 contentAlignment = Alignment.Center
-            ) { CircularProgressIndicator(color = OrangePrimary) }
+            ) {
+                // 2,69 sobre el fondo claro, con umbral 3,0. Cazado en el banco
+                // disparando el refresco y capturando en el mismo golpe: con la caché
+                // de Firestore no dura ni medio segundo.
+                CircularProgressIndicator(color = FoodTheme.colors.orangeStrong)
+            }
 
             uiState.error != null -> Box(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(32.dp),
@@ -162,7 +177,14 @@ private fun FollowRowItem(
                 color = FoodTheme.colors.textPrimary,
                 modifier = Modifier.weight(1f)
             )
-            Text(stringResource(R.string.fl_view_profile), fontSize = 12.sp, color = OrangePrimary, fontWeight = FontWeight.Medium)
+            // 12sp Medium no es texto grande, así que el umbral es 4,5 y `OrangePrimary`
+            // se quedaba en 2,84 sobre la tarjeta blanca. `orangeStrong` da 4,91.
+            Text(
+                stringResource(R.string.fl_view_profile),
+                fontSize = 12.sp,
+                color = FoodTheme.colors.orangeStrong,
+                fontWeight = FontWeight.Medium
+            )
         }
     }
 }

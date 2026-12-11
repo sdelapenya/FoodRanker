@@ -30,7 +30,7 @@ Estado: `⬜ pendiente` · `🔍 en revisión` · `✅ cerrada`
 | 13 | Mi perfil (`ProfileScreen`) | recapturada 2026-12-10 | ✅ **arreglada** (F3 no existía) |
 | 14 | Editar perfil | recapturada 2026-12-11 | ✅ **arreglada** (F12 acertaba) |
 | 15 | Perfil ajeno | recapturada 2026-12-11 | ✅ **arreglada** |
-| 16 | Seguidores / Siguiendo (`FollowListScreen`) | `37_seguidores.png` | ⬜ |
+| 16 | Seguidores / Siguiendo (`FollowListScreen`) | recapturada 2026-12-11 | ✅ **arreglada** |
 | 17 | Invita amigos (`ReferralScreen`) | `23_invita_amigos.png` | ⬜ |
 | 18 | Usuarios bloqueados (`BloqueadosScreen`) | `24_bloqueados.png` | ⬜ |
 | 19 | Idioma | `40_idioma.png` | ⬜ |
@@ -1729,6 +1729,88 @@ que offline no entra por el `catch` — se queda esperando. El camino que sí en
 **No se siguió a nadie, no se bloqueó a nadie y no se envió ninguna denuncia.** Los dos
 diálogos se abrieron solo para medirlos y se cerraron con la tecla Atrás. Tamaño de letra
 y modo claro/oscuro devueltos a su sitio. Emulador apagado y `adb devices` vacío.
+
+
+---
+
+## Pantalla 16 · Seguidores / Siguiendo (`FollowListScreen`) — 2026-12-11
+
+Pantalla corta y de las bien escritas. **Todo lo que fallaba era el mismo color**:
+`OrangePrimary` usado como tinta o como icono, que pasa en tema oscuro y suspende en
+claro. Los tres medidos en la captura, no calculados:
+
+| | antes | umbral | después |
+|---|---|---|---|
+| "Ver perfil" de cada fila, 12sp Medium | **2,84** | 4,5 | 4,91 |
+| icono Refrescar de la barra | **2,84** | 3,0 | 4,91 |
+| indicador de carga | **2,69** | 3,0 | 4,66 |
+
+En oscuro los tres quedan en 7,29 / 7,29 / 8,33.
+
+El indicador costó cazarlo: hay que disparar el refresco y capturar en el mismo golpe,
+porque Firestore sirve de caché y el estado no dura ni medio segundo.
+
+**Y el botón de refrescar no se desactivaba.** `load()` no tiene guardia de reentrada, así
+que cada toque de más era otra consulta a Firestore, y mientras carga el cuerpo se
+sustituye por el indicador — el botón se quedaba ahí, pulsable, sin nada que refrescar.
+Ahora lleva `enabled = !uiState.isLoading`.
+
+⚠️ **Ese `enabled` no cambia el aspecto del icono**, y conviene saberlo: el `tint`
+explícito del `Icon` pisa el color de contenido deshabilitado del `IconButton`, así que
+sigue viéndose igual de naranja mientras carga. Se deja así a propósito: la carga dura una
+fracción de segundo y un cambio de color solo sería un parpadeo.
+
+### ⚠️ Trampa del banco que casi hace reportar una regresión falsa
+
+Al abrir el perfil propio, la cabecera salía con el degradado **viejo** — el naranja
+brillante que se cambió en la pantalla 13. Antes de contarlo se compararon los hashes:
+
+```
+instalada en el emulador   31c65f72…
+recién construida          ea103590…
+```
+
+**El emulador había restaurado una instantánea antigua con una APK vieja dentro.** Se
+arrancaba con `-no-snapshot-save` pero NO con `-no-snapshot-load`, así que al encenderlo
+cargó el estado guardado de hace sesiones. Reinstalando, el degradado sale como debe
+(`#A43308` medido en el borde inferior).
+
+**Receta:** arrancar con `-no-snapshot-load`, y después de instalar comprobar que
+`md5sum` de la APK construida y el de `pm path` coinciden. En esta sesión se hizo y dieron
+`a2765c34` los dos.
+
+### Una predicción mía que era falsa
+
+Anuncié que esta pantalla arrastraría el mismo `toggleFollow` silencioso de la 15. **No lo
+tiene**: las filas no llevan botón de seguir, solo "Ver perfil", y toda la fila navega al
+perfil.
+
+### Lo que se miró y está bien
+
+`FollowListViewModel` es de los buenos del proyecto: trata el error con `ErrorMapper` y
+ofrece reintentar, filtra los bloqueos en los dos sentidos, coge el id del documento y no
+del campo —con su comentario explicando que un perfil antiguo podría no traerlo—, ordena
+por nombre y guarda el título como id de recurso para que siga a un cambio de idioma sin
+recrear nada. El nombre de la fila lleva `weight(1f)`, así que "Ver perfil" nunca se
+trunca; a 130% con el nombre más largo que hay en producción todavía entra en una línea.
+El botón "Reintentar" hereda `onPrimary`, que en este tema es negro: 7,41, el mismo caso
+ya comprobado del CTA de la liga vacía.
+
+### Visto y NO tocado
+
+**Al refrescar, la lista entera desaparece.** Las filas se van y queda el indicador solo en
+mitad de la pantalla. Se ve en la captura `r16_h_spin.png`. No es un fallo de color: es que
+el estado de carga sustituye al contenido en vez de superponerse. Cambiarlo es diseño, no
+arreglo.
+
+**`limit(200)` en la consulta de `follows`** y sin aviso de que se ha truncado. Con el
+parque actual (~15 usuarios) es hipotético.
+
+### Cierre del banco de la pantalla 16
+
+No se siguió ni se dejó de seguir a nadie: la pantalla es de solo lectura y no se pulsó
+ninguna fila. Tamaño de letra y modo claro devueltos a su sitio. Emulador apagado y
+`adb devices` vacío.
 
 ---
 
