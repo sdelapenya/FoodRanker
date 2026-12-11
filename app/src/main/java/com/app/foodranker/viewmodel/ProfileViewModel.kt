@@ -648,11 +648,20 @@ class ProfileViewModel @Inject constructor(
                     com.app.foodranker.utils.AnalyticsManager.logUserFollowed()
                 }
             } catch (e: Exception) {
-                // Importa más que la media: el contador local ya se puede haber movido,
-                // así que un fallo aquí deja al usuario viendo un "siguiendo" que el
-                // servidor no tiene.
+                // El comentario que había aquí decía que "el contador local ya se puede
+                // haber movido". No es cierto: los dos `copy(...)` de arriba van DESPUÉS
+                // del `await()`, así que si esto falla el estado local no se ha tocado.
+                //
+                // Lo que sí pasaba es que no se avisaba de nada. Y hay un camino de fallo
+                // concreto: la regla de `follows` prohibe crear el seguimiento si hay
+                // bloqueo de por medio, así que si la otra persona te bloquea mientras
+                // tienes su perfil abierto, el "Seguir" se deniega y la pantalla se
+                // quedaba exactamente igual. Se vuelve a pulsar y vuelve a no pasar nada.
+                // La pantalla ya tiene el snackbar enganchado a `error` esperando, igual
+                // que en `denunciarUsuario` aquí al lado.
                 Fallos.reportar(e, "perfil: seguir/dejar de seguir")
                 android.util.Log.e("Profile", "Error toggleFollow: ${e.message}")
+                _uiState.value = _uiState.value.copy(error = ErrorMapper.toUserMessage(e))
             } finally {
                 isTogglingFollow = false
             }

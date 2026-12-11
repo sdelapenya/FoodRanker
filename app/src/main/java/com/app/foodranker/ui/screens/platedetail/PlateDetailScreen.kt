@@ -1011,7 +1011,17 @@ fun ReportReasonDialog(
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.det_cancel)) } }
+        // El Cancelar sin color salía en `primary`, o sea el naranja de marca: 2,69
+        // sobre el fondo del diálogo en tema claro, con umbral 4,5. Y además dejaba
+        // la jerarquía del revés -- los tres motivos en texto plano y el único texto
+        // de color, el que parece EL botón, era el que no hace nada. En `textSecondary`
+        // da 4,59 en claro y 4,80 en oscuro, igual que el Cancelar del diálogo de
+        // bloquear. Este diálogo lo comparten las denuncias de plato y de comentario.
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.det_cancel), color = FoodTheme.colors.textSecondary)
+            }
+        }
     )
 }
 

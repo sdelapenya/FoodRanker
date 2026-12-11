@@ -29,7 +29,7 @@ Estado: `⬜ pendiente` · `🔍 en revisión` · `✅ cerrada`
 | 12 | Notificaciones (`NotificationsScreen`) | recapturada 2026-12-10 | ✅ **arreglada** |
 | 13 | Mi perfil (`ProfileScreen`) | recapturada 2026-12-10 | ✅ **arreglada** (F3 no existía) |
 | 14 | Editar perfil | recapturada 2026-12-11 | ✅ **arreglada** (F12 acertaba) |
-| 15 | Perfil ajeno | `35`, `36` | ⬜ |
+| 15 | Perfil ajeno | recapturada 2026-12-11 | ✅ **arreglada** |
 | 16 | Seguidores / Siguiendo (`FollowListScreen`) | `37_seguidores.png` | ⬜ |
 | 17 | Invita amigos (`ReferralScreen`) | `23_invita_amigos.png` | ⬜ |
 | 18 | Usuarios bloqueados (`BloqueadosScreen`) | `24_bloqueados.png` | ⬜ |
@@ -414,6 +414,25 @@ de Explorar, el campo de comentario del detalle y la hoja de editar perfil.
 ⚠️ **Lo que NO se ha podido verificar:** los tres campos de `EmailAuthSheet`, que son los
 únicos de la app sin `colors=` propio. Para verlos hay que cerrar sesión, y la cuenta del
 banco es la del revisor de Play. Por código les toca la misma mejora que al resto.
+
+### F16 · CASI CERRADO 2026-12-11 — `TextButton` sin color, que sale en naranja de marca
+
+Un `TextButton` sin `color` explícito pinta su texto en `colorScheme.primary`, o sea el
+naranja de marca: **2,69** sobre los fondos claros de la app, con umbral 4,5. Fue cayendo
+pantalla a pantalla según llegaba la revisión, y el último lote grande fue el "Cancelar"
+de `ReportReasonDialog` (pantalla 15, compartido con las denuncias de plato y comentario).
+
+⚠️ **La cuenta que yo mismo apunté aquí estaba muy mal.** Escribí "16 repartidos por
+siete pantallas". Contados de verdad el 2026-12-11, emparejando llaves en vez de mirar una
+ventana de caracteres: de los **30** `TextButton` de la app queda **UNO** sin color.
+
+**Lo que queda:** `AddPlateScreen.kt:164`, el "ponerle otro nombre" del diálogo de "ese
+plato ya existe en ese local". Es de la pantalla 9, ya cerrada, y es una línea.
+
+**Lección de método:** el detector de a ojo da falsos positivos Y falsos negativos. Cuatro
+casos que parecían sin color sí lo tenían, solo que más abajo del trozo que yo miraba.
+
+---
 
 ### F17 · "Sin ubicación" y "sin permiso" se tratan como lo mismo, y eso deja un callejón sin salida
 **`NearbyDishesViewModel.load()`** — ABIERTO, encontrado 2026-12-10
@@ -1588,6 +1607,128 @@ ese fichero.
 **No se guardó ningún cambio de perfil.** El diálogo de borrar cuenta se abrió solo para
 medirlo y se cerró con la tecla Atrás, sin tocar ningún botón. Tamaño de letra y modo
 claro/oscuro devueltos a su sitio. Emulador apagado.
+
+
+---
+
+## Pantalla 15 · Perfil ajeno (`ProfileScreen`, `isOwnProfile = false`) — 2026-12-11
+
+Es la misma `ProfileScreen` que la 13 con la bandera al revés, así que la mayor parte del
+color ya estaba arreglado. **Se comprobó en el píxel en vez de darlo por hecho**, con el
+perfil de otra persona abierto desde Explorar · Personas:
+
+| | medido en pantalla |
+|---|---|
+| "Seguir": texto negro sobre naranja (`onOrange`, de la 13) | 7,41 |
+| cifras de Seguidores / Siguiendo | 4,66 |
+| cifras de las cuatro estadísticas | 4,91 |
+| número de likes de las tarjetas de la cuadrícula | 4,91 |
+| icono y título "Platos públicos" | 4,66 / 16,18 |
+| barra de estado sobre la cabecera | 19,64 |
+| menú ⋮: texto, iconos | 15,25 / 5,86 |
+| diálogo de bloquear: rojo, "Cancelar", cuerpo | 5,62 / 4,83 / 4,83 |
+
+El diálogo de bloquear no se tocó: dice entero lo que va a pasar —incluido que deshace los
+seguimientos— antes de hacerlo, y los tres colores pasan.
+
+### Lo que se arregló
+
+**1. Seguir a alguien podía fallar en absoluto silencio.** El `catch` de `toggleFollow`
+llamaba a Crashlytics y a Logcat y **no tocaba `uiState.error`**, con el snackbar de la
+pantalla enganchado a ese campo esperando. El camino de fallo es real y concreto: la regla
+de `follows` prohibe crear el seguimiento si hay bloqueo de por medio
+(`!bloqueoEntre(followingId)` en `firestore.rules:543`), así que si la otra persona te
+bloquea mientras tienes su perfil abierto, el "Seguir" se deniega y no pasaba
+absolutamente nada. Veinte líneas más arriba, `denunciarUsuario` ya hacía lo correcto:
+`error = ErrorMapper.toUserMessage(e)`. Ahora las dos hacen lo mismo.
+
+**2. El comentario de ese `catch` decía lo contrario de lo que pasa.** Afirmaba que "el
+contador local ya se puede haber movido, así que un fallo aquí deja al usuario viendo un
+'siguiendo' que el servidor no tiene". No: los dos `copy(...)` están **después** del
+`await()`, así que si falla, el estado local no se ha tocado. El comentario justificaba el
+reporte a Crashlytics con un riesgo que no existe y de paso tapaba el que sí existía.
+
+**3. Desbloquear desde el menú no avisaba de nada si fallaba.** El menú llamaba a
+`viewModel.desbloquear(userId)` **sin callback**; el botón grande de la pantalla de perfil
+bloqueado llama a lo mismo **con** callback y enseña un snackbar. Dos accesos a la misma
+acción en la misma pantalla y uno se callaba. Ahora los dos dan el mismo aviso.
+
+**4. F16 — el "Cancelar" del diálogo de denuncia** (`ReportReasonDialog`, compartido con
+las denuncias de plato y de comentario de la pantalla 8). Medido en pantalla: `#FF6B35`
+sobre `#F8F9FA`, **2,69** con umbral 4,5. Y además dejaba la jerarquía del revés: los tres
+motivos en texto plano sin relieve, y el único texto de color —el que parece EL botón del
+diálogo— era el que no hace nada. Con `textSecondary`: **4,59** en claro.
+
+⚠️ En oscuro el naranja daba **4,92** y el gris da **4,80**: el cambio baja 0,12 en ese
+tema. Se hizo igual, porque los dos pasan de sobra y lo que se arregla es el 2,69 de claro
+más la inversión de jerarquía, que se da en los dos temas.
+
+**5. "Siguiendo" se partía por la mitad al 130%:** salía **"Siguie / ndo"**.
+
+### ⚠️ El arreglo del 130% costó tres vueltas de banco, y la primera lo empeoró
+
+Vale la pena dejarlo escrito porque el error fue de método, no de código: **calculé el
+ancho disponible de cabeza en vez de medirlo.**
+
+| intento | qué se hizo | resultado medido al 130% |
+|---|---|---|
+| de partida | sin `weight` en las columnas | "Seguidores" 1 línea, "Siguiendo" **2** |
+| 1.º | `weight(1f)` en las dos | **las DOS a 2 líneas** — peor |
+| 2.º | + hueco horizontal de 8dp a 2dp | "Siguiendo" bien, "Seguidores" **2** por una letra |
+| 3.º | + pesos de la fila 0,9 (botón) / 1,1 (contadores) | **las dos a 1 línea** ✔ |
+
+La aritmética que fallaba: di por hecho que los contadores disponían de 344px cuando en
+realidad la fila gasta 16dp de margen a cada lado **y** 12dp de hueco entre el botón y los
+contadores, así que son 632px a repartir y no 688. Con pesos 1/1 cada columna se queda en
+158px y "Seguidores" mide 152 medidos en la captura: no caben ni con 2dp de hueco. Por eso
+el botón cede peso — son dos palabras largas contra una corta.
+
+Al 100% el botón encoge 16px y no se nota; comprobado con captura antes y después.
+
+### Lo que NO se pudo verificar en el banco, y por qué
+
+**El fallo de seguir (punto 1) y el aviso de desbloquear (punto 3) van verificados contra
+el código y las reglas, no contra la pantalla.**
+
+- Para ver el primero hay que pulsar "Seguir", y eso crea un seguimiento real contra una
+  persona real: `onFollowCreated` (`functions/lib/index.js:1926`) le mete un "Nuevo
+  seguidor" en el buzón y eso dispara un aviso al móvil. Va contra la regla de que nadie
+  se entere de las pruebas.
+- Para ver el segundo —y la pantalla entera de perfil bloqueado— hay que bloquear a
+  alguien de verdad, y el bloqueo **deshace los seguimientos en los dos sentidos** sin
+  vuelta atrás.
+
+⚠️ Nota técnica para quien lo retome: **sin red no se reproduce.** Firestore encola la
+escritura en local y el `Task` de `set()` no completa hasta que el servidor responde, así
+que offline no entra por el `catch` — se queda esperando. El camino que sí entra es un
+`PERMISSION_DENIED`, que además deshace la escritura local.
+
+### Lo que se miró y NO era fallo
+
+- **Los platos de otro perfil se filtran a solo los aprobados** (`soloPublicos()` en
+  `ProfileViewModel.kt:151`). El perfil del autor no es la puerta de atrás para ver lo que
+  la moderación ya quitó de los listados.
+- **La barra de título con el perfil bloqueado o cargando.** Va opaca en `CabeceraOscura`
+  desde el principio y los iconos son blancos: 19,31. Ya estaba resuelto y comentado.
+- **El botón "Desbloquear" de la pantalla de bloqueado** no pasa `colors`, así que hereda
+  `primary` de contenedor y `onPrimary` —que en este tema es **negro**— de contenido: 7,41.
+  Es el mismo caso del CTA de la liga vacía, y por el mismo motivo no hay nada que tocar.
+- **`toggleFollow` ya tenía guardia de doble pulsación** (`isTogglingFollow`).
+
+### Lo que queda anotado y sin tocar
+
+- **El botón "Seguir" no tiene estado de carga.** `isTogglingFollow` es un campo privado
+  del ViewModel y no llega a `uiState`, así que durante la ida y vuelta al servidor la
+  pantalla no enseña nada. No se tocó porque exige meter el campo en el estado y no se
+  puede comprobar en el banco por lo dicho arriba.
+- **La pantalla de perfil bloqueado no hace scroll** (`Column` con `Center`, sin
+  `verticalScroll`). A 130% cabe de sobra por el cálculo del alto, pero no está vista.
+
+### Cierre del banco de la pantalla 15
+
+**No se siguió a nadie, no se bloqueó a nadie y no se envió ninguna denuncia.** Los dos
+diálogos se abrieron solo para medirlos y se cerraron con la tecla Atrás. Tamaño de letra
+y modo claro/oscuro devueltos a su sitio. Emulador apagado y `adb devices` vacío.
 
 ---
 

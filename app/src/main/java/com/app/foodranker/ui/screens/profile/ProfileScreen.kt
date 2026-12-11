@@ -249,6 +249,12 @@ fun ProfileScreen(
                     } else if (currentUser != null && currentUser.uid != userId) {
                         // Bloquear vive en un menú y no en un botón suelto: no es algo que
                         // deba poder pulsarse sin querer al volver atrás.
+                        // El mismo aviso que da el botón grande de la pantalla de
+                        // perfil bloqueado. Hasta ahora desbloquear desde el menú
+                        // llamaba sin callback, así que si fallaba no se decía nada:
+                        // el menú se cerraba y el perfil seguía bloqueado sin más.
+                        val desbloqueoHecho = stringResource(R.string.block_undone)
+                        val desbloqueoFallo = stringResource(R.string.block_failed)
                         Box {
                             IconButton(onClick = { menuBloqueo = true }) {
                                 Icon(
@@ -281,8 +287,15 @@ fun ProfileScreen(
                                     },
                                     onClick = {
                                         menuBloqueo = false
-                                        if (uiState.loBloqueeYo) viewModel.desbloquear(userId)
-                                        else confirmarBloqueo = true
+                                        if (uiState.loBloqueeYo) {
+                                            viewModel.desbloquear(userId) { ok ->
+                                                scope.launch {
+                                                    snackbarHostState.showSnackbar(
+                                                        if (ok) desbloqueoHecho else desbloqueoFallo
+                                                    )
+                                                }
+                                            }
+                                        } else confirmarBloqueo = true
                                     }
                                 )
                                 // Denunciar va junto a bloquear y no en un botón aparte:
@@ -432,7 +445,7 @@ fun ProfileScreen(
                         ) {
                             Button(
                                 onClick = { viewModel.toggleFollow(userId) },
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.weight(0.9f),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (uiState.isFollowing) FoodTheme.colors.divider else OrangePrimary,
                                     contentColor = if (uiState.isFollowing) FoodTheme.colors.textPrimary else FoodTheme.colors.onOrange
@@ -445,14 +458,33 @@ fun ProfileScreen(
                                 )
                             }
                             Row(
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.weight(1.1f),
                                 horizontalArrangement = Arrangement.SpaceEvenly
                             ) {
+                                // Dos cosas, y hacen falta las dos. Sin `weight(1f)` las
+                                // columnas se miden en orden: "Seguidores", que es más
+                                // largo, se queda con el ancho que necesita y a
+                                // "Siguiendo" le tocan las sobras -- al 130% de fuente no
+                                // le llegaban y la palabra se partía: "Siguie / ndo".
+                                //
+                                // ⚠️ Pero el `weight` SOLO empeora la cosa, y hicieron
+                                // falta tres vueltas de banco para dar con la medida. La
+                                // fila útil son 656px menos 24 de hueco = 632, así que
+                                // con pesos 1/1 cada columna se queda en 158 y
+                                // "Seguidores" mide 152: con 8dp de hueco a cada lado se
+                                // partían las DOS, y con 2dp se partía esta por una letra.
+                                // Por eso el botón cede peso (0,9 contra 1,1): los
+                                // contadores son dos palabras largas y "Seguir" es una
+                                // corta. Así la columna son 173px y el texto 165.
+                                // El hueco de 2dp no encoge el área pulsable: con `weight`
+                                // la columna ya ocupa su mitad entera, y `clickable` va
+                                // por fuera del `padding`.
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     modifier = Modifier
+                                        .weight(1f)
                                         .clickable { onNavigateToFollowList(userId, true) }
-                                        .padding(8.dp)
+                                        .padding(horizontal = 2.dp, vertical = 8.dp)
                                 ) {
                                     Text(uiState.followerCount.formatCompact(), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = FoodTheme.colors.orangeStrong)
                                     Text(stringResource(R.string.prof_followers), fontSize = 11.sp, color = FoodTheme.colors.textSecondary)
@@ -460,8 +492,9 @@ fun ProfileScreen(
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     modifier = Modifier
+                                        .weight(1f)
                                         .clickable { onNavigateToFollowList(userId, false) }
-                                        .padding(8.dp)
+                                        .padding(horizontal = 2.dp, vertical = 8.dp)
                                 ) {
                                     Text(uiState.followingCount.formatCompact(), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = FoodTheme.colors.orangeStrong)
                                     Text(stringResource(R.string.prof_following), fontSize = 11.sp, color = FoodTheme.colors.textSecondary)
