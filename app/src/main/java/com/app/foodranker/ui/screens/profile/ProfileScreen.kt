@@ -806,7 +806,7 @@ fun ProfileScreen(
                             snackbarHostState.showSnackbar(if (ok) textoHecho else textoFallo)
                         }
                     }
-                }) { Text(stringResource(R.string.block_action), color = ErrorRed) }
+                }) { Text(stringResource(R.string.block_action), color = FoodTheme.colors.errorStrong) }
             },
             dismissButton = {
                 TextButton(onClick = { confirmarBloqueo = false }) {
@@ -820,7 +820,7 @@ fun ProfileScreen(
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            title = { Text(stringResource(R.string.prof_delete_q), fontWeight = FontWeight.Bold, color = ErrorRed) },
+            title = { Text(stringResource(R.string.prof_delete_q), fontWeight = FontWeight.Bold, color = FoodTheme.colors.errorStrong) },
             text = {
                 Text(
                     stringResource(R.string.prof_delete_bullets),
@@ -838,7 +838,7 @@ fun ProfileScreen(
                         onError = { error -> deleteError = error }
                     )
                 }) {
-                    Text(stringResource(R.string.prof_delete_forever), color = ErrorRed, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.prof_delete_forever), color = FoodTheme.colors.errorStrong, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -1205,18 +1205,18 @@ private fun ProfileAccountDangerZone(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     if (deleteError != null) {
-                        Text(deleteError, color = ErrorRed, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
+                        Text(deleteError, color = FoodTheme.colors.errorStrong, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
                     }
                     OutlinedButton(
                         onClick = onDeleteClick,
                         enabled = !isDeleting,
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = ErrorRed),
-                        border = BorderStroke(1.dp, ErrorRed.copy(alpha = 0.45f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = FoodTheme.colors.errorStrong),
+                        border = BorderStroke(1.dp, FoodTheme.colors.errorStrong.copy(alpha = 0.45f)),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         if (isDeleting) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), color = ErrorRed, strokeWidth = 2.dp)
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), color = FoodTheme.colors.errorStrong, strokeWidth = 2.dp)
                         } else {
                             Icon(Icons.Default.DeleteForever, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
@@ -1459,7 +1459,7 @@ private fun EditProfileSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(Icons.Default.Edit, contentDescription = null, tint = OrangePrimary, modifier = Modifier.size(26.dp))
+                    Icon(Icons.Default.Edit, contentDescription = null, tint = FoodTheme.colors.orangeStrong, modifier = Modifier.size(26.dp))
                     Text(stringResource(R.string.prof_edit), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = FoodTheme.colors.textPrimary)
                 }
 
@@ -1474,8 +1474,8 @@ private fun EditProfileSheet(
                     shape = MaterialTheme.shapes.small,
                     supportingText = { Text("${bio.length}/${com.app.foodranker.utils.InputLimits.BIO}", color = FoodTheme.colors.textSecondary) },
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = OrangePrimary,
-                        focusedLabelColor = OrangePrimary
+                        focusedBorderColor = FoodTheme.colors.orangeStrong,
+                        focusedLabelColor = FoodTheme.colors.orangeStrong
                     )
                 )
 
@@ -1491,8 +1491,8 @@ private fun EditProfileSheet(
                         Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = FoodTheme.colors.textSecondary)
                     },
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = OrangePrimary,
-                        focusedLabelColor = OrangePrimary
+                        focusedBorderColor = FoodTheme.colors.orangeStrong,
+                        focusedLabelColor = FoodTheme.colors.orangeStrong
                     )
                 )
 
@@ -1505,15 +1505,15 @@ private fun EditProfileSheet(
                     singleLine = true,
                     isError = !websiteValid,
                     supportingText = if (!websiteValid) {
-                        { Text(stringResource(R.string.prof_web_invalid), color = ErrorRed, fontSize = 11.sp) }
+                        { Text(stringResource(R.string.prof_web_invalid), color = FoodTheme.colors.errorStrong, fontSize = 11.sp) }
                     } else null,
                     shape = MaterialTheme.shapes.small,
                     leadingIcon = {
                         Icon(Icons.Outlined.Link, contentDescription = null, tint = FoodTheme.colors.textSecondary)
                     },
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = OrangePrimary,
-                        focusedLabelColor = OrangePrimary
+                        focusedBorderColor = FoodTheme.colors.orangeStrong,
+                        focusedLabelColor = FoodTheme.colors.orangeStrong
                     )
                 )
 
@@ -1831,7 +1831,7 @@ private fun CollectionsSection(
                     onDeleteCollection(col.id)
                     collectionToDelete = null
                 }) {
-                    Text(stringResource(R.string.action_delete), color = ErrorRed, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.action_delete), color = FoodTheme.colors.errorStrong, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -1982,7 +1982,7 @@ private fun EditPlateSheet(
                 supportingText = {
                     Text(
                         stringResource(nameError ?: R.string.prof_plate_name_help),
-                        color = if (nameError != null) ErrorRed else FoodTheme.colors.textSecondary,
+                        color = if (nameError != null) FoodTheme.colors.errorStrong else FoodTheme.colors.textSecondary,
                         fontSize = 11.sp
                     )
                 },
