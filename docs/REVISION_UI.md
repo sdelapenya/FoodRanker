@@ -28,7 +28,7 @@ Estado: `⬜ pendiente` · `🔍 en revisión` · `✅ cerrada`
 | 11 | Liga semanal (`LeagueScreen`) | recapturada 2026-12-10 | ✅ **arreglada** (F10 cerrado) |
 | 12 | Notificaciones (`NotificationsScreen`) | recapturada 2026-12-10 | ✅ **arreglada** |
 | 13 | Mi perfil (`ProfileScreen`) | recapturada 2026-12-10 | ✅ **arreglada** (F3 no existía) |
-| 14 | Editar perfil | `25_editar_perfil.png` | ⬜ |
+| 14 | Editar perfil | recapturada 2026-12-11 | ✅ **arreglada** (F12 acertaba) |
 | 15 | Perfil ajeno | `35`, `36` | ⬜ |
 | 16 | Seguidores / Siguiendo (`FollowListScreen`) | `37_seguidores.png` | ⬜ |
 | 17 | Invita amigos (`ReferralScreen`) | `23_invita_amigos.png` | ⬜ |
@@ -1521,6 +1521,73 @@ quedaba en 4,32. Comprobado a tres alturas de barra de estado por si cambia el i
 **No se creó ninguna lista** (la hoja se descartó las dos veces), no se publicó nada y no
 se guardó ningún cambio de perfil. Tamaño de letra y modo claro/oscuro devueltos a su
 sitio. Emulador apagado.
+
+## Pantalla 14 · Editar perfil (`EditProfileSheet`) — 2026-12-11
+
+Commits `a69b3a9` (la pantalla) y `7adab90` (`Theme.kt`, global).
+
+### La libreta acierta por fin
+
+F12 daba esta hoja por correcta y **lo es**: la receta de "hoja que cabe" está puesta y
+funciona. El botón de guardar se ve entero, el teclado no lo tapa, y al 130% la hoja crece
+sin perder nada. Es la primera ficha que acierta en tres sesiones.
+
+### El hallazgo: una decisión nuestra que Material no respeta
+
+En `Color.kt` está escrito que *"`ErrorRed` se queda para `colorScheme.error`, pero NO vale
+como letra"*. La decisión es correcta y **estaba incompleta**:
+`OutlinedTextField(isError = true)` pinta **la etiqueta flotante y el texto de apoyo** con
+`colorScheme.error`. O sea que Material lo convierte en letra, y no hay forma de evitarlo
+salvo pasar colores a mano campo por campo.
+
+Visto en el banco escribiendo una URL inválida: etiqueta en rojo a **3,76** sobre blanco,
+umbral 4,5. Con el par `errorStrong`, 5,62 en claro y 7,50 en oscuro — donde `ErrorRed`
+llegaba por los pelos (4,52).
+
+Comprobado el radio de alcance **antes** de tocarlo: nada usa `error` como contenedor y
+nada usa `onError`, así que solo afecta a textos, bordes e iconos de error.
+
+### Los ErrorRed a mano de `ProfileScreen.kt`
+
+Cinco no llegaban, todos letra normal con umbral 4,5: "Bloquear" del diálogo (3,57), el
+mensaje de error al borrar cuenta (3,76), el texto del botón de eliminar cuenta (3,76),
+"URL no válida" (3,76) y el error del nombre del plato (3,76). **Dos de ellos son de la
+pantalla 13 y se me pasaron al revisarla.**
+
+Los otros cuatro **sí** pasaban (negrita o 24sp, 3,57 con umbral 3,0) y van también a
+`errorStrong`: no por el contraste, sino para que no queden dos rojos de tinta distintos
+una vez cambiado `colorScheme.error`. `ErrorRed` se queda sin un solo uso como tinta en
+ese fichero.
+
+### Dos cosas comprobadas que NO eran fallo
+
+- **El validador de la web tiene la forma del ReDoS clásico** —un cuantificador dentro de
+  otro, `([\w-]+\.)+`— y corre en cada pulsación de tecla. No lo es: `[\w-]` no puede
+  casar un punto, así que cada repetición queda clavada a su punto y no hay ambigüedad
+  donde retroceder. Cronometrado igualmente con el peor caso al tope de 200 caracteres:
+  **0,6 ms**.
+- El contador de la bio, los límites de `InputLimits` y el `sanitized()` son coherentes.
+
+### Abierto, sin tocar
+
+- ⚠️ **El campo "Web o red social" no hace nada.** Se valida, se limpia y se guarda en
+  Firestore, y **no se muestra en ninguna parte**: ni en la cabecera propia ni en el perfil
+  de otro. El único sitio donde se vuelve a leer es este mismo formulario. O se enseña o se
+  quita; las dos son decisión de producto.
+- **Tocar fuera de la hoja descarta todo sin preguntar.** Reproducido: escrito el campo de
+  web, tocado fuera, perdido. **No se arregla a propósito**: `onDismissRequest` salta
+  cuando la hoja ya se está cerrando, así que habría que volver a abrirla, y
+  `confirmValueChange` no cubre el toque en el velo. Para tres campos cortos el remedio es
+  peor que la enfermedad. Si se quiere, se hace.
+- `EmailAuthSheet.kt:230` usa `colorScheme.error` como letra y se arregla solo con el
+  cambio del tema, **pero no se ha podido ver en pantalla**: hay que cerrar sesión para
+  llegar a esa hoja y la cuenta del banco es la del revisor.
+
+### Cierre del banco de la pantalla 14
+
+**No se guardó ningún cambio de perfil.** El diálogo de borrar cuenta se abrió solo para
+medirlo y se cerró con la tecla Atrás, sin tocar ningún botón. Tamaño de letra y modo
+claro/oscuro devueltos a su sitio. Emulador apagado.
 
 ---
 
