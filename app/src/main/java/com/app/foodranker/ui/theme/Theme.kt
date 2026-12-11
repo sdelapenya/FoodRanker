@@ -101,7 +101,16 @@ private val LightColorScheme = lightColorScheme(
     surface          = SurfaceWhite,
     onBackground     = TextPrimary,
     onSurface        = TextPrimary,
-    error            = ErrorRed,
+    // ⚠️ `error` NO puede ser `ErrorRed`. En `Color.kt` se decidió que ErrorRed se
+    // quedaba para este hueco "pero NO vale como letra", y esa decisión era correcta e
+    // incompleta: `OutlinedTextField(isError = true)` pinta la etiqueta flotante y el
+    // texto de apoyo con ESTE color, así que Material lo convierte en letra sin que
+    // nadie pueda evitarlo salvo pasando colores a mano campo por campo. Medido en el
+    // banco, en la hoja de editar perfil: la etiqueta en rojo daba 3,76 sobre blanco,
+    // con umbral 4,5. Con `ErrorStrongLight` da 5,62.
+    // Nada usa `error` como CONTENEDOR ni usa `onError`, así que esto solo afecta a
+    // textos, bordes e iconos de error.
+    error            = ErrorStrongLight,
     // ⚠️ F15 — EL LILA DE MATERIAL, OTRA VEZ, POR OTROS CUATRO TOKENS.
     //
     // Aqui no se ponia ninguno de los cuatro, asi que Material generaba los suyos, y los
@@ -154,7 +163,9 @@ private val DarkColorScheme = darkColorScheme(
     surface          = SurfaceDark,
     onBackground     = TextPrimaryDark,
     onSurface        = TextPrimaryDark,
-    error            = ErrorRed,
+    // Misma razón que en claro: ver el comentario de ahí arriba. En oscuro ErrorRed
+    // llegaba por los pelos (4,52 sobre `surface`); `ErrorStrongDark` da 7,50.
+    error            = ErrorStrongDark,
     surfaceVariant   = SurfaceMutedDark,
     // ⚠️ `outline` estaba puesto, pero a un color de SEPARADOR, y eso en oscuro dejaba
     // los campos de texto SIN BORDE: 0x2C2C2E sobre 0x1C1C1E da 1,2 de contraste. Visto
