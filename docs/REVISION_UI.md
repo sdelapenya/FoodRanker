@@ -36,7 +36,7 @@ Estado: `⬜ pendiente` · `🔍 en revisión` · `✅ cerrada`
 | 19 | Idioma (diálogo en `ProfileScreen`) | recapturada 2026-12-12 | ✅ **arreglada** |
 | 20 | Términos de Servicio (`TermsOfServiceScreen`) | recapturada 2026-12-12 | ✅ **arreglada** |
 | 21 | Política de Privacidad (`PrivacyPolicyScreen`) | recapturada 2026-12-12 | ✅ **revisada, sin fallos de UI** |
-| 22 | Onboarding (`OnboardingScreen`) | `v21`–`v23` | 📸 **capturada**, pendiente de revisar |
+| 22 | Onboarding (`OnboardingScreen`) | recapturada 2026-12-12 | ✅ **arreglada** |
 | 23 | Splash (`SplashScreen`) | `23b_splash_marca_130.png` | ✅ **capturada y arreglada** |
 | 24 | Aceptar términos (`AceptarTerminosScreen`) | ⚠️ sin captura (ver nota) | ⬜ |
 
@@ -2234,6 +2234,94 @@ para comprobar que ya se puede copiar, y **no se copió ni se envió nada**. Tam
 tema e idioma devueltos (`es-ES`). Emulador apagado y `adb devices` vacío.
 
 ---
+
+---
+
+## Pantalla 22 · Onboarding (`OnboardingScreen`)
+
+Revisada el **2026-12-12**. Es la primera pantalla que ve alguien que se instala la app, y
+la unica que no la ve nadie mas: para llegar a ella hay que poner `onboarding_done` a
+`false`. Se llega **sin `pm clear`**, que dejaria la cuenta del revisor fuera (no tenemos su
+contrasena): `adb shell run-as com.app.foodranker sed -i ... shared_prefs/foodranker_prefs.xml`.
+
+### Lo que se arreglo
+
+| | antes | despues | umbral |
+|---|---|---|---|
+| reloj de la barra de estado, p1 / p2 / p3 | **1,07 / 1,12 / 1,07** | 19,09 / 17,82 / 19,09 | — |
+| "Saltar", p1 / p2 | **2,10 / 2,98** | 6,61 / 5,66 | 4,5 |
+| punto inactivo, p1 / p2 / p3 | **1,80 / 2,33 / 2,32** | 3,84 / 3,54 / 3,79 | 3,0 |
+| texto del boton, los tres | **2,84** | 4,91 | 3,0 |
+| hueco boton → barra de navegacion, p3 | **1 px** | 97 px | — |
+| boton al 130%, p3 | segunda linea **CORTADA** | el boton crece, cohete centrado | — |
+
+Todo medido en el pixel sobre capturas reales, antes y despues, en claro y en oscuro.
+
+**1. Faltaba `LightStatusBarIcons()`.** Los tres degradados arrancan en casi negro
+(`#1A0A00`, `#0A1628`) y los iconos oscuros del tema claro desaparecian encima: el reloj
+daba **1,07**. `AuthScreen`, que viene justo despues, ya la llamaba. Comprobado tambien el
+traspaso al salir: en Inicio los iconos vuelven a oscuros (5,74), o sea que el contador de
+referencias de `darkStatusBarRequests` libera bien.
+
+**2. ⚠️ El token del tema habria EMPEORADO el texto del boton.** El reflejo de las ocho
+pantallas anteriores era `FoodTheme.colors.orangeStrong`. Medido antes de aplicarlo: el
+contenedor del boton es un `Color.White` clavado, no una superficie del tema, asi que en
+modo oscuro el token resuelve a `#FF8A50` y da **2,33** — por debajo del 2,84 que venia a
+arreglar. Lo correcto aqui es la constante fija `OrangeStrongLight` (4,91), porque toda
+esta pantalla ignora el tema por diseno. Confirmado en el banco: 4,91 en claro **y** en
+oscuro. **Leccion: el token del tema solo es correcto si el FONDO tambien sale del tema.**
+
+**3. "Saltar" no se podia arreglar con alfa.** Ni en blanco puro llegaba: 3,32 de 4,5 sobre
+el degradado de la pagina 1. La causa era que la p1 terminaba en `OrangePrimary` crudo
+mientras la 2 y la 3 terminan en tonos oscuros. Decision de Sergio: `#BF3D10`, el tono ya
+validado como fondo en las cabeceras de las pantallas 13 y 17 y en la propia pagina 3. El
+precio, dicho: las paginas 1 y 3 quedan con degradados casi identicos.
+
+**4. El boton estaba pegado a la barra de navegacion, y solo en la ultima pagina.** El
+`Column` de controles lleva `vertical = 48.dp`, que con `enableEdgeToEdge()` son
+exactamente los 96 px que mide la barra de tres botones: se lo comia entero. En las paginas
+1 y 2 el hueco lo daba el "Saltar"; en la 3, que no lo dibuja, el boton acababa en y=1542
+con la barra en 1544. **1 pixel.** Igual al 100% que al 130%.
+
+**5. Al 130% el texto del boton salia cortado.** `.height(56.dp)` clavado: el rotulo pasa a
+dos lineas y la segunda quedaba partida por el borde (tinta en 1517-1543, borde en 1543).
+Con `heightIn(min = 56.dp)` el boton crece a 152 px. Al verlo hizo falta un anadido que no
+estaba en la propuesta: el cohete caia **solo y pegado al margen izquierdo**, asi que lleva
+`textAlign = TextAlign.Center`.
+
+### Lo que se reporta y NO se toca
+
+- **El salto de linea forzado de los titulos.** La pagina 1 en castellano sale *"Descubre
+  los / mejores / platos del mundo"*, con una palabra suelta en medio. Pero el `\n` no es
+  la causa: "Descubre los mejores" ocupa 624 px y solo hay 592 disponibles. Quitandolo
+  quedaria *"Descubre los / mejores platos del / mundo"* — tres lineas tambien, con otra
+  palabra huerfana. Acortar la frase es decision de copy.
+- **El permiso de notificaciones tapa la pagina 1.** `MainActivity.kt:102` es un
+  `LaunchedEffect(Unit)` que lanza `POST_NOTIFICATIONS` sin mirar el destino, asi que en una
+  instalacion nueva el dialogo del sistema cae encima del emoji y el titulo antes de que
+  nadie haya leido una palabra sobre que es la app. **Reproducido en pantalla**: no salia
+  porque el permiso estaba denegado con `USER_FIXED`; se limpia esa marca con
+  `adb shell pm clear-permission-flags com.app.foodranker android.permission.POST_NOTIFICATIONS user-fixed user-set`.
+  Cuando pedirlo es decision de producto.
+
+### Lo que se midio y estaba bien
+
+Los titulos (9,27 / 10,48 / 12,07) y los cuerpos (4,72 / 6,48 / 7,30) pasan. ⚠️ **El calculo
+previo al banco decia que fallaban** (2,84 / 2,35) porque los medi contra el color FINAL del
+degradado en vez de contra el punto donde estan: habrian sido tres fallos falsos. Sobre un
+degradado hay que interpolar a la `y` del texto.
+
+### Cierre del banco de la pantalla 22
+
+El emulador se murio a mitad y se rearranco en frio: la geometria del banco (720x1640,
+densidad 320, overlay de tres botones) sobrevive porque vive en la config del AVD.
+Verificado que el md5 de la APK construida y el de la instalada coinciden (`b3198cf2`).
+
+Estado devuelto exactamente como estaba: `onboarding_done` a `true` (se completo el
+onboarding de verdad, pulsando el boton), `font_scale` 1.0, tema claro, y el permiso de
+notificaciones con sus marcas originales (`granted=false`, `USER_SET|USER_FIXED`). **No se
+escribio nada en Firestore**: esta pantalla solo toca una preferencia local y un evento de
+analitica.
 
 ### Cierre del banco
 
