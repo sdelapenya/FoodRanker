@@ -32,7 +32,7 @@ Estado: `⬜ pendiente` · `🔍 en revisión` · `✅ cerrada`
 | 15 | Perfil ajeno | recapturada 2026-12-11 | ✅ **arreglada** |
 | 16 | Seguidores / Siguiendo (`FollowListScreen`) | recapturada 2026-12-11 | ✅ **arreglada** |
 | 17 | Invita amigos (`ReferralScreen`) | recapturada 2026-12-11 | ✅ **arreglada** |
-| 18 | Usuarios bloqueados (`BloqueadosScreen`) | `24_bloqueados.png` | ⬜ |
+| 18 | Usuarios bloqueados (`BloqueadosScreen`) | recapturada 2026-12-12 | ✅ **arreglada** |
 | 19 | Idioma | `40_idioma.png` | ⬜ |
 | 20 | Términos de Servicio (`TermsOfServiceScreen`) | `02_terminos.png` | ⬜ |
 | 21 | Política de Privacidad (`PrivacyPolicyScreen`) | `03_privacidad.png` | ⬜ |
@@ -464,6 +464,43 @@ No se arregla dentro de la pasada de la pantalla 10 porque **no es un fallo de U
 ViewModel y necesita decidir qué mensaje y qué acción dar en el caso nuevo (lo normal sería
 abrir los ajustes de ubicación del sistema con `Settings.ACTION_LOCATION_SOURCE_SETTINGS`).
 Merece su propio cambio y su propia verificación.
+
+### F18 · `check_contrast.py` pega el fondo de un botón a lo que viene DESPUÉS
+**`tools/ui/check_contrast.py`** — ABIERTO, encontrado 2026-12-12
+
+Hermano de F11: otra cosa que el comprobador no ve bien. Esta vez no es un falso negativo
+sino **cuatro falsos críticos**, lo cual es peor, porque obliga a decidir si uno se fía.
+
+El script sigue el fondo vigente con un nivel de llaves y un indicador `abierto`
+(`fondo[5]`), para no caducar el fondo entre la línea que lo declara y la línea `) {` que
+abre su bloque. Eso funciona con
+
+```kotlin
+Button(onClick = { ... }, colors = ButtonDefaults.buttonColors(containerColor = X)) {
+    Text(...)
+}
+```
+
+y **no** funciona con la forma repartida en varias líneas:
+
+```kotlin
+Button(
+    onClick = { ... },
+    colors = ButtonDefaults.buttonColors(containerColor = X)
+) { Text(...) }
+```
+
+En la segunda, la línea que cierra y abre, `) { Text(...) }`, tiene las llaves
+**compensadas**: el nivel no sube, así que el fondo nunca se marca como abierto y tampoco
+se puede cerrar por nivel. Se queda vivo hasta que caduca por `VENTANA` líneas, y mientras
+tanto se le atribuye a todo lo que venga detrás. En la pantalla 18 le colgó el naranja del
+botón de reintentar a los textos del **estado vacío**, que van sobre el fondo gris claro, y
+los marcó en 1,71 y 1,02.
+
+Rodeado en la pantalla 18 escribiendo el `Button` en una sola línea, igual que en
+`FollowListScreen`, con un comentario que lo explica. **El arreglo de verdad es del
+comprobador**: marcar el fondo como abierto también cuando la línea tiene al menos una `{`,
+aunque las llaves se compensen.
 
 ## Decisiones tomadas
 
@@ -1900,6 +1937,115 @@ Pantalla de solo lectura salvo copiar al portapapeles y compartir: **no se puls�
 ni compartir**, así que no salió nada de la app. El código de invitación de la cuenta del
 revisor ya existía, no se creó ninguno. Tamaño de letra y modo claro devueltos. Emulador
 apagado y `adb devices` vacío.
+
+---
+
+### Pantalla 18 · Usuarios bloqueados (`BloqueadosScreen`) — 2026-12-12
+
+Dos ficheros: `ui/screens/profile/BloqueadosScreen.kt` y `viewmodel/BloqueadosViewModel.kt`.
+
+#### Lo gordo: un fallo de carga se pintaba como "no has bloqueado a nadie"
+
+El `catch` de `cargar()` hacía:
+
+```kotlin
+_uiState.value = _uiState.value.copy(cargando = false)
+```
+
+Con `usuarios` vacío y `cargando` en false, el `when` de la pantalla cae en la rama del
+**estado vacío**. O sea que una consulta fallida acababa afirmando lo contrario de lo que
+pasa. En una función de seguridad eso no es "quedarse callado", es mentir: quien ha
+bloqueado a alguien se va creyendo que no lo hizo, y no tiene ningún motivo para volver.
+
+Ahora hay `error: String?` en el estado, una rama de error con el mensaje de `ErrorMapper`
+y un botón **Reintentar**, con la misma forma que la de `FollowListScreen`.
+
+**Visto en el banco**, forzando el fallo con un `throw` temporal dentro del `try` (puesto,
+construido, visto, y quitado antes de commitear — `grep` de comprobación incluido):
+
+| | antes | después |
+|---|---|---|
+| carga fallida | 🚫 **"No has bloqueado a nadie."** | ⚠️ "Algo salió mal. Inténtalo de nuevo" + Reintentar |
+
+Medido sobre esa captura: el mensaje **4,59** y el texto del botón **negro sobre naranja,
+7,41** — otra confirmación en pantalla de que `buttonColors(containerColor = X)` no toca
+`contentColor`. Pulsar Reintentar con el `throw` puesto vuelve al error sin romper nada
+(`adb logcat -b crash` vacío).
+
+`cargando = true` se pone en `recargar()` y **no** dentro de `cargar()`, a propósito:
+`cargar()` corre en cada emisión del flujo, también al desbloquear, y ponerlo allí haría
+que cada desbloqueo borrase la lista para enseñar una ruleta — el mismo efecto feo que ya
+quedó anotado en la lista de seguidores.
+
+#### Contraste, medido en el píxel
+
+| | antes | umbral | después |
+|---|---|---|---|
+| "Desbloquear" de cada fila (14sp normal) | **2,69** | 4,5 | 4,66 |
+| indicador de carga | **2,69** | 3,0 | 4,66 |
+| "Desbloquear" en oscuro | 6,85 | 4,5 | 8,33 |
+
+Las filas van **directamente sobre `background`**, sin tarjeta blanca que suba el
+contraste: por eso aquí `OrangePrimary` se queda en 2,69 y no en los 2,84 habituales.
+
+#### Cómo se llegó a ver la lista sin tocar la cuenta de nadie
+
+La cuenta del revisor no tiene a nadie bloqueado, así que por navegación solo se alcanza el
+estado vacío — y los dos colores que fallan están en la fila y en la ruleta.
+
+La salida fue **un auto-bloqueo escrito con Admin SDK**: `users/{revisor}/bloqueados/{revisor}`.
+Funciona porque `onBloqueoEscrito` arranca con
+
+```js
+if (!uid || !otroUid || uid === otroUid) return;
+```
+
+así que un auto-bloqueo **no escribe el espejo `bloqueadoPor` en nadie y no deshace ningún
+seguimiento**: la función es un no-op completo. Comprobado leyendo las dos subcolecciones
+después de escribir: `bloqueados: 1`, `bloqueadoPor: 0`.
+
+De regalo, la fila sale con nombre y foto reales en vez del nombre de respaldo. **La
+limpieza se hizo desde la propia app**, pulsando Desbloquear, lo que de paso verificó el
+camino bueno: la fila desaparece sola (sin recargar, por el flujo del repositorio), sale el
+snackbar "Desbloqueado." y la pantalla pasa al estado vacío. Confirmado luego contra
+Firestore: `bloqueados: 0`, `bloqueadoPor: 0`.
+
+#### Lo que se miró y está bien
+
+- El ViewModel lista **solo `bloqueadosPorMi`, nunca `ocultos`**: quien te haya bloqueado a
+  ti no sale. Convertir el espejo privado en un tablón de "estas personas te han bloqueado"
+  sería un fallo de privacidad, y está razonado en el propio código.
+- Un uid cuya cuenta ya no existe **se sigue enseñando**, con el nombre de respaldo, para
+  que se pueda quitar. Sin eso quedaría una entrada fantasma imposible de borrar.
+- `whereIn` troceado de 30 en 30, que es el límite real.
+- El nombre de la fila lleva `weight(1f)`: a 130% se parte en dos líneas y **"Desbloquear"
+  no se trunca ni se parte**. Visto, no deducido.
+- No hace falta diálogo de confirmación: desbloquear es benigno y reversible, al revés que
+  bloquear.
+- El aviso de cabecera (4,59) y el nombre (16,18) ya pasaban.
+
+#### Una cosa del repositorio, anotada y sin tocar
+
+`BloqueoRepository` alimenta `bloqueadosPorMi` desde dos `addSnapshotListener` cuyas ramas
+de error solo hacen `Fallos.reportar(...)` y `return@addSnapshotListener`. Si una escucha
+muere, el flujo se queda con su último valor y nadie se entera. **No se tocó**: es el mismo
+patrón que la campana congelada de noviembre y merece mirarse entero, no de pasada desde
+esta pantalla.
+
+Y el flujo emite `emptySet()` como primer valor. En la práctica no se ve, porque
+`enganchar()` corre desde el arranque de sesión (`addAuthStateListener` dispara al
+registrarse) y llegar aquí son cuatro toques; pero el estado vacío podría parpadear en un
+arranque en frío que cayera directo en esta pantalla. Distinguir "aún no ha cargado" de
+"está vacío" exige cambiar el repositorio, no esta pantalla.
+
+### Cierre del banco de la pantalla 18
+
+Se escribió **un** documento en producción con Admin SDK, el auto-bloqueo descrito arriba, y
+se borró desde la app al terminar; Firestore comprobado antes y después. **Ningún usuario
+real se vio afectado**: no se bloqueó ni se desbloqueó a nadie más, y la función de servidor
+no llegó a hacer nada. El `adc_tmp.json` y los dos scripts temporales, borrados en el mismo
+comando que los usó. El `throw` de prueba, quitado y verificado con `grep`. Tamaño de letra
+y modo claro devueltos. Emulador apagado.
 
 ---
 

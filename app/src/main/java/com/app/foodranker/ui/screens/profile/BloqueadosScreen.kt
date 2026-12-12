@@ -78,7 +78,37 @@ fun BloqueadosScreen(
             uiState.cargando -> Box(
                 modifier = Modifier.fillMaxSize().padding(padding),
                 contentAlignment = Alignment.Center
-            ) { CircularProgressIndicator(color = OrangePrimary) }
+            ) {
+                // Medido en la captura: `OrangePrimary` daba 2,69 sobre el fondo claro
+                // de esta pantalla, con umbral 3,0 de gráfico. `orangeStrong` da 4,66.
+                CircularProgressIndicator(color = FoodTheme.colors.orangeStrong)
+            }
+
+            uiState.error != null -> Box(
+                modifier = Modifier.fillMaxSize().padding(padding).padding(32.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("⚠️", fontSize = 44.sp)
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        uiState.error ?: "",
+                        color = FoodTheme.colors.textSecondary,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    // Escrito en una sola línea a propósito, igual que en
+                    // `FollowListScreen`: con el `containerColor` en su propia línea y el
+                    // `) { ... }` entero en la siguiente, `check_contrast.py` no llega a
+                    // marcar el bloque como abierto -- las llaves se compensan en esa
+                    // línea y el nivel no sube -- y el fondo naranja se le queda pegado a
+                    // lo que viene DESPUÉS. Daba cuatro falsos críticos contra el estado
+                    // vacío. El fallo es del comprobador y está anotado como F18.
+                    Button(onClick = { viewModel.recargar() }, colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary)) {
+                        Text(stringResource(R.string.action_retry))
+                    }
+                }
+            }
 
             uiState.usuarios.isEmpty() -> Column(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 32.dp),
@@ -158,7 +188,14 @@ fun BloqueadosScreen(
                                 }
                             }
                         }) {
-                            Text(stringResource(R.string.block_unblock), color = OrangePrimary)
+                            // 14sp sin negrita: el umbral es 4,5 y `OrangePrimary` se
+                            // quedaba en 2,69 sobre el fondo, medido en la captura. Las
+                            // filas van directamente sobre `background`, sin tarjeta
+                            // blanca que suba el contraste. `orangeStrong` da 4,66.
+                            Text(
+                                stringResource(R.string.block_unblock),
+                                color = FoodTheme.colors.orangeStrong
+                            )
                         }
                     }
                 }

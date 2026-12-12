@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.app.foodranker.data.model.User
 import com.app.foodranker.data.repository.BloqueoRepository
+import com.app.foodranker.utils.ErrorMapper
 import com.app.foodranker.utils.Fallos
 import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FirebaseFirestore
@@ -16,7 +17,8 @@ import javax.inject.Inject
 
 data class BloqueadosUiState(
     val usuarios: List<User> = emptyList(),
-    val cargando: Boolean = true
+    val cargando: Boolean = true,
+    val error: String? = null
 )
 
 /**
@@ -75,9 +77,33 @@ class BloqueadosViewModel @Inject constructor(
                 cargando = false
             )
         } catch (e: Exception) {
+            // Sin el `error` esto era peor que quedarse callado: al dejar `usuarios`
+            // vacío y `cargando` en false, la pantalla pintaba el ESTADO VACÍO, o sea
+            // "no has bloqueado a nadie". Una consulta que falla acababa afirmando lo
+            // contrario de lo que pasa, y en una función de seguridad esa mentira
+            // importa: quien ha bloqueado a alguien se iría creyendo que no lo hizo.
             Fallos.reportar(e, "bloqueados: cargar lista")
-            _uiState.value = _uiState.value.copy(cargando = false)
+            _uiState.value = _uiState.value.copy(
+                cargando = false,
+                error = ErrorMapper.toUserMessage(e)
+            )
         }
+    }
+
+    /**
+     * Reintentar después de un fallo de carga.
+     *
+     * No vuelve a suscribirse a nada: la lista de ids ya la tiene el repositorio y es la
+     * buena. Lo que falló es la consulta de los perfiles, así que basta con repetirla.
+     *
+     * `cargando = true` se pone AQUÍ y no dentro de `cargar`, a propósito: `cargar` se
+     * llama en cada emisión del flujo, también al desbloquear, y ponerlo allí haría que
+     * cada desbloqueo borrase la lista para enseñar una ruleta -- justo el efecto feo que
+     * ya anotamos en la lista de seguidores.
+     */
+    fun recargar() {
+        _uiState.value = _uiState.value.copy(cargando = true, error = null)
+        viewModelScope.launch { cargar(bloqueos.bloqueadosPorMi.value) }
     }
 
     fun desbloquear(uid: String, alTerminar: (Boolean) -> Unit = {}) {
