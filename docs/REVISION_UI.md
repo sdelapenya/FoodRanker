@@ -33,7 +33,7 @@ Estado: `⬜ pendiente` · `🔍 en revisión` · `✅ cerrada`
 | 16 | Seguidores / Siguiendo (`FollowListScreen`) | recapturada 2026-12-11 | ✅ **arreglada** |
 | 17 | Invita amigos (`ReferralScreen`) | recapturada 2026-12-11 | ✅ **arreglada** |
 | 18 | Usuarios bloqueados (`BloqueadosScreen`) | recapturada 2026-12-12 | ✅ **arreglada** |
-| 19 | Idioma | `40_idioma.png` | ⬜ |
+| 19 | Idioma (diálogo en `ProfileScreen`) | recapturada 2026-12-12 | ✅ **arreglada** |
 | 20 | Términos de Servicio (`TermsOfServiceScreen`) | `02_terminos.png` | ⬜ |
 | 21 | Política de Privacidad (`PrivacyPolicyScreen`) | `03_privacidad.png` | ⬜ |
 | 22 | Onboarding (`OnboardingScreen`) | `v21`–`v23` | 📸 **capturada**, pendiente de revisar |
@@ -2046,6 +2046,102 @@ real se vio afectado**: no se bloqueó ni se desbloqueó a nadie más, y la func
 no llegó a hacer nada. El `adc_tmp.json` y los dos scripts temporales, borrados en el mismo
 comando que los usó. El `throw` de prueba, quitado y verificado con `grep`. Tamaño de letra
 y modo claro devueltos. Emulador apagado.
+
+---
+
+### Pantalla 19 · Idioma — 2026-12-12
+
+**No es una pantalla.** La tabla la listaba con captura propia, pero es un `AlertDialog`
+dentro de `ProfileScreen.kt` ([:1099](../app/src/main/java/com/app/foodranker/ui/screens/profile/ProfileScreen.kt#L1099)),
+y solo existe en Android 13+. Antes era una fila que abría los Ajustes del sistema, y se
+cambió en noviembre porque MIUI tiene esa pantalla rota.
+
+#### 1. El punto del idioma elegido, por debajo del mínimo en claro
+
+El `RadioButton` no llevaba colores, así que `selectedColor` salía de `colorScheme.primary`.
+Medido en la captura: `FF6B35` sobre `F8F9FA`, **2,69** con umbral 3,0 de gráfico. Y el
+punto es lo **único** que distingue la opción elegida.
+
+| | antes | después |
+|---|---|---|
+| claro | **2,69** | 4,66 |
+| oscuro | 4,92 | 5,97 |
+
+Es el único `RadioButton` de toda la app, así que el cambio no se escapa de aquí.
+
+#### 2. El diálogo desaparecía al girar el móvil — y el arreglo obvio NO bastaba
+
+`mostrarDialogoIdioma` usaba `remember`. Lo primero que se hizo fue pasarlo a
+`rememberSaveable`, que es lo que pide el manual. **Y no funcionó**: el diálogo seguía
+desapareciendo al girar, comprobado en el banco.
+
+La causa está dos pantallas más arriba, en [:403](../app/src/main/java/com/app/foodranker/ui/screens/profile/ProfileScreen.kt#L403):
+
+```kotlin
+// Volver al inicio al cambiar de tab para evitar posición obsoleta
+LaunchedEffect(uiState.activeTab) { listState.scrollToItem(0) }
+```
+
+`LaunchedEffect` **también corre en la primera composición**. Así que tras recrearse la
+Activity el efecto disparaba y tiraba a la basura la posición que `rememberLazyListState`
+acababa de restaurar. El perfil volvía arriba del todo, y como el diálogo vive dentro de un
+`item { }` del `LazyColumn` —`ProfileAccountDangerZone`, que queda muy abajo— ese item ni
+se componía, así que el `rememberSaveable` no llegaba a restaurar nada.
+
+Con el guardia puesto, los dos arreglos juntos sí funcionan. `remember` y no
+`rememberSaveable` para el guardia, a propósito: cada instancia nueva de la composición
+tiene que empezar con él bajado. Guardado valdría `true` al restaurar y el efecto volvería
+a disparar.
+
+**Comprobado en el banco, las tres cosas:**
+
+| | resultado |
+|---|---|
+| girar con el diálogo abierto | sigue abierto, y el perfil mantiene su sitio ✔ |
+| cambiar de tema con el diálogo abierto | sigue abierto ✔ |
+| cambiar de pestaña | sigue subiendo al inicio, que es para lo que está el efecto ✔ |
+
+⚠️ **Y una trampa del banco que costó un diagnóstico falso.** La primera prueba del cambio
+de tema dio "el diálogo no sobrevive", y era mentira: el toque para abrirlo había fallado
+porque el cambio de pestaña anterior movió la fila de sitio. **El diálogo nunca llegó a
+abrirse.** Hay que comprobar que el estado de partida existe ANTES de medir el efecto.
+
+#### 3. En horizontal no se podía elegir "English"
+
+Al sobrevivir el giro salió a la luz algo anterior: el `Column` del slot `text` no tenía
+scroll y en horizontal la pantalla mide 720 de alto. Las tres opciones no caben y
+**"English" quedaba cortado por abajo, imposible de pulsar**. O sea que alguien con el
+móvil de lado no podía poner la app en inglés.
+
+**No es consecuencia del arreglo del giro**: se reprodujo abriendo el diálogo ya en
+horizontal, con el mismo resultado. Arreglado con `verticalScroll(rememberScrollState())`,
+y verificado desplazando dentro del diálogo hasta "English".
+
+#### Lo que se miró y está bien
+
+- **El cambio de idioma funciona de punta a punta**: la app entera pasó a inglés, el
+  subtítulo de la fila pasó a decir "English" y `cmd locale` confirmó `[en]`.
+- **La barra de estado aguanta la recreación: 19,43.** Importa porque cambiar el idioma
+  desde esta fila es justo el caso que destapó el fallo de la pantalla 13 — el arreglo se
+  sostiene en su propio disparador.
+- Etiquetas y círculos sin marcar, 4,59 en claro y 4,80 en oscuro. Título 16,18.
+  "Cancelar" ya coloreado a 4,59.
+- A 130% en vertical el diálogo cabe: "Predeterminado del sistema" se parte en dos líneas y
+  el círculo sigue centrado.
+- `locales_config.xml` (en, es) y la lista de la app (sistema/es/en) coinciden.
+- El icono de la fila ya estaba en `orangeStrong` desde la pantalla 13.
+
+**Visto y no tocado:** el único botón del diálogo es el `confirmButton` y pone "Cancelar",
+o sea que está en la ranura de confirmar en vez de la de descartar. Se ve y se comporta
+bien; moverlo no cambiaría nada en pantalla.
+
+### Cierre del banco de la pantalla 19
+
+El idioma de la app se cambió a inglés para la prueba y se devolvió **exactamente** a
+`es-ES`, que es como estaba (comprobado con `cmd locale get-app-locales` antes y después).
+Giro, tamaño de letra, tema y rotación automática devueltos. No se tocó ningún dato de
+ningún usuario: esta pantalla no escribe en Firestore. Emulador apagado y `adb devices`
+vacío.
 
 ---
 

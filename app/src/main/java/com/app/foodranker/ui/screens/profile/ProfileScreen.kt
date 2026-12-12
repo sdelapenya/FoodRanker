@@ -29,6 +29,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.launch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -398,8 +399,22 @@ fun ProfileScreen(
                 }
             }
         } else {
-            // Volver al inicio al cambiar de tab para evitar posición obsoleta
-            LaunchedEffect(uiState.activeTab) { listState.scrollToItem(0) }
+            // Volver al inicio al cambiar de tab para evitar posición obsoleta.
+            //
+            // El guardia NO sobra. `LaunchedEffect` también corre en la PRIMERA
+            // composición, así que tras recrearse la Activity -- girar el móvil, cambiar
+            // a oscuro, subir la letra, o cambiar el idioma desde esta misma pantalla --
+            // esto tiraba a la basura la posición que `rememberLazyListState` acababa de
+            // restaurar, y el perfil volvía arriba del todo. Se ve en el banco.
+            //
+            // `remember` y no `rememberSaveable` a propósito: cada instancia nueva de la
+            // composición tiene que empezar con el guardia bajado para saltarse su
+            // primera pasada. Guardado valdría `true` al restaurar y el efecto volvería
+            // a disparar, que es justo lo que se quiere evitar.
+            var yaCompuesto by remember { mutableStateOf(false) }
+            LaunchedEffect(uiState.activeTab) {
+                if (yaCompuesto) listState.scrollToItem(0) else yaCompuesto = true
+            }
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
@@ -1067,7 +1082,16 @@ private fun ProfileAccountDangerZone(
                 // Llamando a LocaleManager no hay pantalla ajena de por medio. Es la misma API
                 // que usa Ajustes, así que la elección se guarda en el sistema igual y sigue
                 // viéndose ahí: no duplicamos estado ni tenemos que persistir nada.
-                var mostrarDialogoIdioma by remember { mutableStateOf(false) }
+                // `rememberSaveable` y no `remember`: la app no fija orientación ni
+                // declara `configChanges`, así que girar el móvil recrea la Activity y
+                // con `remember` el diálogo desaparecía. Reproducido en el banco girando,
+                // y también al pasar a tema oscuro y al subir la letra al 130%.
+                //
+                // No hace que el diálogo reaparezca después de elegir idioma: `elegir`
+                // pone esto a false ANTES de llamar a `aplicarIdiomaDeLaApp`, así que lo
+                // que se guarda es false y la recreación que provoca el cambio encuentra
+                // el diálogo ya cerrado.
+                var mostrarDialogoIdioma by rememberSaveable { mutableStateOf(false) }
 
                 // Se lee en cada recomposición a propósito, sin cachear: al aplicar un idioma
                 // el sistema recrea la Activity, así que el valor siempre llega fresco.
@@ -1103,7 +1127,13 @@ private fun ProfileAccountDangerZone(
                             Text(stringResource(R.string.lang_dialog_title), fontWeight = FontWeight.Bold)
                         },
                         text = {
-                            Column {
+                            // El scroll NO es por si acaso: en horizontal la pantalla mide
+                            // 720 de alto y las tres opciones no caben. "English" quedaba
+                            // CORTADO por abajo y no se podía pulsar -- o sea que alguien
+                            // con el móvil de lado no podía poner la app en inglés. Visto
+                            // en el banco abriendo el diálogo ya en horizontal, así que es
+                            // anterior al arreglo del giro, no consecuencia suya.
+                            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                                 opcionesIdioma.forEach { (etiqueta, texto) ->
                                     val elegir = {
                                         mostrarDialogoIdioma = false
@@ -1121,7 +1151,18 @@ private fun ProfileAccountDangerZone(
                                     ) {
                                         RadioButton(
                                             selected = etiqueta == idiomaActual,
-                                            onClick = elegir
+                                            onClick = elegir,
+                                            // Sin colores, `selectedColor` sale de
+                                            // `colorScheme.primary`, o sea el naranja de
+                                            // marca: medido en la captura, 2,69 sobre el
+                                            // fondo del diálogo con umbral 3,0 de
+                                            // gráfico. Y el punto es lo ÚNICO que
+                                            // distingue la opción elegida. Con
+                                            // `orangeStrong`, 4,66 en claro y 5,97 en
+                                            // oscuro. Es el único RadioButton de la app.
+                                            colors = RadioButtonDefaults.colors(
+                                                selectedColor = FoodTheme.colors.orangeStrong
+                                            )
                                         )
                                         Spacer(Modifier.width(8.dp))
                                         Text(stringResource(texto))
