@@ -34,8 +34,8 @@ Estado: `⬜ pendiente` · `🔍 en revisión` · `✅ cerrada`
 | 17 | Invita amigos (`ReferralScreen`) | recapturada 2026-12-11 | ✅ **arreglada** |
 | 18 | Usuarios bloqueados (`BloqueadosScreen`) | recapturada 2026-12-12 | ✅ **arreglada** |
 | 19 | Idioma (diálogo en `ProfileScreen`) | recapturada 2026-12-12 | ✅ **arreglada** |
-| 20 | Términos de Servicio (`TermsOfServiceScreen`) | `02_terminos.png` | ⬜ |
-| 21 | Política de Privacidad (`PrivacyPolicyScreen`) | `03_privacidad.png` | ⬜ |
+| 20 | Términos de Servicio (`TermsOfServiceScreen`) | recapturada 2026-12-12 | ✅ **arreglada** |
+| 21 | Política de Privacidad (`PrivacyPolicyScreen`) | recapturada 2026-12-12 | ✅ **revisada, sin fallos de UI** |
 | 22 | Onboarding (`OnboardingScreen`) | `v21`–`v23` | 📸 **capturada**, pendiente de revisar |
 | 23 | Splash (`SplashScreen`) | `23b_splash_marca_130.png` | ✅ **capturada y arreglada** |
 | 24 | Aceptar términos (`AceptarTerminosScreen`) | ⚠️ sin captura (ver nota) | ⬜ |
@@ -2142,6 +2142,96 @@ El idioma de la app se cambió a inglés para la prueba y se devolvió **exactam
 Giro, tamaño de letra, tema y rotación automática devueltos. No se tocó ningún dato de
 ningún usuario: esta pantalla no escribe en Firestore. Emulador apagado y `adb devices`
 vacío.
+
+---
+
+### Pantallas 20 y 21 · Términos y Privacidad — 2026-12-12
+
+Van juntas porque comparten `PrivacySection`, que vive en `PrivacyPolicyScreen.kt` y la usan
+**tres** pantallas: términos, privacidad y `AceptarTerminosScreen` (la 24).
+
+#### De color no falla nada — la primera de la revisión que pasa limpia
+
+Medido en la captura, no calculado:
+
+| | claro | oscuro | umbral |
+|---|---|---|---|
+| cuerpo 14sp `textSecondary` | 4,59 | 6,69 | 4,5 |
+| título de sección 16sp Bold | 16,18 | 17,42 | 3,0 |
+| "Última actualización" 12sp | 4,59 | 6,69 | 4,5 |
+
+Los separadores dan **1,17** en claro y **1,39** en oscuro y **no son un fallo**: son
+decorativos y la jerarquía la lleva el título en negrita. WCAG 1.4.11 pide 3,0 a los
+gráficos necesarios para entender el contenido, y una raya entre un titular en negrita y su
+cuerpo no lo es. `check_contrast.py` tampoco los marca, así que el criterio ya estaba
+alineado; esto se midió a mano solo para no dejarlo a suposición.
+
+#### El hallazgo: la fecha de los Términos mentía, en el peor sitio
+
+La pantalla decía **"Última actualización: octubre 2026"**. El cuerpo de los términos se
+reescribió el **23 de noviembre de 2026** (`dd86e2c`): §8 "Publicidad" → "Publicidad: no
+hay", §9 "Suscripción Premium" → "Pagos dentro de la app", y §12 retocado. Dos cláusulas
+sustantivas.
+
+Lo que lo agrava: `tos_updated` **también se pinta en la pantalla de aceptar**
+([AceptarTerminosScreen.kt:139](../app/src/main/java/com/app/foodranker/ui/screens/privacy/AceptarTerminosScreen.kt#L139)).
+La pantalla donde alguien acepta formalmente, y donde se guarda constancia de qué versión
+aceptó, le decía que el texto era de octubre. El registro existe para responder a "quién
+aceptó qué texto y cuándo", y el único identificador legible por una persona es esa fecha.
+
+Corregida a noviembre en los dos idiomas. **La de Privacidad ya estaba bien**: dice
+noviembre 2026 y su último cambio real fue el 23 de noviembre.
+
+#### Lo que NO se hizo, y por qué
+
+**No se subió `Terminos.VERSION_ACTUAL` de `"2026-10"` a `"2026-11"`.** Parece lo coherente
+y es lo contrario de lo que conviene: `necesitaAceptar()` compara versiones, así que subirla
+volvería a pedir la aceptación a quien ya la dio —según el HANDOFF, Sergio el día 6 y los
+pocos que hayan llegado desde que la v30 entró en producción— **por un texto que no ha
+cambiado desde que lo aceptaron**.
+
+El identificador se queda; lo que estaba mal era la etiqueta. Sí se reescribió el comentario
+de `VERSION_ACTUAL`, que afirmaba *"Coincide con `tos_updated` ('Última actualización:
+octubre 2026')"* y a partir de ahora explica por qué NO coinciden y qué hacer el día que el
+texto cambie de verdad.
+
+#### El correo de contacto no se podía copiar
+
+`foodranker.app@gmail.com` sale cinco veces en el texto legal, y una es el **punto de
+contacto del apartado 0 de la privacidad para ejercer los derechos del RGPD**. Era un `Text`
+normal: ni pulsable ni seleccionable. Comprobado con una pulsación larga en el banco — no
+salía ningún menú. La única forma de usarlo era teclearlo a mano mirando la pantalla.
+
+Con `SelectionContainer` dentro de `PrivacySection`:
+
+| | antes | después |
+|---|---|---|
+| pulsación larga sobre el correo | nada | se selecciona el correo y sale **"Email" y "Copiar"** |
+
+Mejor de lo esperado: la barra de selección de Android reconoce el correo y ofrece abrirlo
+en Gmail de un toque, además de copiarlo. Va por dentro de la `Column` y deja fuera el
+separador, así que cada apartado se selecciona solo. Al estar en `PrivacySection`, también
+lo arregla en la pantalla de aceptar.
+
+⚠️ **Detalle de banco:** la barra flotante de selección **no sale en `uiautomator dump`**
+—es una ventana aparte, fuera del árbol de la app— pero sí en la captura. Buscarla en el
+volcado da un falso negativo.
+
+#### Visto y no tocado
+
+- Queda un **separador suelto bajo la última sección**, porque `PrivacySection` siempre lo
+  dibuja. En pantalla no desentona (parece una raya de cierre) y quitarlo obliga a pasar un
+  parámetro a tres sitios.
+- `PrivacyPolicyScreen` construye su lista **en línea dentro de `items(...)`**, mientras los
+  términos la tienen izada en `SECCIONES_TOS` con un comentario explicando por qué. La de
+  privacidad no la comparte nadie, así que no es un fallo; es una inconsistencia.
+- A 130% el texto refluye y se desplaza sin cortar nada, en los dos temas.
+
+### Cierre del banco de las pantallas 20 y 21
+
+Pantallas de solo lectura: no escriben nada. Lo único que se tocó fue seleccionar el correo
+para comprobar que ya se puede copiar, y **no se copió ni se envió nada**. Tamaño de letra,
+tema e idioma devueltos (`es-ES`). Emulador apagado y `adb devices` vacío.
 
 ---
 

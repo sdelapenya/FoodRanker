@@ -498,7 +498,7 @@
     <string name="legal_back">Volver</string>
 
     <!-- Terminos de uso -->
-    <string name="tos_updated">Última actualización: octubre 2026</string>
+    <string name="tos_updated">Última actualización: noviembre 2026</string>
     <string name="tos_accept_title">Antes de seguir</string>
     <string name="tos_accept_intro">Hemos añadido el registro de aceptación de los términos. Léelos y, si estás de acuerdo, púlsalo abajo. Solo hay que hacerlo una vez.</string>
     <string name="tos_accept_button">Acepto los términos</string>

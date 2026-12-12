@@ -3,6 +3,7 @@ package com.app.foodranker.ui.screens.privacy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
@@ -73,11 +74,29 @@ fun PrivacyPolicyScreen(onNavigateBack: () -> Unit) {
     }
 }
 
+/**
+ * Un apartado de texto legal. La usan TRES pantallas: términos, privacidad y la de
+ * aceptar los términos.
+ *
+ * El `SelectionContainer` no es un adorno. El correo de contacto
+ * (`foodranker.app@gmail.com`) sale cinco veces en el texto legal, y una de ellas es el
+ * punto de contacto del apartado 0 de la privacidad para ejercer los derechos del RGPD.
+ * Sin esto no se podía ni copiar ni pulsar -- comprobado con una pulsación larga en el
+ * banco, no salía menú -- así que la única forma de usarlo era teclearlo a mano mirando
+ * la pantalla.
+ *
+ * Va por dentro de la `Column` y deja fuera el separador: cada apartado se selecciona
+ * solo, que es lo que hace falta para copiar una cláusula o el correo.
+ */
 @Composable
 fun PrivacySection(title: String, content: String) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = FoodTheme.colors.textPrimary)
-        Text(content, fontSize = 14.sp, color = FoodTheme.colors.textSecondary, lineHeight = 22.sp)
+        SelectionContainer {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = FoodTheme.colors.textPrimary)
+                Text(content, fontSize = 14.sp, color = FoodTheme.colors.textSecondary, lineHeight = 22.sp)
+            }
+        }
         HorizontalDivider(color = FoodTheme.colors.divider)
     }
 }

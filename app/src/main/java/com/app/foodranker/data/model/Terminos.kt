@@ -30,10 +30,21 @@ package com.app.foodranker.data.model
 object Terminos {
 
     /**
-     * Versión vigente. Coincide con `tos_updated` ("Última actualización: octubre 2026").
+     * Versión vigente.
      *
      * Formato año-mes a propósito: es legible en la base de datos sin consultar una tabla,
      * y ordena bien como texto.
+     *
+     * ⚠️ **No coincide con `tos_updated`, y es deliberado.** El cuerpo de los términos se
+     * reescribió el 23 de noviembre de 2026 (`dd86e2c`: §8 Publicidad, §9 Suscripción →
+     * Pagos, §12), antes de que existiera este registro. La etiqueta que se enseña se ha
+     * corregido a "noviembre 2026", que es la verdad; este identificador se queda en
+     * `2026-10` porque subirlo volvería a pedir la aceptación a quien ya la dio **por un
+     * texto que no ha cambiado desde que lo aceptó**. Lo que identifica es "el texto
+     * vigente desde que hay constancia", no el mes de la última edición.
+     *
+     * Al cambiar el texto DE VERDAD, subirlo en el mismo commit y mover `tos_updated` con
+     * él: a partir de ahí los dos vuelven a ir juntos.
      */
     const val VERSION_ACTUAL = "2026-10"
 
