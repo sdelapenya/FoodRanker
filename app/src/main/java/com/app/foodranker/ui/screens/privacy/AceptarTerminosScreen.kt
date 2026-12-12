@@ -78,21 +78,39 @@ fun AceptarTerminosScreen(
             )
         },
         bottomBar = {
-            Surface(color = FoodTheme.colors.surface, tonalElevation = 3.dp) {
-                Column(
+            // tonalElevation = 0 a proposito. La elevacion tonal de M3 tine la superficie
+            // con `primary`, que en este tema es naranja: con 3.dp la barra salia #FFF3EE,
+            // no blanca, y "No acepto - cerrar sesion" se quedaba en 4,44 (umbral 4,5).
+            // Con la barra ya blanca hace falta la raya: blanco sobre el cuerpo #F8F9FA
+            // contrasta 1,04, asi que sin ella la barra no se separa del fondo.
+            // Mismo criterio que DiscoverScreen.kt (barra inferior) y ProfileScreen.kt (hoja).
+            Surface(color = FoodTheme.colors.surface, tonalElevation = 0.dp) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                  HorizontalDivider(color = FoodTheme.colors.divider)
+                  Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
                         .padding(horizontal = 20.dp, vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
+                  ) {
                     Button(
                         onClick = { viewModel.aceptar(onAceptado) },
                         enabled = !guardando,
                         modifier = Modifier.fillMaxWidth().height(50.dp),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary)
+                        // Este boton solo se deshabilita mientras guarda, nunca por estar
+                        // inactivo. Con el contenedor gris de M3 (#252525 medido en oscuro)
+                        // el indicador, que va en onOrange = negro, quedaba en 1,37:
+                        // invisible justo cuando hay que ver que esta trabajando. Dejandolo
+                        // naranja, negro sobre naranja = 7,41 en los dos temas, y sigue sin
+                        // poder pulsarse.
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = OrangePrimary,
+                            disabledContainerColor = OrangePrimary,
+                            disabledContentColor = FoodTheme.colors.onOrange
+                        )
                     ) {
                         if (guardando) {
                             CircularProgressIndicator(
@@ -115,6 +133,7 @@ fun AceptarTerminosScreen(
                             fontSize = 13.sp
                         )
                     }
+                  }
                 }
             }
         }

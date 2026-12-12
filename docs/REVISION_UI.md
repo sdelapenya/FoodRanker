@@ -38,7 +38,7 @@ Estado: `⬜ pendiente` · `🔍 en revisión` · `✅ cerrada`
 | 21 | Política de Privacidad (`PrivacyPolicyScreen`) | recapturada 2026-12-12 | ✅ **revisada, sin fallos de UI** |
 | 22 | Onboarding (`OnboardingScreen`) | recapturada 2026-12-12 | ✅ **arreglada** |
 | 23 | Splash (`SplashScreen`) | `23b_splash_marca_130.png` | ✅ **capturada y arreglada** |
-| 24 | Aceptar términos (`AceptarTerminosScreen`) | ⚠️ sin captura (ver nota) | ⬜ |
+| 24 | Aceptar términos (`AceptarTerminosScreen`) | capturada 2026-12-12 | ✅ **arreglada** (queda F19) |
 
 ⚠️ **Las tres últimas solo salen en un arranque limpio**, y para verlas hay que borrar los
 datos de la app, lo que cierra la sesión. Se dejan para el final, cuando ya no haga falta
@@ -501,6 +501,54 @@ Rodeado en la pantalla 18 escribiendo el `Button` en una sola línea, igual que 
 `FollowListScreen`, con un comentario que lo explica. **El arreglo de verdad es del
 comprobador**: marcar el fondo como abierto también cuando la línea tiene al menos una `{`,
 aunque las llaves se compensen.
+
+### F19 · Un `color =` explícito pisa el `disabledContentColor`, y en oscuro la tinta negra desaparece
+
+Abierto el 2026-12-12 al revisar la pantalla 24. **Cerrado solo en esa pantalla**; los demás
+sitios caen cuando se revise cada uno.
+
+**El mecanismo.** `ButtonDefaults.buttonColors(containerColor = OrangePrimary)` deja el
+`disabledContainerColor` por defecto de Material (`onSurface` al 12% compuesto sobre el fondo),
+pero un `color =` explícito en el hijo —`Text`, `CircularProgressIndicator`— **pisa el
+`disabledContentColor`**. Como el idioma de la casa es poner `color = FoodTheme.colors.onOrange`,
+que en este tema es **negro**, el resultado es tinta negra sobre gris oscuro.
+
+Medido en pantalla en la 24: contenedor **`#252525`** en oscuro, tinta `#000000` → **1,37**. En
+claro el contenedor es `#E2E3E6` y da 16,36, así que **solo se ve en tema oscuro**.
+
+**Hay que separar dos casos, y no llevan el mismo arreglo:**
+
+- **Deshabilitado e inactivo** (el formulario aún no es válido). WCAG 1.4.3 **exime a los
+  controles inactivos** del requisito de contraste, así que aquí no hay fallo que corregir en
+  sentido estricto. Lo que sí es un problema es que el negro nítido no se lee como "apagado",
+  se lee como roto — y es **peor que el propio valor por defecto de Material**. Arreglo: quitar
+  el `color =` explícito y dejar actuar al `disabledContentColor` (calculado: 3,20 en oscuro y
+  2,24 en claro, que es el aspecto convencional de un control apagado).
+- **Deshabilitado por estar ocupado** (el indicador mientras guarda, el "Subiendo %d%%"). Eso
+  **no** es un control inactivo: es realimentación y tiene que verse. Arreglo:
+  `disabledContainerColor = OrangePrimary` + `disabledContentColor = onOrange`, o sea que el
+  botón siga naranja mientras trabaja → negro sobre naranja = **7,41 en los dos temas**, y sigue
+  sin poder pulsarse. Es el que no depende de ningún cálculo: elimina el gris del problema.
+
+**Dónde queda pendiente** (enumerado con grep el 2026-12-12):
+
+| sitio | caso | estado |
+|---|---|---|
+| `AceptarTerminosScreen.kt:98/104` — aceptar | ocupado | ✅ hecho en la pantalla 24 |
+| `AddPlateScreen.kt:302` — "Siguiente →" | inactivo (**es el estado normal al abrir**) | ⬜ pantalla 9 |
+| `AddPlateScreen.kt:473/482` — publicar + "Subiendo %d%%" | ocupado | ⬜ pantalla 9 |
+| `PlateDetailScreen.kt:1436` — valorar | los dos | ⬜ pantalla 8 |
+| `ProfileScreen.kt:1602` — guardar perfil | los dos | ⬜ pantalla 14 |
+| `ProfileScreen.kt:1951` — crear lista | inactivo | ⬜ pantalla 13 |
+
+Se decidió **no arreglarlos en bloque**: son seis ficheros repartidos por cuatro pantallas ya
+cerradas, y hacerlo obligaría a otra vuelta de banco completa por Publicar plato, el detalle y
+el perfil, en claro y en oscuro. Mismo criterio con el que se llevaron F9 y F16: cae pantalla a
+pantalla.
+
+Arrastra además un detalle menor: un `TextButton` con `color =` explícito tampoco cambia de
+aspecto al deshabilitarse (el "No acepto" de la pantalla 24 se queda en 4,83 y no señala que
+está bloqueado). Mismo arreglo, misma espera.
 
 ## Decisiones tomadas
 
@@ -2322,6 +2370,117 @@ onboarding de verdad, pulsando el boton), `font_scale` 1.0, tema claro, y el per
 notificaciones con sus marcas originales (`granted=false`, `USER_SET|USER_FIXED`). **No se
 escribio nada en Firestore**: esta pantalla solo toca una preferencia local y un evento de
 analitica.
+
+## Pantalla 24 · Aceptar términos (`AceptarTerminosScreen`) — 2026-12-12
+
+Alcanzada **sin tocar los datos de nadie**: la aceptación vive en Firestore
+(`users/{uid}.termsAcceptedVersion`), así que en vez de modificar el registro del revisor se
+subió `Terminos.VERSION_ACTUAL` de `"2026-10"` a `"2026-11"` **solo en la build local**. Cero
+escrituras en producción. Revertido, reconstruido, reinstalado y comprobado que el revisor
+vuelve a entrar directo a Inicio.
+
+### Lo que NO falla (medido en el píxel, claro / oscuro)
+
+| | claro | oscuro | umbral |
+|---|---|---|---|
+| título de la barra | 17,06 | 15,25 | 4,5 |
+| párrafo de introducción | 16,18 | 17,42 | 4,5 |
+| "Última actualización: …" | 4,59 | 6,69 | 4,5 |
+| títulos de sección | 16,18 | 17,42 | 4,5 |
+| cuerpo de las secciones | 4,59 | 6,69 | 4,5 |
+| "Acepto los términos" (negro sobre naranja) | 7,41 | 7,41 | 3,0 |
+
+Al 130% no se corta nada; el scroll llega hasta §14 Contacto con el correo visible y
+seleccionable (lo arregló el `SelectionContainer` de las pantallas 20/21). Queda el separador
+suelto bajo la última sección, conocido y decidido.
+
+### 1 · La barra inferior salía teñida de naranja, y por eso "No acepto" fallaba
+
+`Surface(color = surface, tonalElevation = 3.dp)`. **La elevación tonal de Material 3 tiñe la
+superficie con `primary`**, que en este tema es `OrangePrimary`. Medido en la captura, la
+barra no era blanca: era **`#FFF3EE`** en claro y **`#2F2320`** en oscuro.
+
+| | antes | después |
+|---|---|---|
+| fondo de la barra, claro | `#FFF3EE` | `#FFFFFF` |
+| fondo de la barra, oscuro | `#2F2320` | `#1C1C1E` |
+| "No acepto · cerrar sesión", claro | **4,44** (umbral 4,5) | **4,83** |
+| "No acepto · cerrar sesión", oscuro | 5,23 | 5,86 |
+
+**Esta pantalla era la única que dejaba el valor por defecto**: `DiscoverScreen.kt:408` (barra
+inferior) y `ProfileScreen.kt:1682` (hoja del perfil) ya ponen `tonalElevation = 0.dp` a mano.
+
+Con la elevación a cero **hace falta un separador**: la barra blanca sobre el cuerpo `#F8F9FA`
+contrasta **1,04**, o sea nada. Se añadió `HorizontalDivider(color = FoodTheme.colors.divider)`,
+que es el idioma ya establecido en la app (seis usos del mismo patrón). Verificado en la
+captura: 2 px de `#E5E7EB` en claro (y=1290-1291) y de `#2C2C2E` en oscuro, en el borde exacto
+entre el cuerpo y la barra, también al 130%.
+
+⚠️ **Descartado `shadowElevation = 3.dp`**, que fue mi primera propuesta: no hay ni una sola
+sombra en todo el proyecto, así que habría sido un idioma nuevo y sin verificar. El separador
+es determinista y ya estaba en casa.
+
+⚠️ **Corrección de una cifra mía**: dije "4,59 sobre blanco" al proponer el cambio. `textSecondary`
+da 4,59 sobre el fondo `#F8F9FA` y **4,83 sobre blanco puro**; la barra es blanco puro. El
+cambio pasa igual, pero la cifra que anuncié era la del par equivocado.
+
+### 2 · El indicador de carga desaparecía en oscuro mientras guarda
+
+El botón es `enabled = !guardando`, así que al pulsar "Acepto" pasa al contenedor deshabilitado
+de Material (`onSurface` al 12% compuesto) = **`#252525` medido en oscuro**. Y el indicador va
+en `onOrange`, que en este tema es **negro**: **1,37**. En claro da 16,36 y no se nota.
+
+O sea: en oscuro pulsas "Acepto", el botón se vuelve gris y no pasa nada visible, justo
+mientras escribe en Firestore.
+
+**Mecanismo, verificado en el código:** un `color =` explícito en el hijo (`Text`,
+`CircularProgressIndicator`) **pisa el `disabledContentColor`** de Material. Por eso la tinta se
+queda negra cuando el contenedor se vuelve gris, en vez de atenuarse con él.
+
+**Arreglo:** `disabledContainerColor = OrangePrimary` + `disabledContentColor = onOrange`. El
+botón **se queda naranja mientras trabaja** → negro sobre naranja = **7,41 en los dos temas**, y
+sigue sin poder pulsarse. Se eligió así porque **no depende de ningún cálculo**: elimina el
+contenedor gris en vez de intentar leer encima de él.
+
+Y la distinción que justifica no aplicarlo en todas partes: WCAG 1.4.3 **exime a los controles
+inactivos** del requisito de contraste, pero un botón deshabilitado *por estar ocupado* no es un
+control inactivo — es realimentación, y tiene que verse. Este botón solo se deshabilita por eso.
+
+⚠️ **NO verificado en pantalla.** Ver el indicador exige pulsar "Acepto", y eso escribiría la
+aceptación en la cuenta del revisor — con la versión temporal `"2026-11"`, además, que es un
+dato falso. Va contra el código y el cálculo; el par negro-sobre-naranja sí está confirmado en
+pantalla decenas de veces en esta misma revisión.
+
+### 3 · Reportado y NO tocado: callejón sin salida si `users/{uid}` no existe
+
+`aceptar()` usa `update()`, que falla con `NOT_FOUND` cuando el documento no está; y
+`debeAceptar()` devuelve `true` ante un documento ausente, porque `getString` da null.
+Resultado: esa persona entra aquí y no puede salir más que cerrando sesión.
+
+**Y `set(merge)` no lo arreglaría**: la regla `allow create` de `firestore.rules:119` exige el
+juego completo de 15 campos con `xp == 0`, `level == 1` y demás, así que una escritura de dos
+campos también se rechazaría. Necesita una decisión de producto, no una línea.
+
+Dato de contexto, leído en solo lectura con el Admin SDK: de los **15 usuarios, 11 no tienen
+nada registrado** y 4 tienen `"2026-10"`. No es un fallo (el mecanismo es reciente y la pantalla
+les saldrá la próxima vez que abran la app), pero conviene saber que la constancia que Play
+pedía todavía no la tiene la mayoría.
+
+### 4 · Visto y no tocado
+
+El `TextButton` de "No acepto" también lleva `color = textSecondary` explícito, así que al
+deshabilitarse mientras guarda **no cambia de aspecto**. No es un fallo de contraste (sigue en
+4,83); es que no señala que está bloqueado. Mismo patrón que F19, y cae con él.
+
+### Cierre del banco de la pantalla 24
+
+- `assembleDebug` EXIT=0 y los cuatro comprobadores OK tras cada tanda.
+- md5 de la APK construida e instalada iguales en las dos instalaciones: `89d6f6fc` (con la
+  versión temporal) y `3dfa5924` (ya revertida).
+- `Terminos.kt` revertido y comprobado con `git diff --stat`: el único fichero tocado es
+  `AceptarTerminosScreen.kt`.
+- Revisor de vuelta en Inicio tras reinstalar. Tema claro, `font_scale 1.0`, emulador apagado.
+- **No se pulsó "Acepto" ni "No acepto · cerrar sesión".** Cero escrituras en Firestore.
 
 ### Cierre del banco
 
