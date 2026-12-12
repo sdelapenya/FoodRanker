@@ -1,13 +1,34 @@
 # HANDOFF — FoodRanker (Play Store + producto)
 
-**Actualizado:** 2026-12-08
+**Actualizado:** 2026-12-12
 **Código (PC):** `e:\FoodRanker` · **Código (servidor):** `/home/sergio/lab/apps/FoodRanker`
 **GitHub:** https://github.com/sdelapenya/FoodRanker (público)
 **Gitea:** ssh://git@192.168.1.19:222/sdelapenya/foodranker.git — **por SSH puerto 222**, el HTTP 3000 solo escucha en loopback
 
 ## Sync
 
-### ⚠️ Empujar a Gitea desde el PC NO funciona con las claves que hay
+### ✅ Empujar a Gitea desde el PC SÍ funciona (corregido el 2026-12-12)
+
+`git push gitea main` desde `e:\FoodRanker` funciona y actualiza la rama de verdad.
+Comprobado el 2026-12-12 con ocho pushes seguidos y, al terminar, contra el remoto real:
+
+```
+git ls-remote ssh://git@192.168.1.19:222/sdelapenya/foodranker.git main
+c8889fb...  refs/heads/main        <- el mismo sha que el local
+```
+
+No hay `ssh-agent` levantado (`ssh-add -l` dice que no hay agente), así que entra con una
+clave por defecto del disco: alguna de las del PC **sí** está autorizada hoy en la cuenta
+`git` de Gitea. El remoto local se llama `gitea` y apunta a
+`ssh://git@192.168.1.19:222/sdelapenya/foodranker.git`.
+
+**El rodeo por el servidor que hay debajo ya no hace falta.** Se deja escrito por si la
+clave deja de valer, porque entonces vuelve a ser la única salida. Lo que seguía siendo
+cierto en diciembre es que **no se puede `fetch`**, así que `refs/remotes/gitea/main`
+solo se actualiza cuando el push pasa por el remoto local; si algún día se vuelve al
+rodeo, esa referencia miente otra vez.
+
+### El rodeo por el servidor (reserva, ya no hace falta)
 
 `ssh -p 222 git@192.168.1.19` rechaza **las dos** claves del PC (`id_ed25519` y
 `codex_key`): ninguna está autorizada en la cuenta `git` de Gitea. La buena tiene
@@ -53,6 +74,64 @@ El 2026-08-04 se mergeó una rama del servidor que divergía 13 commits (10 conf
 ---
 
 ## LO SIGUIENTE (retomar aquí)
+
+### 🚨 EL LÍMITE DIARIO DE PLATOS NUNCA SE HA APLICADO, Y DOS PLAZOS DE PLAY (2026-12-12)
+
+#### Resuelto: faltaba un índice, y lo que tapaba era peor que el aviso
+
+Crashlytics avisó de un `FAILED_PRECONDITION` en `io.grpc.Status.asException` desde la
+**1.13** (4 eventos, 3 usuarios, ninguno en segundo plano). Faltaba
+`plates: addedByUserId ASC, createdAt ASC`, el índice de la consulta del límite diario en
+`AddPlateViewModel`. Ya desplegado y verificado; repo y producción cuadran en 20 índices.
+
+**Lo que importó no fue el aviso.** Ese `catch` hace *fail-open* ante
+`FAILED_PRECONDITION` para no bloquear la publicación, con un comentario que lo predecía:
+*"mientras falte el índice, el límite diario NO existe para nadie"*. Los **20 platos al
+día nunca se han aplicado en producción**, y como no produce error visible, la única
+señal era esa línea. ⚠️ **A partir de ahora el límite sí se aplica.**
+
+#### 🔧 La receta para cazar un índice que falta, sin tocar el móvil
+
+Los índices los exige el **servidor** de Firestore, no el SDK. Así que se lanzan desde el
+PC, con el Admin SDK y en **solo lectura**, todas las formas de consulta de la app y se
+mira cuál devuelve `FAILED_PRECONDITION`. Reproduce el fallo del móvil sin móvil. Los
+campos exactos se sacan descodificando en base64 el `create_composite=` de la URL del
+error.
+
+⚠️ **Dos cosas que descartar antes**, porque son las hipótesis obvias y aquí fueron
+falsas: que hubiera desfase entre `firestore.indexes.json` y producción (había 19 y 19,
+idénticos), y buscar solo en los repositorios — la consulta culpable estaba en un
+ViewModel.
+
+⚠️ `firebase deploy --only firestore:indexes` **borra** los índices que estén en
+producción y no en el fichero. Comparar siempre antes con `firebase firestore:indexes`.
+
+#### 📅 Dos plazos de Play, de los correos del 3 y el 9 de diciembre
+
+**27 de enero de 2027 — ubicación. Pide una acción y no es de código.** La app declara
+`ACCESS_FINE_LOCATION` y Play empezará a exigir una declaración en Play Console
+(*Monitor and improve → Policy and programs → App content → Location Permissions*).
+Rellenar el formulario y conservar la función es lo recomendado. **No migrar a
+`COARSE`:** de los tres usos, dos aguantan (platos cerca, 1.600 m; buscador de locales,
+150 m) pero el distintivo **"📍 en el local"** no — `GeoUtils.visitaFiable` rechaza toda
+lectura con precisión peor de 100 m, y la aproximada da kilómetros, así que devolvería
+`false` siempre. Lo del "botón de ubicación" es para SDK 37+; vamos por `targetSdk 36`.
+
+**15 de febrero de 2027 — Product Requirements.** Dos números que mirar en Play Console,
+nada que tocar hoy. (a) **DEX**: aplica a apps con >10 MB, y el release los supera; pero
+`isMinifyEnabled` y `isShrinkResources` están en `true` desde la v29 y sin
+`android.enableR8.fullMode` en `gradle.properties` AGP 8.x usa R8 en modo completo, así
+que el ≥25% de cobertura muy probablemente ya se cumple — el número está en *App bundle
+explorer*. (b) **Memoria**: P90 de RSS y de bitmaps, en *Android vitals*; con ~15 usuarios
+puede que no haya muestras suficientes.
+
+#### ✅ Confirmado desde fuera: en producción está la **1.13** (`versionCode 30`)
+
+Lo dice el correo de Crashlytics, que reporta sobre `com.app.foodranker 1.13`. Coincide
+con el repo. Esto cierra la duda que arrastraba la nota de memoria sobre qué versión hay
+publicada. ⚠️ Lo que la 1.13 **no** lleva son los arreglos de UI de las pantallas 8–22 de
+diciembre: esos están en el repo y aún no se ha subido AAB.
+
 
 ### 📊 LA VALORACIÓN DEL AUTOR ES BUENA, Y EL SITEMAP SE QUEDÓ VIEJO EN UN DÍA (2026-12-08)
 
