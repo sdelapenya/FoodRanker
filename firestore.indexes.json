@@ -12,6 +12,14 @@
       "collectionGroup": "plates",
       "queryScope": "COLLECTION",
       "fields": [
+        { "fieldPath": "addedByUserId", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "plates",
+      "queryScope": "COLLECTION",
+      "fields": [
         { "fieldPath": "category", "order": "ASCENDING" },
         { "fieldPath": "averageScore", "order": "DESCENDING" }
       ]
