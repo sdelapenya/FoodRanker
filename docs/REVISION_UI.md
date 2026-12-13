@@ -342,6 +342,35 @@ Dos cosas que mirar cuando toquen esas pantallas:
   inset. Su hueco de barra probablemente sea ficticio; se salva porque tiene scroll y el
   contenido se puede subir a mano. Comprobarlo antes de darlo por bueno.
 
+### ✅ El permiso de avisos tapaba la página 1 del onboarding — RESUELTO 2026-12-13
+**Pantalla 22 · Onboarding** — `MainActivity.kt`
+
+El `LaunchedEffect(Unit)` pedía `POST_NOTIFICATIONS` al crear la pantalla, así que el
+diálogo del sistema caía **encima del emoji y del título** antes de que nadie hubiera
+leído qué es la app. Ahora se pide al terminar el onboarding, con `rememberSaveable` para
+que un giro no lo repita.
+
+**Verificado en el banco de punta a punta**, no solo leyendo el código:
+
+| | |
+|---|---|
+| página 1 | limpia, sin diálogo |
+| páginas 2 y 3 | limpias |
+| al pulsar "¡Empezar a descubrir!" | sale *"Allow FoodRanker to send you notifications?"* |
+
+⚠️ **Receta para repetirlo**, que es lo que más cuesta: el permiso estaba en
+`granted=false` con la marca `USER_FIXED`, y con esa marca Android **no vuelve a enseñar
+el diálogo nunca** — `launch()` devuelve denegado sin pintar nada. Sin limpiarla, la
+prueba da un falso "no sale el diálogo" que parece un acierto.
+
+```
+adb shell pm clear-permission-flags com.app.foodranker android.permission.POST_NOTIFICATIONS user-fixed user-set
+adb shell "run-as com.app.foodranker sed -i 's/onboarding_done\" value=\"true\"/onboarding_done\" value=\"false\"/' /data/data/com.app.foodranker/shared_prefs/foodranker_prefs.xml"
+```
+
+Y para dejar el banco como estaba: `pm set-permission-flags … user-set user-fixed` y el
+`sed` al revés. Comprobado con `dumpsys` antes y después.
+
 ### ✅ El campo "Web o red social" se guardaba y no se enseñaba — RESUELTO 2026-12-13
 **Pantalla 13 · Perfil** — `ProfileScreen.kt` `ProfileHero`
 

@@ -94,13 +94,23 @@ fun FoodRankerNavigation() {
     val startDestination = if (!OnboardingManager.isDone(context))
         Screen.Onboarding.route else Screen.Splash.route
 
-    // Request POST_NOTIFICATIONS permission on Android 13+
+    // ⚠️ El permiso de avisos NO se pide hasta que el onboarding ha terminado.
+    //
+    // Antes se lanzaba en un `LaunchedEffect(Unit)` sin condición, así que a quien acababa
+    // de instalar la app le caía el diálogo del sistema **encima de la página 1**, tapando
+    // el emoji y el título antes de haber leído qué es esto. Reproducido en el banco.
+    // Pedir un permiso antes de haber explicado para qué sirve la app es la forma más
+    // segura de que lo denieguen, y POST_NOTIFICATIONS solo se puede pedir dos veces.
+    //
+    // Este estado arranca ya en true para quien tiene el onboarding hecho (el 99% de los
+    // arranques), así que no retrasa nada salvo en la primera instalación.
+    var onboardingTerminado by rememberSaveable { mutableStateOf(OnboardingManager.isDone(context)) }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         val permissionLauncher = rememberLauncherForActivityResult(
             ActivityResultContracts.RequestPermission()
         ) { /* result is informational — the system handles the denial UI */ }
-        LaunchedEffect(Unit) {
-            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        LaunchedEffect(onboardingTerminado) {
+            if (onboardingTerminado) permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 
@@ -169,6 +179,8 @@ fun FoodRankerNavigation() {
                 onFinish = {
                     com.app.foodranker.utils.AnalyticsManager.logOnboardingCompleted()
                     OnboardingManager.markDone(context)
+                    // Dispara el permiso de avisos, que esperaba a este momento.
+                    onboardingTerminado = true
                     navController.navigate(Screen.Splash.route) {
                         popUpTo(Screen.Onboarding.route) { inclusive = true }
                     }
