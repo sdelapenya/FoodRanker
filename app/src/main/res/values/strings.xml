@@ -440,6 +440,10 @@
     <string name="nrb_need_loc">We need your location</string>
     <string name="nrb_need_loc_d">To show what has been rated near you, turn on location permission.</string>
     <string name="nrb_enable">Turn on location</string>
+    <string name="nrb_loc_off">Location is turned off</string>
+    <string name="nrb_loc_off_d">You have granted permission, but your phone has location turned off. Switch it on in Settings and come back.</string>
+    <string name="nrb_loc_off_action">Open location settings</string>
+    <string name="nrb_no_fix">We could not work out where you are. Try again in a moment, or move somewhere with a better signal.</string>
     <string name="nrb_empty">Nothing rated around here yet</string>
     <string name="nrb_empty_searched">We could not find any venues nearby either. Be the first to post a dish.</string>
     <string name="nrb_empty_hint">You can search for nearby venues and post the first dish.</string>

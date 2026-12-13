@@ -446,6 +446,10 @@
     <string name="nrb_need_loc">Necesitamos tu ubicación</string>
     <string name="nrb_need_loc_d">Para saber qué se ha puntuado cerca de ti, activa el permiso de ubicación.</string>
     <string name="nrb_enable">Activar ubicación</string>
+    <string name="nrb_loc_off">La ubicación está desactivada</string>
+    <string name="nrb_loc_off_d">Tienes el permiso dado, pero el móvil tiene la ubicación apagada. Enciéndela en los ajustes y vuelve aquí.</string>
+    <string name="nrb_loc_off_action">Abrir ajustes de ubicación</string>
+    <string name="nrb_no_fix">No hemos podido saber dónde estás. Prueba otra vez en un momento, o sal a un sitio con mejor señal.</string>
     <string name="nrb_empty">Nada puntuado por aquí todavía</string>
     <string name="nrb_empty_searched">Tampoco hemos encontrado locales cerca. Sé el primero en publicar un plato.</string>
     <string name="nrb_empty_hint">Puedes buscar qué locales hay cerca para publicar el primer plato.</string>

@@ -480,7 +480,43 @@ casos que parecían sin color sí lo tenían, solo que más abajo del trozo que 
 
 ---
 
-### F17 · "Sin ubicación" y "sin permiso" se tratan como lo mismo, y eso deja un callejón sin salida
+### ✅ F17 · "Sin ubicación" y "sin permiso" se trataban como lo mismo — RESUELTO 2026-12-13
+
+`currentLocation()` devuelve null por **tres** motivos, no dos, y ahora cada uno tiene su
+salida:
+
+| | qué se ve | qué hace el botón |
+|---|---|---|
+| sin permiso | "Necesitamos tu ubicación" | pide el permiso (como antes) |
+| permiso dado, **ubicación del móvil apagada** | "La ubicación está desactivada" | **abre los ajustes de ubicación del sistema** |
+| permiso dado, ubicación encendida, sin fijación | "No hemos podido saber dónde estás…" | es transitorio: se puede reintentar |
+
+El tercero merece su propio caso: mandar a alguien a unos ajustes donde ya está todo bien
+es tan inútil como pedirle un permiso que ya tiene.
+
+**Reproducido y verificado en el banco**, que era lo que faltaba. Con los dos permisos
+concedidos (`dumpsys` lo confirma) y `settings put secure location_mode 0`:
+
+- antes: *"Necesitamos tu ubicación — activa el permiso de ubicación"*, y el botón no hacía
+  nada;
+- ahora: *"La ubicación está desactivada — tienes el permiso dado, pero el móvil tiene la
+  ubicación apagada"*, y al pulsar el botón el sistema abre
+  `com.android.settings/.Settings$LocationSettingsActivity`, comprobado con `dumpsys
+  activity activities`.
+
+Y el camino bueno sigue bien: con `location_mode 3` y una posición fijada, la pantalla vuelve
+al estado vacío de siempre ("Nada puntuado por aquí todavía"), sin pasar por ninguna de las
+ramas nuevas.
+
+Se mira **COARSE y FINE**: con la aproximada basta para esta pantalla, cuyo radio es de
+1.600 m, y el sistema puede conceder solo esa. Si no hubiera `LocationManager` se da la
+ubicación por encendida, porque sin el servicio no se puede afirmar lo contrario.
+
+---
+
+#### El texto original del hallazgo
+
+
 **`NearbyDishesViewModel.load()`** — ABIERTO, encontrado 2026-12-10
 
 ```kotlin

@@ -17,7 +17,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.location.LocationManager
+import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import com.app.foodranker.R
 import com.app.foodranker.data.model.sinBloqueados
@@ -34,6 +39,12 @@ data class NearbyDishesUiState(
     val isLoading: Boolean = false,
     val results: List<NearbyVenueDishes> = emptyList(),
     val noLocationPermission: Boolean = false,
+    /**
+     * F17: permiso dado, pero el movil tiene la ubicacion del sistema APAGADA. Es un
+     * estado distinto de `noLocationPermission` porque la salida es otra: pedir el
+     * permiso otra vez no hace nada (ya lo tiene), hay que ir a los ajustes.
+     */
+    val ubicacionApagada: Boolean = false,
     val error: String? = null,
     // Fallback a Places, solo si el usuario lo pide (ver docs/HANDOFF.md sobre cuota).
     val isSearchingPlaces: Boolean = false,
@@ -75,12 +86,42 @@ class NearbyDishesViewModel @Inject constructor(
         _uiState.value = NearbyDishesUiState(noLocationPermission = true)
     }
 
+    /**
+     * Se mira COARSE y FINE: con la ubicacion aproximada basta para esta pantalla (el radio
+     * es de 1.600 m) y el sistema puede conceder solo esa.
+     */
+    private fun hayPermisoUbicacion(): Boolean =
+        ContextCompat.checkSelfPermission(appContext, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED ||
+        ContextCompat.checkSelfPermission(appContext, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+
+    /** El interruptor de ubicacion del propio movil, que es ajeno a nuestros permisos. */
+    private fun ubicacionDelSistemaEncendida(): Boolean {
+        val lm = appContext.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+            ?: return true   // sin servicio no se puede afirmar que este apagada
+        return LocationManagerCompat.isLocationEnabled(lm)
+    }
+
     fun load() {
         _uiState.value = NearbyDishesUiState(isLoading = true)
         viewModelScope.launch {
             val location = venueRepository.currentLocation()
             if (location == null) {
-                _uiState.value = NearbyDishesUiState(noLocationPermission = true)
+                // ⚠️ F17: `currentLocation()` devuelve null por TRES motivos distintos, y
+                // antes los tres acababan en "activa el permiso de ubicacion". Con el
+                // permiso ya concedido eso era un callejon sin salida: el boton volvia a
+                // pedir un permiso que ya estaba dado, el sistema contestaba al instante
+                // sin ensenar nada, `load()` fallaba otra vez y se volvia a la misma
+                // pantalla. Pulsarlo no hacia absolutamente nada.
+                _uiState.value = when {
+                    !hayPermisoUbicacion() -> NearbyDishesUiState(noLocationPermission = true)
+                    !ubicacionDelSistemaEncendida() -> NearbyDishesUiState(ubicacionApagada = true)
+                    // Permiso dado y ubicacion encendida: no hay fijacion todavia. Es
+                    // transitorio, asi que lo que toca es poder reintentar, no mandar a
+                    // nadie a unos ajustes donde ya esta todo bien.
+                    else -> NearbyDishesUiState(error = appContext.getString(R.string.nrb_no_fix))
+                }
                 return@launch
             }
 

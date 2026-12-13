@@ -15,12 +15,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AddCircleOutline
+import androidx.compose.material.icons.filled.LocationOff
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -107,6 +110,20 @@ fun NearbyDishesScreen(
                     message = stringResource(R.string.nrb_need_loc_d),
                     actionLabel = stringResource(R.string.nrb_enable),
                     onAction = { permisoUbicacion.launch(PERMISOS_UBICACION) }
+                )
+
+                // F17: permiso dado pero la ubicacion del movil apagada. Antes caia en la
+                // rama de arriba y el boton pedia un permiso que ya estaba concedido: no
+                // pasaba nada y no habia pista de que tocar. Ahora lleva a los ajustes del
+                // sistema, que es el unico sitio donde esto se arregla.
+                uiState.ubicacionApagada -> EmptyStateCentered(
+                    icon = Icons.Default.LocationOff,
+                    title = stringResource(R.string.nrb_loc_off),
+                    message = stringResource(R.string.nrb_loc_off_d),
+                    actionLabel = stringResource(R.string.nrb_loc_off_action),
+                    onAction = {
+                        context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                    }
                 )
 
                 // ⚠️ ESTA COLUMNA NO TENIA SCROLL, y es la rama que mas contenido mete.
