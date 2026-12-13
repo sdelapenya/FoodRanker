@@ -342,6 +342,40 @@ Dos cosas que mirar cuando toquen esas pantallas:
   inset. Su hueco de barra probablemente sea ficticio; se salva porque tiene scroll y el
   contenido se puede subir a mano. Comprobarlo antes de darlo por bueno.
 
+### ✅ El campo "Web o red social" se guardaba y no se enseñaba — RESUELTO 2026-12-13
+**Pantalla 13 · Perfil** — `ProfileScreen.kt` `ProfileHero`
+
+El campo existía en la hoja de editar perfil: se validaba con su expresión regular, se
+limpiaba con `sanitized()` y se guardaba en Firestore. Y **no se pintaba en ningún sitio**
+— ni en tu cabecera ni en el perfil de otro. El único lugar donde se volvía a leer era el
+propio formulario que lo pedía.
+
+Ahora va bajo la ciudad, con icono de enlace, subrayado, `maxLines = 1`, y al tocarlo abre
+el navegador (`abrirWeb` antepone `https://` si falta y envuelve el `startActivity` en
+try/catch, porque un móvil sin navegador lanzaría `ActivityNotFoundException`).
+
+**Hizo falta tocar la altura de la cabecera, y verificar que no era un cambio gratuito.**
+`ProfileHero` tenía `.height(220.dp + paddingTop)`, fijo. Con bio + ciudad + web a 130% de
+letra la fila nueva **desaparecía entera**. Comparado en el banco con el mismo contenido:
+
+| | `.height()` (lo que había) | `.heightIn(min = …)` |
+|---|---|---|
+| 100%, bio + ciudad + web | todo visible | **idéntico** |
+| 130%, bio 3 líneas + ciudad + web | la web **no se ve** | la web se ve, truncada con `…` |
+
+A 100% el cambio es un no-op: el contenido cabe en 220dp. Solo actúa cuando no cabe.
+
+⚠️ **Anterior y NO causado por esto**: con una bio larga el avatar se sale por arriba y
+**pisa el icono de compartir**. Comprobado montando las dos versiones con el mismo
+contenido: pasa igual con `.height()` y con `.heightIn()`, a 100% y a 130%. La columna va
+alineada abajo y lo que se sale es el avatar. Es de la pantalla 13, que ya estaba cerrada.
+
+Contraste del enlace, medido en el píxel sobre el degradado: **6,28** (umbral 4,5), igual
+en claro y en oscuro porque la cabecera lleva sus colores fijos.
+
+Para verlo en el banco se metieron bio, ciudad y web de prueba **en la build local**, nunca
+en Firestore: la ficha del revisor sigue con los tres campos vacíos.
+
 ### ✅ F13 · La búsqueda de personas distinguía mayúsculas — RESUELTO 2026-12-13
 **Pantalla 6 · Explorar · Personas** — `ExploreViewModel.kt:126`
 

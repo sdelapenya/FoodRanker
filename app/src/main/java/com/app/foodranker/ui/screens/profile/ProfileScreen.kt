@@ -83,6 +83,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import com.app.foodranker.utils.Fallos
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -434,7 +436,8 @@ fun ProfileScreen(
                         photoUrl = uiState.user?.photoUrl ?: currentUser?.photoUrl?.toString() ?: "",
                         paddingTop = paddingValues.calculateTopPadding(),
                         bio = uiState.user?.bio ?: "",
-                        city = uiState.user?.city ?: ""
+                        city = uiState.user?.city ?: "",
+                        website = uiState.user?.website ?: ""
                     )
                 }
 
@@ -1314,12 +1317,18 @@ private fun ProfileAccountDangerZone(
 private fun ProfileHero(
     name: String, photoUrl: String,
     paddingTop: androidx.compose.ui.unit.Dp,
-    bio: String = "", city: String = ""
+    bio: String = "", city: String = "", website: String = ""
 ) {
+    val context = LocalContext.current
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(220.dp + paddingTop)
+            // heightIn y no height: la cabecera lleva hasta cuatro lineas debajo del avatar
+            // (nombre, bio, ciudad y web) y con la letra del sistema grande no caben en una
+            // altura fija -- la columna va alineada abajo, asi que lo que se sale es el
+            // avatar por arriba. Con un minimo se conserva el aspecto de siempre y crece
+            // solo cuando hace falta.
+            .heightIn(min = 220.dp + paddingTop)
             // F9. Encima van el nombre, la bio y la ciudad, los tres en BLANCO, y caen
             // entre la segunda y la tercera parada -- no sobre la ultima, asi que medir
             // solo el tono final no vale. Con `OrangePrimary -> FF8C42` el peor punto de
@@ -1412,7 +1421,57 @@ private fun ProfileHero(
                     Text(city, fontSize = 12.sp, color = Color.White.copy(alpha = 0.85f))
                 }
             }
+            if (website.isNotEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier
+                        .padding(horizontal = 24.dp)
+                        .clip(MaterialTheme.shapes.small)
+                        .clickable { abrirWeb(context, website) }
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Icon(
+                        Icons.Outlined.Link,
+                        contentDescription = null,
+                        // Mismo 0.85 que la ciudad, y por el mismo motivo: a 12sp esto es
+                        // texto normal y pide 4,5. Medido sobre el degradado de la cabecera.
+                        tint = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        website,
+                        fontSize = 12.sp,
+                        color = Color.White.copy(alpha = 0.85f),
+                        textDecoration = TextDecoration.Underline,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
         }
+    }
+}
+
+/**
+ * Abre la web del perfil en el navegador.
+ *
+ * El esquema se anade si falta porque `isValidWebsite` acepta el dominio a secas
+ * (`instagram.com/alguien`), que es como lo escribe casi todo el mundo, y un Intent con una
+ * Uri sin esquema no lo resuelve nadie: saldria el "no hay ninguna aplicacion que pueda
+ * abrir esto".
+ *
+ * El try no sobra aunque la direccion este validada: en un movil sin navegador
+ * `startActivity` lanza ActivityNotFoundException y se llevaria la app por delante.
+ */
+private fun abrirWeb(context: android.content.Context, website: String) {
+    val url = if (website.startsWith("http://") || website.startsWith("https://"))
+        website else "https://$website"
+    try {
+        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+    } catch (e: Exception) {
+        Fallos.reportar(e, "perfil: abrir la web")
     }
 }
 
