@@ -161,7 +161,12 @@ fun AddPlateScreen(
                 }) { Text(stringResource(R.string.add_exists_rate)) }
             },
             dismissButton = {
-                TextButton(onClick = { viewModel.resetState() }) { Text(stringResource(R.string.add_exists_rename)) }
+                // F16: sin color explicito saldria en `primary`, el naranja de marca, que
+                // como letra da 2,69 sobre el fondo del dialogo. Mismo token que el
+                // "Seguir editando" del dialogo de descartar, unas lineas mas arriba.
+                TextButton(onClick = { viewModel.resetState() }) {
+                    Text(stringResource(R.string.add_exists_rename), color = FoodTheme.colors.orangeStrong)
+                }
             }
         )
     }
@@ -297,9 +302,13 @@ fun AddPlateScreen(
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                         enabled = step1Valid,
                         shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary)
+                        // F19: solo se apaga porque el paso 1 aun no esta completo, nunca
+                        // por estar ocupado. El `color` explicito del Text sobraba y encima
+                        // pisaba el gris de apagado: quitarlo hace que el boton parezca
+                        // apagado de verdad. Encendido resuelve a onPrimary, que es negro.
+                        colors = botonNaranjaColors(ocupado = false)
                     ) {
-                        Text(stringResource(R.string.add_next), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = FoodTheme.colors.onOrange)
+                        Text(stringResource(R.string.add_next), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
                     if (!step1Valid && imageUri == null && imageValidationError == null) {
                         Spacer(Modifier.height(4.dp))
@@ -461,7 +470,11 @@ fun AddPlateScreen(
                             modifier = Modifier.fillMaxWidth().height(56.dp).scale(btnScale),
                             enabled = isValid && state !is AddPlateState.Loading,
                             shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary)
+                            // F19: se apaga por DOS motivos distintos. Con el formulario
+                            // incompleto va en gris, como cualquier boton apagado. Mientras
+                            // sube se queda naranja, porque el indicador y el "Subiendo
+                            // 45%" van en onOrange (negro) y sobre el gris se perdian.
+                            colors = botonNaranjaColors(ocupado = state is AddPlateState.Loading)
                         ) {
                             if (state is AddPlateState.Loading) {
                                 val pct = (state as AddPlateState.Loading).uploadProgress

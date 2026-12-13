@@ -266,7 +266,41 @@ el píxel de la captura, bajo esa línea el fondo es `#282D26`:
 
 La razón queda escrita junto al `color =`, con los números, para que no se "arregle" luego.
 
-### F11 · `check_theme_colors.py` solo caza los colores del tema CLARO
+### ✅ F11 · `check_theme_colors.py` solo cazaba los colores del tema CLARO — RESUELTO 2026-12-13
+
+**Cerrado con una regla deliberadamente estrecha: solo el hexadecimal opaco usado como
+FONDO DE CONTENEDOR** (`containerColor =`, `Surface(color =`, `.background(`).
+
+El motivo de no ir más allá está medido: hay **65 literales `Color(0xFF……)` en la UI** fuera
+del tema, y la inmensa mayoría son paradas de degradado, la paleta de 18 categorías de
+Explorar, el azul del logotipo de Google y el rojo del corazón. Ninguno de esos debería
+cambiar con el tema, y marcarlos todos habría convertido el script en ruido. Lo que sí tiene
+que seguir al tema es **la superficie sobre la que se escribe**, porque es la que decide si
+el texto de encima se lee. Por eso la regla mira el sitio, no el color.
+
+Con esa regla salen **cuatro**, y los cuatro resultaron legítimos, así que llevan ahora su
+`// tema-fijo:` con el motivo:
+
+| | por qué es correcto |
+|---|---|
+| snackbar de Inicio y de Invita amigos (`#2A2A2A`) | es una pastilla oscura en los dos temas, como la de Material |
+| franja de "sin conexión" (`#B71C1C`) | color de alarma; una alarma que cambia de tono deja de leerse como alarma |
+| marcador en vivo del detalle (`#1A1F19`) | oscuro a propósito para que parezca un marcador; medido en la pantalla 8 |
+
+**Se amplió el marcador**: ahora vale en la propia línea **o en el bloque de comentarios
+pegado justo encima**. Un fondo de contenedor suele necesitar dos frases, y al final de una
+línea de 90 caracteres no las lee nadie. Lo que se sigue rechazando es una lista de
+excepciones aparte, por lo de siempre: se desfasa y deja la razón lejos.
+
+**Probado en los dos sentidos.** El caso que abrió F11 —`Color(0xFF1A2419)` como
+`containerColor` de la tarjeta de Misión diaria— se vuelve a marcar; una copia con el
+comentario puesto, no; la regla vieja de las constantes con nombre sigue funcionando.
+
+---
+
+#### El texto original del hallazgo
+
+
 
 Encontrado al revisar la pantalla 2. La tarjeta de Misión diaria llevaba un
 `Color(0xFF1A2419)` clavado e idéntico en los dos temas, y el comprobador la daba por
@@ -415,7 +449,19 @@ de Explorar, el campo de comentario del detalle y la hoja de editar perfil.
 únicos de la app sin `colors=` propio. Para verlos hay que cerrar sesión, y la cuenta del
 banco es la del revisor de Play. Por código les toca la misma mejora que al resto.
 
-### F16 · CASI CERRADO 2026-12-11 — `TextButton` sin color, que sale en naranja de marca
+### ✅ F16 · `TextButton` sin color, que salía en naranja de marca — RESUELTO 2026-12-13
+
+El último que quedaba era el "ponerle otro nombre" del diálogo de plato duplicado,
+`AddPlateScreen.kt:164`. Va en `orangeStrong`, el mismo token que el "Seguir editando" del
+diálogo de descartar unas líneas más arriba. Sobre el fondo del diálogo
+(`surfaceContainerHigh`, que en claro es `#F8F9FA` y en oscuro `#2C2C2E`): **2,69 → 4,66** en
+claro y 4,92 → 5,97 en oscuro. F16 queda cerrado.
+
+---
+
+#### El texto original del hallazgo
+
+
 
 Un `TextButton` sin `color` explícito pinta su texto en `colorScheme.primary`, o sea el
 naranja de marca: **2,69** sobre los fondos claros de la app, con umbral 4,5. Fue cayendo
@@ -465,7 +511,34 @@ ViewModel y necesita decidir qué mensaje y qué acción dar en el caso nuevo (l
 abrir los ajustes de ubicación del sistema con `Settings.ACTION_LOCATION_SOURCE_SETTINGS`).
 Merece su propio cambio y su propia verificación.
 
-### F18 · `check_contrast.py` pega el fondo de un botón a lo que viene DESPUÉS
+### ✅ F18 · `check_contrast.py` pegaba el fondo de un botón a lo que venía DESPUÉS — RESUELTO 2026-12-13
+
+Arreglado con tres palabras: la condición que marca el bloque como abierto pasa de
+`nivel > fondo[4]` a `nivel > fondo[4] or "{" in sin_texto`. Con las llaves compensadas el
+nivel no sube, pero la línea **sí** abre un bloque; marcándolo abierto ahí, el contenido de
+esa misma línea se mide sobre el fondo del botón y en la siguiente `nivel_al_entrar <=
+fondo[4]` lo cierra — que es lo correcto, porque un bloque de una línea empieza y acaba en
+ella.
+
+**Reproducido antes de tocar nada y comprobado en los dos sentidos**, con un fichero de
+prueba de dos funciones:
+
+| | antes | después |
+|---|---|---|
+| tres textos DESPUÉS de un botón de llaves compensadas | **3 falsos críticos** | 0 |
+| los mismos, con el botón escrito en una línea | 0 | 0 |
+| un texto MAL **dentro** del botón de llaves compensadas | 1 | **1** (sigue avisando) |
+| el proyecto entero | — | 0 críticos |
+
+El rodeo de `BloqueadosScreen` (escribir el `Button` en una sola línea) ya no es un rodeo;
+se deja por consistencia con `FollowListScreen` y el comentario se corrigió para que no
+siga diciendo que es obligatorio.
+
+---
+
+#### El texto original del hallazgo
+
+
 **`tools/ui/check_contrast.py`** — ABIERTO, encontrado 2026-12-12
 
 Hermano de F11: otra cosa que el comprobador no ve bien. Esta vez no es un falso negativo
@@ -502,7 +575,62 @@ Rodeado en la pantalla 18 escribiendo el `Button` en una sola línea, igual que 
 comprobador**: marcar el fondo como abierto también cuando la línea tiene al menos una `{`,
 aunque las llaves se compensen.
 
-### F19 · Un `color =` explícito pisa el `disabledContentColor`, y en oscuro la tinta negra desaparece
+### ✅ F19 · Un `color =` explícito pisaba el `disabledContentColor` — RESUELTO 2026-12-13
+
+Cerrado en **seis** sitios, no en los cinco que estaban anotados: el sexto es el "Guardar"
+de la hoja de lista (`ProfileScreen.kt:2087`), que apareció al barrer el patrón completo.
+También se comprobó que los otros cinco botones naranjas de la app (`EmptyStateCentered`,
+los tres de `LeagueScreen`, `PlateDetailScreen:1313`) **no tienen `enabled`**, así que nunca
+se apagan y F19 no les aplica.
+
+**El arreglo es un ayudante compartido**, `ui/theme/BotonNaranja.kt`, porque la distinción
+que hay que hacer no la sabe hacer Material y conviene que esté en un sitio y con su razón:
+
+```kotlin
+botonNaranjaColors(ocupado: Boolean)
+```
+
+- `ocupado = false` → gris de Material. WCAG 1.4.3 exime a los controles inactivos, y ese
+  gris es la señal convencional de "esto todavía no".
+- `ocupado = true` → **sigue naranja**. Un botón apagado *porque está trabajando* no es un
+  control inactivo: es realimentación, y el indicador tiene que verse.
+
+| sitio | ocupado | |
+|---|---|---|
+| `AddPlateScreen` "Siguiente →" | no | el paso 1 aún no está completo |
+| `AddPlateScreen` "Publicar" | `state is Loading` | los dos motivos |
+| `PlateDetailScreen` "Valorar" | `isLoading` | los dos motivos |
+| `ProfileScreen` "Guardar cambios" | `isSaving` | los dos motivos |
+| `ProfileScreen` "Crear lista" | no | falta el nombre |
+| `ProfileScreen` "Guardar" de la hoja de lista | no | falta el nombre |
+| `AceptarTerminosScreen` "Acepto" | sí, siempre | unificado con el ayudante |
+
+**Medido en pantalla, no calculado:**
+
+| | antes | después |
+|---|---|---|
+| "Siguiente →" apagado, **oscuro** | contenedor `#282829`, tinta `#000000` → **1,43** | tinta `#757577` → **3,20** |
+| "Siguiente →" apagado, claro | `#DDDEE2` con tinta negra → 16,36, **parecía encendido** | `#93949D` → 2,24 |
+| "Guardar cambios" apagado (web inválida) | `#E3E3E6` con tinta negra → 16,40, **parecía encendido** | `#9797A0` → 2,26 |
+| "Guardar cambios" **encendido** | negro sobre naranja, 7,41 | **igual**, 7,41 |
+
+Esa última fila importa: al quitar el `color =` explícito el estado encendido podía haber
+cambiado, y no lo hace, porque `onPrimary` es negro en los dos esquemas.
+
+⚠️ **La rama `ocupado = true` no está verificada en pantalla.** Para verla hay que pulsar
+"Publicar", "Valorar", "Guardar" o "Acepto", y las cuatro escriben datos reales. Va contra el
+código y contra el par negro-sobre-naranja, que sí está medido decenas de veces.
+
+⚠️ **Y un aviso de método**: la primera medida del botón apagado dio **1,00**, o sea tinta
+invisible. Era falso: el punto de muestra del "fondo" había caído encima de una letra. Al
+medir un contenedor hay que coger el píxel de una fila **sin texto**, no uno cualquiera de
+dentro del rectángulo.
+
+---
+
+#### El texto original del hallazgo
+
+
 
 Abierto el 2026-12-12 al revisar la pantalla 24. **Cerrado solo en esa pantalla**; los demás
 sitios caen cuando se revise cada uno.

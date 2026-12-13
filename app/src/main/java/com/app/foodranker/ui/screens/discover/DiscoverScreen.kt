@@ -126,7 +126,7 @@ fun DiscoverScreen(
             SnackbarHost(snackbarHostState) { data ->
                 Snackbar(
                     snackbarData = data,
-                    containerColor = Color(0xFF2A2A2A),
+                    containerColor = Color(0xFF2A2A2A),  // tema-fijo: el snackbar es una pastilla oscura en los dos temas, como el de Material
                     contentColor = Color.White
                 )
             }
@@ -274,6 +274,8 @@ private fun RankingTopBar(
     Surface(shadowElevation = 2.dp, color = FoodTheme.colors.surface) {
         Column {
             if (!isOnline) {
+                // tema-fijo: franja de "sin conexion". Es un color de alarma, y una
+                // alarma que cambia de tono segun el tema deja de leerse como alarma.
                 Surface(color = Color(0xFFB71C1C), modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),

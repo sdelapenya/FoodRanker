@@ -97,13 +97,13 @@ fun BloqueadosScreen(
                         textAlign = TextAlign.Center
                     )
                     Spacer(Modifier.height(16.dp))
-                    // Escrito en una sola línea a propósito, igual que en
-                    // `FollowListScreen`: con el `containerColor` en su propia línea y el
-                    // `) { ... }` entero en la siguiente, `check_contrast.py` no llega a
-                    // marcar el bloque como abierto -- las llaves se compensan en esa
-                    // línea y el nivel no sube -- y el fondo naranja se le queda pegado a
-                    // lo que viene DESPUÉS. Daba cuatro falsos críticos contra el estado
-                    // vacío. El fallo es del comprobador y está anotado como F18.
+                    // Escrito en una sola línea igual que en `FollowListScreen`, por
+                    // consistencia. Antes era además obligatorio: `check_contrast.py` no
+                    // marcaba el bloque como abierto cuando las llaves se compensan en la
+                    // línea `) { ... }`, y el fondo naranja se le quedaba pegado a lo que
+                    // viniera DESPUÉS -- cuatro falsos críticos contra el estado vacío.
+                    // Eso era F18 y ya está arreglado en el comprobador, así que esta
+                    // forma ya no es un rodeo: solo es la que había.
                     Button(onClick = { viewModel.recargar() }, colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary)) {
                         Text(stringResource(R.string.action_retry))
                     }

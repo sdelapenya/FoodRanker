@@ -56,7 +56,7 @@ fun ReferralScreen(
             SnackbarHost(snackbarHostState) { data ->
                 Snackbar(
                     snackbarData = data,
-                    containerColor = Color(0xFF2A2A2A),
+                    containerColor = Color(0xFF2A2A2A),  // tema-fijo: el snackbar es una pastilla oscura en los dos temas, como el de Material
                     contentColor = Color.White
                 )
             }

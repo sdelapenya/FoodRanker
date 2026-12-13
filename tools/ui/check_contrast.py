@@ -272,10 +272,25 @@ def analiza(ruta, modo):
             elif ya_abierto and nivel_al_entrar <= fondo[4]:
                 # el bloque se cerro: lo que venga ya no esta sobre este fondo
                 fondo = None
-            elif not ya_abierto and nivel > fondo[4]:
+            elif not ya_abierto and (nivel > fondo[4] or "{" in sin_texto):
                 # esta linea es la que abre el bloque (`) {`). Se marca abierto, pero el
                 # nivel NO se comprueba hasta la siguiente: aqui `nivel_al_entrar` sigue
                 # valiendo lo de antes de la llave y caducaria el fondo recien puesto.
+                #
+                # F18: el `or "{" in sin_texto` cubre la forma con las llaves
+                # COMPENSADAS, que es la que fallaba:
+                #
+                #     Button(
+                #         colors = ButtonDefaults.buttonColors(containerColor = X)
+                #     ) { Text(...) }
+                #
+                # Ahi `nivel` no sube, asi que sin esto el fondo no se marcaba abierto
+                # y tampoco se podia cerrar por nivel: se quedaba vivo hasta caducar por
+                # VENTANA lineas y se le colgaba a todo lo que viniera detras. En la
+                # pantalla 18 eso fueron cuatro falsos criticos. Marcandolo abierto aqui,
+                # el contenido de ESTA linea si se mide sobre el fondo del boton, y en la
+                # siguiente `nivel_al_entrar <= fondo[4]` lo cierra, que es lo correcto:
+                # un bloque de una sola linea empieza y acaba en esa linea.
                 fondo = fondo[:5] + (True,)
         # Par explícito fondo/etiqueta de un chip (ver CHIP_FONDO). Va aquí, después del
         # recuento de llaves y antes del seguimiento genérico de fondos: la línea se

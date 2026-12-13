@@ -1596,12 +1596,15 @@ private fun EditProfileSheet(
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                     enabled = !isSaving && websiteValid,
                     shape = MaterialTheme.shapes.medium,
-                    colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary)
+                    // F19: se apaga por dos motivos. Con la web mal escrita va en gris,
+                    // que es la senal de "arregla eso primero". Guardando sigue naranja,
+                    // para que el indicador (negro) no desaparezca en tema oscuro.
+                    colors = botonNaranjaColors(ocupado = isSaving)
                 ) {
                     if (isSaving) {
                         CircularProgressIndicator(modifier = Modifier.size(22.dp), color = FoodTheme.colors.onOrange)
                     } else {
-                        Text(stringResource(R.string.prof_save_changes), fontWeight = FontWeight.Bold, color = FoodTheme.colors.onOrange)
+                        Text(stringResource(R.string.prof_save_changes), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -1947,8 +1950,10 @@ private fun CollectionsSection(
                 Button(onClick = { onCreateCollection(newName, newEmoji); showCreate = false; newName = "" },
                     enabled = newName.isNotBlank(), modifier = Modifier.fillMaxWidth().height(50.dp),
                     shape = MaterialTheme.shapes.small,
-                    colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary)) {
-                    Text(stringResource(R.string.prof_create_list), fontWeight = FontWeight.Bold, color = FoodTheme.colors.onOrange)
+                    // F19: solo se apaga porque falta el nombre, nunca por estar
+                    // ocupado. Gris de Material, y el Text sin `color` para no pisarlo.
+                    colors = botonNaranjaColors(ocupado = false)) {
+                    Text(stringResource(R.string.prof_create_list), fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -2082,8 +2087,10 @@ private fun EditPlateSheet(
                 enabled = name.isNotBlank(),
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = MaterialTheme.shapes.medium,
-                colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary)
-            ) { Text(stringResource(R.string.action_save), fontWeight = FontWeight.Bold, color = FoodTheme.colors.onOrange) }
+                // F19: solo se apaga porque falta el nombre. Gris de Material, y el Text
+                // sin `color` para no pisarlo.
+                colors = botonNaranjaColors(ocupado = false)
+            ) { Text(stringResource(R.string.action_save), fontWeight = FontWeight.Bold) }
 
             OutlinedButton(
                 onClick = { confirmDelete = true },

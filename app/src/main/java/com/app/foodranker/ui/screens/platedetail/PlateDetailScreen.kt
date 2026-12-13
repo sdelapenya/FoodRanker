@@ -1331,6 +1331,9 @@ fun RatingBottomSheet(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
+                // tema-fijo: el marcador en vivo es oscuro a proposito en los dos temas,
+                // para que parezca un marcador. Comprobado al revisar la pantalla 8: el
+                // "8,5 / 10" naranja de encima contrasta de sobra sobre este casi negro.
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1F19))
             ) {
                 Row(
@@ -1430,14 +1433,19 @@ fun RatingBottomSheet(
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 enabled = !isLoading && wouldOrderAgain != null && !priceIsInvalid,
                 shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary)
+                // F19: se apaga por dos motivos. Falta responder "lo volveria a pedir" o
+                // el precio no vale -> gris, como cualquier boton apagado. Guardando ->
+                // sigue naranja, para que el indicador (negro) se vea mientras escribe.
+                colors = botonNaranjaColors(ocupado = isLoading)
             ) {
                 if (isLoading) {
                     CircularProgressIndicator(modifier = Modifier.size(24.dp), color = FoodTheme.colors.onOrange)
                 } else {
+                    // Sin `color`: encendido resuelve a onPrimary (negro) y apagado al gris
+                    // de Material, que es lo que debe verse cuando aun falta por rellenar.
                     Text(
                         if (isEditMode) stringResource(R.string.det_update_rating) else stringResource(R.string.det_publish_rating),
-                        fontWeight = FontWeight.Bold, color = FoodTheme.colors.onOrange
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }

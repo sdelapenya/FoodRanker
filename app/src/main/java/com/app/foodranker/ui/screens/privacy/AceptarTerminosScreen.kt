@@ -106,11 +106,7 @@ fun AceptarTerminosScreen(
                         // invisible justo cuando hay que ver que esta trabajando. Dejandolo
                         // naranja, negro sobre naranja = 7,41 en los dos temas, y sigue sin
                         // poder pulsarse.
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = OrangePrimary,
-                            disabledContainerColor = OrangePrimary,
-                            disabledContentColor = FoodTheme.colors.onOrange
-                        )
+                        colors = botonNaranjaColors(ocupado = true)
                     ) {
                         if (guardando) {
                             CircularProgressIndicator(
