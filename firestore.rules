@@ -130,8 +130,16 @@ service cloud.firestore {
                     // ellos, `hasOnly` tumbaría TODA creación de usuarios.
                     && request.resource.data.get('termsAcceptedVersion', '') == ''
                     && request.resource.data.get('termsAcceptedAt', 0) == 0
+                    // 'nameLower' (F13) va en la lista y NO se valida contra
+                    // name.lower(). Es tentador exigir que cuadren, y es justo el tipo de
+                    // regla que ya tumbo el alta de usuarios una vez (ver la nota del
+                    // prefijo `is`): basta con que la version de Kotlin y la de las reglas
+                    // discrepen en un caracter raro -- una I turca, un acento -- para que
+                    // NADIE pueda registrarse. Y lo que protegeria es casi nada: el campo
+                    // solo sirve para buscar, y quien quisiera falsearlo ya controla
+                    // `name`, que es el que se ve.
                     && request.resource.data.keys().hasOnly([
-                         'id', 'name', 'photoUrl', 'bio', 'city', 'website',
+                         'id', 'name', 'nameLower', 'photoUrl', 'bio', 'city', 'website',
                          'premium', 'xp', 'level', 'badges', 'banned',
                          'referralCount', 'referredByUserId', 'createdAt',
                          'termsAcceptedVersion', 'termsAcceptedAt'
@@ -145,7 +153,7 @@ service cloud.firestore {
           // 'language' es el idioma del móvil, que la app refresca al entrar. Lo necesita el
           // servidor para redactar los push: las Cloud Functions escriben el título y el
           // cuerpo, y sin esto no tienen forma de saber en qué idioma hablarle a cada uno.
-          'name', 'bio', 'city', 'website', 'photoUrl', 'fcmToken', 'language',
+          'name', 'nameLower', 'bio', 'city', 'website', 'photoUrl', 'fcmToken', 'language',
           'referralCode', 'referredByUserId',
           // Aceptación de los términos. Los escribe el propio usuario porque son SU
           // declaración, no una decisión de moderación — a diferencia de banned o xp.

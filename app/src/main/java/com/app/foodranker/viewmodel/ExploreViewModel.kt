@@ -125,8 +125,13 @@ class ExploreViewModel @Inject constructor(
                     firestore.collection("users").limit(20).get().await()
                 } else {
                     firestore.collection("users")
-                        .orderBy("name")
-                        .startAt(q).endAt(q + "")
+                        // F13: contra `nameLower`, no contra `name`. Firestore ordena por
+                        // bytes, asi que con `name` la `S` (0x53) va antes que la `s`
+                        // (0x73) y el prefijo no casaba nunca: "ros" no encontraba a
+                        // "Rosa". Sigue siendo un prefijo sobre el nombre entero: por
+                        // apellido no busca, ni antes ni ahora.
+                        .orderBy("nameLower")
+                        .startAt(q.lowercase()).endAt(q.lowercase() + "")
                         .limit(20).get().await()
                 }
                 val users = snapshot.documents.mapNotNull { doc ->

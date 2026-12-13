@@ -3,6 +3,22 @@ package com.app.foodranker.data.model
 data class User(
     val id: String = "",
     val name: String = "",
+    /**
+     * `name` en minusculas, solo para buscar. F13: Firestore ordena las cadenas por bytes,
+     * asi que con `orderBy("name")` la `S` (0x53) va antes que la `s` (0x73) y el prefijo
+     * no casa nunca: escribir "ros" no encontraba a "Rosa". El teclado de Android pone
+     * mayuscula a la primera letra y eso lo disimulaba.
+     *
+     * OJO con lo que esto NO arregla: la consulta es un prefijo sobre el nombre ENTERO,
+     * asi que "jimenez" sigue sin encontrar a "Rosa Jimenez", igual que antes. Comprobado
+     * contra produccion. Buscar por apellido necesitaria otra cosa (un array de palabras,
+     * o un buscador de verdad), y eso no es este arreglo.
+     *
+     * Lo escribe quien escribe `name` (AuthRepository.syncUserDocument y el alta perezosa
+     * de ProfileViewModel). NO se valida en firestore.rules a proposito: ver la nota de la
+     * regla.
+     */
+    val nameLower: String = "",
     val photoUrl: String = "",
     val bio: String = "",
     val city: String = "",

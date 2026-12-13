@@ -342,7 +342,7 @@ Dos cosas que mirar cuando toquen esas pantallas:
   inset. Su hueco de barra probablemente sea ficticio; se salva porque tiene scroll y el
   contenido se puede subir a mano. Comprobarlo antes de darlo por bueno.
 
-### F13 · La búsqueda de personas distingue mayúsculas, y eso la deja medio rota
+### ✅ F13 · La búsqueda de personas distinguía mayúsculas — RESUELTO 2026-12-13
 **Pantalla 6 · Explorar · Personas** — `ExploreViewModel.kt:126`
 
 ```kotlin
@@ -357,14 +357,60 @@ la `s` minúscula (0x73) y el prefijo no casa nunca. **Probado en el banco:**
 | `ros` | **"Sin resultados"** |
 | `Ros` | Rosa Jimenez |
 
-El teclado de Android pone mayúscula a la primera letra y eso lo disimula, pero **buscar
-por apellido falla siempre**: `jimenez` no encuentra a Rosa Jimenez.
+El teclado de Android pone mayúscula a la primera letra y eso lo disimula.
 
-⚠️ **No se arregla en la pasada de UI, y es decisión del dueño.** El arreglo bueno es un
-campo `nameLower` en `users`: migrar los 15 usuarios con el Admin SDK, escribirlo en el
-alta y en cada cambio de nombre, y buscar contra él. Eso es trabajo de servidor y toca
-datos de producción, no una pasada de pantalla. No existe hoy ningún campo de ese estilo
-(comprobado en `app/` y en `functions/src/`).
+#### ⚠️ Lo que escribí aquí y era FALSO
+
+Esta ficha decía: *"buscar por apellido falla siempre: `jimenez` no encuentra a Rosa
+Jimenez"*, dando a entender que el arreglo lo resolvía. **No lo resuelve, y no podía.**
+La consulta es un prefijo sobre el nombre **entero**, así que `jimenez` no encuentra a
+"Rosa Jimenez" ni antes ni después. Sondeado contra producción:
+
+| consulta | resultado |
+|---|---|
+| `orderBy(name)` + `"Ros"` | Rosa Jimenez ← lo único que funcionaba |
+| `orderBy(name)` + `"ros"` | **(nada)** ← el fallo de verdad |
+| `orderBy(nameLower)` + `"ros"` | Rosa Jimenez ✅ |
+| `orderBy(nameLower)` + `"jimenez"` | **(nada)** ← sigue sin ir, y es correcto |
+
+Buscar por apellido necesitaría otra cosa (un array de palabras, o un buscador de
+verdad). **Lección: el ejemplo con el que se justifica un fallo también hay que
+comprobarlo.** Me lo creí por plausible y sostuvo la ficha durante días.
+
+#### Lo aplicado (2026-12-13)
+
+Campo `nameLower` en `users`, escrito por quien escribe `name`:
+`AuthRepository.syncUserDocument` (las dos ramas, alta y refresco) y el alta perezosa de
+`ProfileViewModel`. Comprobado por grep que **no hay ningún otro escritor**: la hoja de
+editar perfil guarda bio/ciudad/web y el nombre no se puede cambiar desde la app, así que
+los dos campos no pueden desincronizarse.
+
+**`firestore.rules` desplegado a producción**, con `'nameLower'` añadido al `hasOnly` del
+`create` y al `changedKeys()` del `update`. Probado antes en el emulador de Firestore
+contra las reglas de verdad, y lo que más importaba era la compatibilidad hacia atrás:
+
+```
+cliente NUEVO crea con nameLower        -> PERMITIDO
+cliente VIEJO (1.13) crea SIN nameLower -> PERMITIDO   <- los que hay en produccion
+cliente VIEJO cambia solo name          -> PERMITIDO
+cliente NUEVO cambia name + nameLower   -> PERMITIDO
+colar un xp por el mismo sitio          -> RECHAZADO
+```
+
+**Migración ejecutada**: 15 de 15 documentos, un solo campo por `update()`. Relectura de
+comprobación: `con nameLower: 15 de 15 ; cuadran con name: 15`.
+
+⚠️ El campo **NO** se valida contra `name.lower()` en las reglas, a propósito. Si la
+versión de Kotlin y la de las reglas discreparan en un carácter raro, **nadie podría
+registrarse** — es exactamente la forma del bug del prefijo `is`. Y lo que protegería es
+casi nada: solo sirve para buscar, y quien quisiera falsearlo ya controla `name`.
+
+⚠️ La migración no era opcional: `orderBy(campo)` **excluye los documentos que no tienen
+el campo**, así que sin ella la búsqueda no habría devuelto a nadie en absoluto.
+
+**Verificado en el banco**, no solo por sonda: `ros` → Rosa Jimenez, y `Sandra` con
+mayúscula → Sandra Gutiérrez Juárez (la app baja la `q`, y hace falta: `orderBy(nameLower)`
+con `"Ros"` no devuelve nada).
 
 ⚠️ Lo que **no** es: el `endAt(q + "")` **sí** lleva el ``. Son los bytes
 `EF A3 BF`, y como es un carácter de uso privado no se imprime ni en `grep` ni en una

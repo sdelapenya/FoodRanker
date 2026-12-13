@@ -281,6 +281,7 @@ class AuthRepository @Inject constructor(
             val newUser = User(
                 id = firebaseUser.uid,
                 name = displayName,
+                nameLower = displayName.lowercase(),
                 photoUrl = photoUrl,
                 createdAt = System.currentTimeMillis()
             )
@@ -291,6 +292,9 @@ class AuthRepository @Inject constructor(
             userRef.update(
                 mapOf(
                     "name" to displayName,
+                    // F13: va pegado a `name`. Si se escribe uno sin el otro, la busqueda
+                    // encuentra a la gente por un nombre que ya no tiene.
+                    "nameLower" to displayName.lowercase(),
                     "photoUrl" to photoUrl
                 )
             ).await()

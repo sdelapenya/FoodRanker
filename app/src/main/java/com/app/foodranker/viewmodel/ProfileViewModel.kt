@@ -126,6 +126,7 @@ class ProfileViewModel @Inject constructor(
                                 val newUser = User(
                                     id = firebaseUser.uid,
                                     name = firebaseUser.displayName ?: "Usuario",
+                                    nameLower = (firebaseUser.displayName ?: "Usuario").lowercase(),
                                     photoUrl = firebaseUser.photoUrl?.toString() ?: ""
                                 )
                                 firestore.collection("users").document(firebaseUser.uid).set(newUser).await()
