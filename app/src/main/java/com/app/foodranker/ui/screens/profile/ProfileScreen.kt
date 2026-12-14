@@ -461,19 +461,37 @@ fun ProfileScreen(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
+                            val fondoSeguir = if (uiState.isFollowing) FoodTheme.colors.divider else OrangePrimary
+                            val tintaSeguir = if (uiState.isFollowing) FoodTheme.colors.textPrimary else FoodTheme.colors.onOrange
                             Button(
                                 onClick = { viewModel.toggleFollow(userId) },
                                 modifier = Modifier.weight(0.9f),
+                                enabled = !uiState.isTogglingFollow,
+                                // Los colores `disabled` repiten los de siempre A PROPÓSITO.
+                                // Aquí el botón no está "inactivo", está ocupado: dejar que
+                                // Material lo tiñera de gris lo haría parecer roto, y el
+                                // indicador (que hereda el color de contenido) se perdería
+                                // encima. Es el caso B de F19.
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (uiState.isFollowing) FoodTheme.colors.divider else OrangePrimary,
-                                    contentColor = if (uiState.isFollowing) FoodTheme.colors.textPrimary else FoodTheme.colors.onOrange
+                                    containerColor = fondoSeguir,
+                                    contentColor = tintaSeguir,
+                                    disabledContainerColor = fondoSeguir,
+                                    disabledContentColor = tintaSeguir
                                 ),
                                 shape = RoundedCornerShape(12.dp)
                             ) {
-                                Text(
-                                    if (uiState.isFollowing) stringResource(R.string.prof_following) else stringResource(R.string.prof_follow),
-                                    fontWeight = FontWeight.Bold
-                                )
+                                if (uiState.isTogglingFollow) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp,
+                                        color = tintaSeguir
+                                    )
+                                } else {
+                                    Text(
+                                        if (uiState.isFollowing) stringResource(R.string.prof_following) else stringResource(R.string.prof_follow),
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                             Row(
                                 modifier = Modifier.weight(1.1f),
@@ -1338,7 +1356,7 @@ private fun ProfileHero(
             // alturas distintas de barra de estado.
             .background(Brush.verticalGradient(listOf(CabeceraOscura, Color(0xFFBF3D10), Color(0xFFA33308))))
     ) {
-        // Brillo tipo "historias" detrás del avatar y scrim superior legible sobre la barra
+        // Brillo tipo "historias" detrás del avatar y scrim superior legible sobre la barra
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -1355,10 +1373,20 @@ private fun ProfileHero(
         Box(modifier = Modifier.size(120.dp).offset(x = (-30).dp, y = 120.dp).background(Color.White.copy(alpha = 0.05f), CircleShape))
 
         Column(
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp),
+            // El `top = paddingTop` es el que impide que el avatar se suba a la barra.
+            // `heightIn(min=)` deja crecer la caja, pero la columna va pegada ABAJO: en
+            // cuanto su contenido pasa del mínimo, la caja mide justo lo que la columna y
+            // el avatar aterriza en y=0 -- o sea bajo la barra de estado, pisando los
+            // iconos de compartir, editar y salir, que se dibujan encima. Con el hueco
+            // reservado no puede subir de ahí. `paddingTop` ya trae barra de estado + alto
+            // de la barra superior (sale de `paddingValues` del Scaffold), y a altura
+            // mínima no cambia nada: el sobrante se reparte arriba por el alineado.
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(top = paddingTop, bottom = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Foto con anillo tipo "historia" suave sobre blanco
+            // Foto con anillo tipo "historia" suave sobre blanco
             Box(contentAlignment = Alignment.Center) {
                 Box(
                     modifier = Modifier

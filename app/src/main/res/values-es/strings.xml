@@ -238,8 +238,8 @@
     <string name="det_liked_by">❤️ Le ha gustado (%1$d)</string>
     <string name="det_ratings_count">⭐ Valoraciones (%1$d)</string>
     <string name="det_comments_count">💬 Comentarios (%1$d)</string>
-    <string name="det_price_one">💰 1 persona pagó %1$s %2$s</string>
-    <string name="det_price_usual">💰 suele costar %1$s %2$s</string>
+    <string name="det_price_one">💰 1 persona pagó %1$s %2$s</string>
+    <string name="det_price_usual">💰 suele costar %1$s %2$s</string>
     <string name="det_repeat_pct">👍 %1$d %% lo repetiría</string>
     <plurals name="det_list_plates">
         <item quantity="one">%1$d plato</item>

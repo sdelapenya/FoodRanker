@@ -153,8 +153,16 @@ fun NearbyDishesScreen(
                             else ->
                                 stringResource(R.string.nrb_empty_pick)
                         },
-                        actionLabel = if (uiState.searchedPlaces) null else stringResource(R.string.nrb_search),
-                        onAction = if (uiState.searchedPlaces) null else { { viewModel.searchNearbyViaPlaces() } }
+                        // El `isSearchingPlaces` no sobra: `searchedPlaces` solo pasa a
+                        // true DESPUÉS de la respuesta, así que durante todo el viaje de
+                        // red el botón seguía ahí, pulsable, con el indicador girando
+                        // justo debajo. Ahora deja su sitio al indicador mientras busca.
+                        // (El guardia de verdad está en el ViewModel: cada llamada a
+                        // Places se factura.)
+                        actionLabel = if (uiState.searchedPlaces || uiState.isSearchingPlaces) null
+                                      else stringResource(R.string.nrb_search),
+                        onAction = if (uiState.searchedPlaces || uiState.isSearchingPlaces) null
+                                   else { { viewModel.searchNearbyViaPlaces() } }
                     )
                     if (uiState.isSearchingPlaces) {
                         Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {

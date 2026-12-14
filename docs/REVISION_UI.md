@@ -317,6 +317,67 @@ logotipo de Google, los degradados de categoría, los velos negros sobre foto) y
 falta una marca de exención y una regla que distinga "fondo de contenedor" de "velo sobre
 imagen". Queda propuesto, no hecho.
 
+### ✅ Lote de "lo anotado de pasada" — RESUELTO 2026-12-14
+
+Ocho cosas sueltas que se fueron viendo al revisar otras pantallas y nunca se tocaron.
+**Dos no eran lo que decía la nota, y de las dos conviene quedarse con el porqué.**
+
+#### Lo que se arregló
+
+| | qué pasaba | verificado |
+|---|---|---|
+| **El € saltaba de línea** | `det_price_one` y `det_price_usual` separaban importe y símbolo con un espacio normal, así que *"1,80 €"* rompía en dos líneas. Espacio duro (U+00A0) en los **4** strings (2 claves × 2 idiomas). Comprobado antes de tocar que `%1$s` es el importe y `%2$s` la moneda. | solo por código: llegar ahí necesita un plato con precio reportado |
+| **"Seguir" sin estado de carga** | El guardia de doble-tap `isTogglingFollow` ya existía, pero era `private` y no salía del ViewModel: el botón seguía pulsable y con el mismo aspecto durante todo el viaje de red. Ahora se publica en `uiState`, el botón se bloquea y enseña indicador — **con los colores `disabled` repetidos a propósito** (caso B de F19: ocupado ≠ inactivo). | solo por código: verlo exige seguir a una persona real |
+| **La lista de seguidores se vaciaba al refrescar** | `uiState.isLoading ->` era la primera rama del `when`, así que el estado de carga **sustituía** al contenido. Ahora `isLoading && users.isEmpty()`, y el refresco se avisa desde la barra, donde el icono deja su sitio al indicador. | **banco, antes y después** |
+| **El avatar pisaba el icono de compartir** | Ver abajo. | **banco, antes y después** |
+| **`searchNearbyViaPlaces()` sin guardia** | Cada llamada a Places **se factura**. El botón seguía en pantalla y pulsable durante todo el viaje (`searchedPlaces` solo pasa a true DESPUÉS de la respuesta), así que tres toques impacientes eran tres búsquedas cobradas para pintar lo mismo. Guardia en el ViewModel + el botón deja su sitio al indicador. | solo por código: la rama no es alcanzable con la ubicación del banco |
+
+#### El avatar, que es el que mejor se ve
+
+`ProfileHero` tenía `heightIn(min = 220.dp + paddingTop)` y la columna `align(BottomCenter)`.
+En cuanto el contenido pasa del mínimo, la caja mide **justo** lo que la columna, así que el
+avatar aterriza en y=0 — bajo la barra de estado, pisando los iconos que se dibujan encima.
+El `LazyColumn` no aplica el padding superior **a propósito** (la cabecera se dibuja bajo la
+barra), así que el hueco hay que reservarlo en la columna: `padding(top = paddingTop, ...)`.
+
+Reproducido con bio larga inyectada en la build local:
+
+| | arriba del avatar | píxel en el centro del icono de compartir (472,112) |
+|---|---|---|
+| antes | **y=0**, cortado por la barra de estado | `(254,107,52)` — **el naranja del avatar** |
+| después | y=176 | `(58,28,16)` — el degradado de la cabecera |
+
+**Y con los datos reales no cambia nada**, que es lo que había que demostrar: con la bio
+vacía del revisor, las dos versiones dan cabecera a **y=616** y avatar a **y=278**,
+idénticas. El alineado reparte el sobrante arriba cuando la caja está al mínimo.
+
+#### Las dos que NO eran lo que decía la nota
+
+**`TrendingScreen` es código muerto.** La nota pedía arreglarle el degradado viejo
+(`OrangePrimary → FF8C42`). La ruta `Screen.Trending` está registrada en el `NavHost`
+(`MainActivity.kt:297`) y **no la llama nadie**: ni un `navigate(Screen.Trending…)`, ni la
+cadena `"trending"`, ni deep link ni shortcut. Son ~300 líneas de pantalla más su ViewModel.
+No se tocó: arreglarle los colores es pintar una pared que nadie ve. **Borrarla o dejarla es
+decisión de producto, no de esta revisión.**
+
+**El perfil bloqueado no necesita scroll.** La nota lo daba por fallo. Medido: el bloque son
+icono 56dp + título + una frase corta + botón. Con una estimación muy generosa (título a 2
+líneas, cuerpo a 4) da **622 px de 1474** al 130%, y **1010** al 200%, que es la escala
+máxima de Android. No desborda nunca. No se tocó nada. ⚠️ **Es la tercera vez en esta
+revisión que una nota "de pasada" se cae al medirla.**
+
+**Y las escuchas de `BloqueoRepository` tampoco mueren en silencio**: las dos
+`addSnapshotListener` **sí** llaman a `Fallos.reportar`. Lo que falta es reintento, no aviso.
+Valor bajo y arreglo poco claro; se deja anotado y sin tocar.
+
+#### De regalo, dos bytes basura
+
+`ProfileScreen.kt` tenía `"historias"\x9d` y `"historia"\x9d` en dos comentarios, de una
+edición anterior con la codificación mal — uno dejaba *"detr?s"* sin la a. Reparados.
+Barrido el árbol entero: eran los **únicos dos** en todo el código Kotlin.
+
+---
+
 ### ✅ F12 · Cinco hojas inferiores más sin la receta de "hoja que cabe" — RESUELTO 2026-12-14
 
 Barrido de las ocho `ModalBottomSheet` de la app al arreglar F2. Dos están bien; **cinco

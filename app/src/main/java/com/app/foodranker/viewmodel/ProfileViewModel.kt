@@ -40,6 +40,15 @@ data class ProfileUiState(
     val isOwnProfile: Boolean = false,
     val isDeletingAccount: Boolean = false,
     val isSavingProfile: Boolean = false,
+    /**
+     * Seguir / dejar de seguir está en marcha.
+     *
+     * El guardia de doble-tap (`isTogglingFollow`, más abajo) ya existía, pero era
+     * `private` y no salía de aquí: la pantalla no tenía forma de saberlo, así que el
+     * botón seguía pulsable y con el mismo aspecto durante todo el viaje de red. Se
+     * tocaba, no pasaba nada visible, y se volvía a tocar.
+     */
+    val isTogglingFollow: Boolean = false,
     val isFollowing: Boolean = false,
     val followerCount: Int = 0,
     val followingCount: Int = 0,
@@ -631,6 +640,9 @@ class ProfileViewModel @Inject constructor(
         // antes de que la primera haya actualizado el estado, duplicando el +1/-1 local.
         if (isTogglingFollow) return
         isTogglingFollow = true
+        // El `@Volatile` de arriba es el guardia de verdad (sincrónico, antes de lanzar
+        // la coroutine); esto es solo para que la pantalla pueda enseñarlo.
+        _uiState.value = _uiState.value.copy(isTogglingFollow = true)
         viewModelScope.launch {
             try {
                 val followId = "${currentUserId}_${targetUserId}"
@@ -665,6 +677,7 @@ class ProfileViewModel @Inject constructor(
                 _uiState.value = _uiState.value.copy(error = ErrorMapper.toUserMessage(e))
             } finally {
                 isTogglingFollow = false
+                _uiState.value = _uiState.value.copy(isTogglingFollow = false)
             }
         }
     }

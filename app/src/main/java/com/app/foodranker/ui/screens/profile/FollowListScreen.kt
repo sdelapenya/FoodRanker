@@ -52,17 +52,28 @@ fun FollowListScreen(
                 },
                 actions = {
                     // `enabled` no sobra: `load()` no tiene guardia de reentrada, así que
-                    // cada toque de más era otra consulta a Firestore. Y mientras carga el
-                    // cuerpo se sustituye por el indicador, o sea que el botón se queda
-                    // ahí, pulsable, sin nada que refrescar.
+                    // cada toque de más era otra consulta a Firestore.
                     IconButton(onClick = { viewModel.load() }, enabled = !uiState.isLoading) {
-                        Icon(
-                            Icons.Default.Refresh,
-                            contentDescription = stringResource(R.string.action_refresh),
-                            // Medido en pantalla: `OrangePrimary` daba 2,84 sobre la barra
-                            // blanca, con umbral 3,0 de gráfico. `orangeStrong` da 4,91.
-                            tint = FoodTheme.colors.orangeStrong
-                        )
+                        // Mientras refresca, el icono deja su sitio al indicador. Antes el
+                        // botón no cambiaba de aspecto (el `tint` explícito pisa el color
+                        // de contenido deshabilitado), así que el refresco no se señalaba
+                        // en ninguna parte: ahora que la lista ya no desaparece, este es el
+                        // único aviso de que algo está pasando.
+                        if (uiState.isLoading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                                color = FoodTheme.colors.orangeStrong
+                            )
+                        } else {
+                            Icon(
+                                Icons.Default.Refresh,
+                                contentDescription = stringResource(R.string.action_refresh),
+                                // Medido en pantalla: `OrangePrimary` daba 2,84 sobre la barra
+                                // blanca, con umbral 3,0 de gráfico. `orangeStrong` da 4,91.
+                                tint = FoodTheme.colors.orangeStrong
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = FoodTheme.colors.surface)
@@ -70,7 +81,12 @@ fun FollowListScreen(
         }
     ) { padding ->
         when {
-            uiState.isLoading -> Box(
+            // El `users.isEmpty()` es lo que separa la PRIMERA carga de un refresco.
+            // Sin él, al pulsar refrescar la lista entera desaparecía y quedaba un arco
+            // naranja en mitad de una pantalla en blanco: el estado de carga sustituía al
+            // contenido en vez de acompañarlo. Ahora el cuerpo solo se vacía cuando
+            // todavía no hay nada que enseñar, y el refresco se avisa desde la barra.
+            uiState.isLoading && uiState.users.isEmpty() -> Box(
                 modifier = Modifier.fillMaxSize().padding(padding),
                 contentAlignment = Alignment.Center
             ) {

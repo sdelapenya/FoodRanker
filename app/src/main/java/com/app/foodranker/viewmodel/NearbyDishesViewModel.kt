@@ -207,8 +207,17 @@ class NearbyDishesViewModel @Inject constructor(
         }
     }
 
-    /** Fallback explícito a Places, solo si el usuario lo pide tras no encontrar nada propio. */
+    /**
+     * Fallback explícito a Places, solo si el usuario lo pide tras no encontrar nada propio.
+     *
+     * ⚠️ El guardia de reentrada NO es cosmético: cada llamada a Places **se factura**.
+     * El botón que entra aquí sigue en pantalla y pulsable durante todo el viaje de red
+     * (solo desaparece cuando `searchedPlaces` pasa a true, o sea DESPUÉS de la
+     * respuesta), así que sin esto tres toques impacientes eran tres búsquedas cobradas
+     * para pintar exactamente lo mismo.
+     */
     fun searchNearbyViaPlaces() {
+        if (_uiState.value.isSearchingPlaces) return
         _uiState.value = _uiState.value.copy(isSearchingPlaces = true)
         viewModelScope.launch {
             venueRepository.nearbyVenues(radiusMeters = PLACES_FALLBACK_RADIUS_METERS)

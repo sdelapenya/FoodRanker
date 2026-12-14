@@ -236,8 +236,8 @@
     <string name="det_liked_by">❤️ Liked it (%1$d)</string>
     <string name="det_ratings_count">⭐ Ratings (%1$d)</string>
     <string name="det_comments_count">💬 Comments (%1$d)</string>
-    <string name="det_price_one">💰 1 person paid %1$s %2$s</string>
-    <string name="det_price_usual">💰 usually costs %1$s %2$s</string>
+    <string name="det_price_one">💰 1 person paid %1$s %2$s</string>
+    <string name="det_price_usual">💰 usually costs %1$s %2$s</string>
     <string name="det_repeat_pct">👍 %1$d %% would order it again</string>
     <plurals name="det_list_plates">
         <item quantity="one">%1$d dish</item>
