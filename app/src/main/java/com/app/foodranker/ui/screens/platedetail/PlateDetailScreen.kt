@@ -674,10 +674,32 @@ fun PlateDetailScreen(
 
     // Hoja de interacciones: quién ha dado like o guardado el plato
     if (showEngagementSheet) {
-        @OptIn(ExperimentalMaterial3Api::class)
-        ModalBottomSheet(onDismissRequest = { showEngagementSheet = false }) {
+        // F12 - receta de "hoja que cabe". Faltaban las tres piezas, no una, y se vio
+        // en el banco con ocho listas: la hoja salia a MEDIA pantalla (3 de 8 visibles),
+        // la cuarta quedaba debajo de los botones de navegacion, y arrastrando hasta
+        // arriba la ultima seguia sin alcanzarse porque no habia scroll.
+        //   - `skipPartiallyExpanded`: que no se abra a medias. Lo de arrastrar para
+        //     ver el resto no lo adivina nadie.
+        //   - `verticalScroll`: lo que no entra, se sube.
+        //   - el hueco de la barra va FUERA del scroll: metido dentro se convierte en
+        //     espacio al final del contenido, la hoja se extiende igual hasta el fondo y
+        //     el ultimo elemento cae otra vez bajo los botones. Y hay que leer el inset
+        //     crudo con `asPaddingValues`, porque `ModalBottomSheet` ya lo consume y
+        //     `navigationBarsPadding()` dentro de su contenido no anade nada.
+        // `imePadding` NO va: aqui no hay ningun campo de texto.
+        val huecoBarra = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val estadoHoja = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showEngagementSheet = false },
+            sheetState = estadoHoja
+        ) {
+          Box(modifier = Modifier.padding(bottom = huecoBarra)) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(stringResource(R.string.det_who_interacted), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = FoodTheme.colors.textPrimary)
@@ -703,15 +725,28 @@ fun PlateDetailScreen(
                     }
                 }
             }
+          }
         }
     }
 
     // Preview de la tarjeta antes de compartir
     // Sheet para seleccionar colección
     if (showCollectionSheet) {
-        @OptIn(ExperimentalMaterial3Api::class)
-        ModalBottomSheet(onDismissRequest = { showCollectionSheet = false }) {
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp),
+        // F12: ver la nota de la hoja de interacciones, unas lineas mas arriba. Esta es
+        // justo la que se reprodujo en el banco.
+        val huecoBarra = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val estadoHoja = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showCollectionSheet = false },
+            sheetState = estadoHoja
+        ) {
+          Box(modifier = Modifier.padding(bottom = huecoBarra)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.det_add_to_list), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = FoodTheme.colors.textPrimary)
                 if (uiState.collections.isEmpty()) {
@@ -744,6 +779,7 @@ fun PlateDetailScreen(
                     }
                 }
             }
+          }
         }
     }
 
@@ -1271,10 +1307,17 @@ fun RatingBottomSheet(
 
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // F12: esta ya tenia `skipPartiallyExpanded` y scroll; le faltaba el hueco de la
+    // barra de navegacion, y va FUERA del scroll por lo que explica la hoja de
+    // interacciones. (No lleva `imePadding` y no le hace falta pese a tener campos:
+    // `ModalBottomSheet` gestiona el teclado por su cuenta en la version que usamos,
+    // comprobado en el banco con la hoja de "Nueva lista".)
+    val huecoBarra = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState
     ) {
+      Box(modifier = Modifier.padding(bottom = huecoBarra)) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1450,5 +1493,6 @@ fun RatingBottomSheet(
                 }
             }
         }
+      }
     }
 }

@@ -1856,12 +1856,25 @@ private fun CollectionsSection(
 
     // Bottom sheet: platos de la lista seleccionada
     openCollection?.let { col ->
+        // F12, pero NO la receta completa, y a proposito: esta hoja lleva dentro un
+        // `LazyVerticalGrid`, que ya se desplaza solo. Meterlo en un `verticalScroll`
+        // es justo lo que hace reventar a Compose con "measured with infinity maximum
+        // height constraints"; aqui probablemente lo salvaria su `heightIn(max = 500.dp)`,
+        // pero seria fragil y no aporta nada.
+        //
+        // Lo que SI le faltaba: `skipPartiallyExpanded`, porque sin el la hoja sale a
+        // media pantalla y la rejilla aparece cortada por abajo; y el hueco de la barra,
+        // que va fuera para que la ultima fila no quede bajo los botones.
+        val huecoBarra = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val estadoHoja = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = {
                 openCollection = null
                 onClearCollectionPlates()
-            }
+            },
+            sheetState = estadoHoja
         ) {
+          Box(modifier = Modifier.padding(bottom = huecoBarra)) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1953,6 +1966,7 @@ private fun CollectionsSection(
                     }
                 }
             }
+          }
         }
     }
 
@@ -1979,8 +1993,26 @@ private fun CollectionsSection(
     }
 
     if (showCreate) {
-        ModalBottomSheet(onDismissRequest = { showCreate = false; newName = "" }) {
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp),
+        // F12. Dos piezas de la receta, no tres: `skipPartiallyExpanded` para que no
+        // salga a media pantalla, y el hueco de la barra fuera del scroll.
+        //
+        // `imePadding` NO va, y esto esta comprobado en el banco, no supuesto: se abrio
+        // la hoja, se toco el campo del nombre y el teclado NO lo tapa -- la hoja sube
+        // sola. `ModalBottomSheet` gestiona el IME por su cuenta en la version que
+        // usamos. La ficha de F12 predecia lo contrario y se equivocaba.
+        val huecoBarra = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val estadoHoja = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showCreate = false; newName = "" },
+            sheetState = estadoHoja
+        ) {
+          Box(modifier = Modifier.padding(bottom = huecoBarra)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(stringResource(R.string.prof_new_list_title), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = FoodTheme.colors.textPrimary)
                 // Doce opciones de 36dp mas sus huecos suman 520dp, y en un movil de
@@ -2015,6 +2047,7 @@ private fun CollectionsSection(
                     Text(stringResource(R.string.prof_create_list), fontWeight = FontWeight.Bold)
                 }
             }
+          }
         }
     }
 }

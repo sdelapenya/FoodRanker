@@ -317,7 +317,7 @@ logotipo de Google, los degradados de categoría, los velos negros sobre foto) y
 falta una marca de exención y una regla que distinga "fondo de contenedor" de "velo sobre
 imagen". Queda propuesto, no hecho.
 
-### F12 · Cinco hojas inferiores más sin la receta de "hoja que cabe"
+### ✅ F12 · Cinco hojas inferiores más sin la receta de "hoja que cabe" — RESUELTO 2026-12-14
 
 Barrido de las ocho `ModalBottomSheet` de la app al arreglar F2. Dos están bien; **cinco
 no**, y una la tiene mal puesta:
@@ -332,6 +332,57 @@ no**, y una la tiene mal puesta:
 | `ProfileScreen.kt` | 1707 | ❌ | ❌ | ❌ | ❌ |
 | `ProfileScreen.kt` | 1828 | ❌ | ❌ | ❌ | ❌ |
 | `ProfileScreen.kt` (editar plato) | 1901 | ❌ | ✅ | ✅ | ⚠️ `navigationBarsPadding` |
+
+#### Lo aplicado (2026-12-14)
+
+**El fallo se reprodujo antes de tocar nada**, con ocho listas de prueba metidas en la
+build local. La hoja de "Añadir a lista" de `PlateDetailScreen`:
+
+| | antes | después |
+|---|---|---|
+| al abrir | a **media pantalla**: 3 listas y media de 8 | altura completa: 7 de 8 |
+| la cuarta | **detrás de los botones de navegación** | despejada |
+| arrastrando hasta arriba | la octava **seguía sin alcanzarse** | se alcanza con el dedo |
+
+O sea que faltaban las tres piezas, no una: `skipPartiallyExpanded`, `verticalScroll` y
+el hueco de la barra. Aplicadas a las dos hojas de `PlateDetailScreen` (`:678` y `:713`)
+y a la de "Nueva lista" de `ProfileScreen`.
+
+**`imePadding` NO se puso en ninguna, y es deliberado.** Las dos de `PlateDetailScreen`
+no tienen campos de texto. Y las que sí los tienen no lo necesitan: está comprobado en el
+banco que `ModalBottomSheet` gestiona el teclado por su cuenta en la versión que usamos
+(ver más abajo, la predicción de F12 sobre "Nueva lista" que falló).
+
+**La hoja de valorar (`:1274`)** ya tenía `skipPartiallyExpanded` y scroll; solo le
+faltaba el hueco. Medido con el formulario desplazado hasta el fondo: *"Publicar
+valoración"* acaba ahora a **161 px** de la barra de navegación.
+
+#### La de los platos de una lista va distinto, y a propósito
+
+`ProfileScreen` (`openCollection`) lleva dentro un `LazyVerticalGrid`. Meterlo en un
+`verticalScroll` es justo lo que revienta con *"measured with infinity maximum height
+constraints"*; aquí probablemente lo salvaría su `heightIn(max = 500.dp)`, pero sería
+frágil y no aporta: **la rejilla ya se desplaza sola**. Lleva solo `skipPartiallyExpanded`
+y el hueco.
+
+⚠️ **Y aquí hay que rebajar lo que yo mismo dije al verlo.** Mirando la captura conté que
+las tarjetas quedaban *debajo* de la barra de navegación. **Es falso, y lo desmiente la
+medida**: el `heightIn(max = 500.dp)` ya impedía que llegaran. Lo que cambia de verdad:
+
+| | antes | después |
+|---|---|---|
+| la hoja se abre en | y≈290 | y≈190 (altura completa) |
+| la rejilla llega hasta | y=1479 — **65 px** de la barra | y=1383 — **161 px** |
+
+Son 96 px, que es exactamente el inset de la barra. Es más aire y más contenido a la
+vista, no un solapamiento arreglado. **Lección: leer un solapamiento en una captura no
+es medirlo.**
+
+Comprobado además que la rejilla sigue desplazándose sola y que el plato 12 de 12 se
+alcanza, acabando en y=1352.
+
+Las pruebas se hicieron con listas y platos **inventados en la build local**. Verificado
+después contra producción: la cuenta del revisor sigue con **0 valoraciones y 0 listas**.
 
 Dos cosas que mirar cuando toquen esas pantallas:
 
