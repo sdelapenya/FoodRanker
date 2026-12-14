@@ -317,6 +317,48 @@ logotipo de Google, los degradados de categoría, los velos negros sobre foto) y
 falta una marca de exención y una regla que distinga "fondo de contenedor" de "velo sobre
 imagen". Queda propuesto, no hecho.
 
+### ✅ `TrendingScreen` borrada — 2026-12-14
+
+**No estaba cancelada: se quedó huérfana por accidente.** Existía desde el primer commit
+(2026-05-16) y su única entrada vivía en una `HomeScreen` que se borró el **2026-06-28**,
+en el commit `b03790a`, cuyo mensaje dice *"HomeScreen muerta eliminada"*. Trending perdió
+la puerta de rebote. Seis meses inalcanzable, y el README la seguía anunciando como
+*"Trending screen — See what's hot right now (in progress)"*, con su casilla sin marcar.
+
+⚠️ **Lección de método.** La primera búsqueda se limitó a `app/src` y dio "solo la nombra
+el `NavHost`". Repetida sobre **el repo entero**, aparecieron tres referencias más:
+`README.md` (dos líneas y una mención de pasada en Features), `docs/RATINGS.md:462` y
+`tools/ui/check_bloqueo_cliente.py`. La tercera cambió el diagnóstico de "código muerto" a
+"función prometida y huérfana", que no es lo mismo y no se decide igual.
+
+Comprobado antes de borrar, para que no se llevara nada por delante:
+
+| | |
+|---|---|
+| `navigate(Screen.Trending…)` | ninguno |
+| `navigate("…")` por cadena en toda la app | ninguno |
+| deep links del manifest | `user`, `plate`, `invite` y tres de `foodranker.web.app` — **ninguno** apunta aquí |
+| entradas externas | solo `plateId` desde un aviso |
+| índices de Firestore | sus dos consultas son `orderBy` de **un solo campo**: usan índices automáticos, no queda ninguno compuesto huérfano |
+| dependencias inyectadas | `BloqueoRepository` y `FirebaseFirestore`, compartidas |
+| `PlateCard` / `PlateCardHorizontal` | las usan 8 y 4 ficheros más |
+| `TrendingUiState` | no se usa fuera |
+
+Se fueron **421 líneas**: la pantalla (300), su ViewModel (100), la ruta de `Navigation.kt`,
+el bloque del `NavHost`, y `tr_title` + `tr_empty_hint` en los dos idiomas. Actualizados el
+README y `docs/RATINGS.md`. En `check_bloqueo_cliente.py` la mención **se deja**: es el
+relato de cómo se validó el comprobador a sí mismo rompiéndole el filtro a ese ViewModel,
+y sigue siendo cierto como historia.
+
+De paso se lleva **el último resto vivo de F9**: el degradado `OrangePrimary → #FF8C42` con
+texto blanco encima, que no se había arreglado precisamente porque nadie lo veía.
+
+Verificado: compila, los **cinco** comprobadores en verde (incluido el de bloqueo), y pasada
+de humo en el banco con las cuatro entradas del `NavHost` — Ranking, Liga, Perfil y Subir
+responden y el botón Atrás vuelve donde debe.
+
+---
+
 ### ✅ Lote de "lo anotado de pasada" — RESUELTO 2026-12-14
 
 Ocho cosas sueltas que se fueron viendo al revisar otras pantallas y nunca se tocaron.

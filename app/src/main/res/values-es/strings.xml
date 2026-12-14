@@ -631,8 +631,6 @@
     <string name="cd_plate_photo">Foto del plato</string>
     <string name="nb_title">Qué pido aquí</string>
     <string name="tos_screen_title">Términos de Servicio</string>
-    <string name="tr_title">🔥 Tendencias</string>
-    <string name="tr_empty_hint">Vuelve cuando haya más likes y valoraciones</string>
     <string name="fl_no_followers">Aún nadie sigue este perfil</string>
     <string name="fl_no_following">No sigue a nadie por ahora</string>
     <string name="fl_will_appear">Cuando cambie la actividad, verás aquí la lista.</string>

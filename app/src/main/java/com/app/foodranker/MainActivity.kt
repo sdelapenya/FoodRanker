@@ -33,7 +33,6 @@ import com.app.foodranker.ui.screens.privacy.PrivacyPolicyScreen
 import com.app.foodranker.ui.screens.privacy.TermsOfServiceScreen
 import com.app.foodranker.ui.screens.splash.SplashScreen
 import com.app.foodranker.ui.screens.nearby.NearbyDishesScreen
-import com.app.foodranker.ui.screens.trending.TrendingScreen
 import com.app.foodranker.ui.screens.league.LeagueScreen
 import com.app.foodranker.ui.screens.referral.ReferralScreen
 import android.Manifest
@@ -293,16 +292,6 @@ fun FoodRankerNavigation() {
                 }
             )
         }
-
-        composable(Screen.Trending.route) {
-            TrendingScreen(
-                onNavigateBack = { navController.popBackStack() },
-                onPlateClick = { plateId ->
-                    navController.navigate(Screen.PlateDetail.createRoute(plateId))
-                }
-            )
-        }
-
 
         composable(
             route = Screen.Profile.route,

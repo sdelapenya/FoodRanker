@@ -8,13 +8,12 @@ FoodRanker is an Android app that lets users rate individual restaurant dishes �
 
 ## ✨ Features
 
-- 📸 **Dish discovery** — Browse dishes by category, location or trending
+- 📸 **Dish discovery** — Browse dishes by category or location
 - ⭐ **Rating system** — Rate dishes and see community scores
 - 🔐 **Authentication** — Sign up / log in with email
 - 🖼️ **Image upload** — Add photos of dishes via camera or gallery
 - 👤 **User profiles** — Track your ratings and collections
 - 🔔 **Push notifications** — Get notified about activity *(in progress)*
-- 📈 **Trending screen** — See what's hot right now *(in progress)*
 
 ---
 
@@ -91,7 +90,6 @@ app/
 - [x] User profiles
 - [ ] Likes system
 - [ ] Push notifications
-- [ ] Trending screen
 - [ ] Skeleton loading states
 - [ ] Splash screen
 

@@ -623,8 +623,6 @@
     <string name="cd_plate_photo">Photo of the dish</string>
     <string name="nb_title">What should I order here</string>
     <string name="tos_screen_title">Terms of Service</string>
-    <string name="tr_title">🔥 Trending</string>
-    <string name="tr_empty_hint">Come back when there are more likes and ratings</string>
     <string name="fl_no_followers">Nobody follows this profile yet</string>
     <string name="fl_no_following">Not following anyone yet</string>
     <string name="fl_will_appear">When that changes, the list will show up here.</string>

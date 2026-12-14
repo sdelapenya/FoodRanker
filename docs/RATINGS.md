@@ -458,8 +458,9 @@ poquísimos votos, la palanca es subir `m`.
    obligatorio. **Quien sube rellena exactamente lo mismo que quien vota**, salvo el precio: si
    el autor rellenara campos distintos, su voto no sería comparable con el resto.
 9. Pantallas que ordenan: cambiar `orderBy("averageScore")` por `rankingScore` en
-   `DiscoverViewModel.kt:127/181/240`, `PlateRepository.kt:20/39`, `ExploreViewModel.kt:155`,
-   `TrendingViewModel.kt:50/61`, y el puesto en la ciudad de `PlateDetailViewModel.kt:161-171`.
+   `DiscoverViewModel.kt:127/181/240`, `PlateRepository.kt:20/39`, `ExploreViewModel.kt:155`
+   y el puesto en la ciudad de `PlateDetailViewModel.kt:161-171`. (`TrendingViewModel` también
+   estaba en esta lista; la pantalla se borró el 2026-12-14, ver HANDOFF.)
 10. Mostrar el `%` de repetición junto a la nota (a partir de 5 votos) y el precio con su
     matiz de confianza (§1.3).
 11. **El like pasa a significar "me apetece"** — revisar su texto/icono y el bloqueo del voto

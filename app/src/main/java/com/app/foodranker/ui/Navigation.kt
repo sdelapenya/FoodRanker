@@ -29,7 +29,6 @@ sealed class Screen(val route: String) {
     object PlateDetail : Screen("plate/{plateId}") {
         fun createRoute(plateId: String) = "plate/$plateId"
     }
-    object Trending : Screen("trending")
     object Nearby : Screen("nearby")
     object Privacy : Screen("privacy")
     object Bloqueados : Screen("bloqueados")
