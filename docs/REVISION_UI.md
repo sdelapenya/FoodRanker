@@ -138,7 +138,7 @@ la pantalla antes de "arreglar".
 Antes del contenido van tres bloques: la misión diaria, el contador de la liga y un aviso
 de platos nuevos. El contenido por el que se abre la app queda debajo de todo eso.
 
-### F5 · "Qué pido aquí" se contradice consigo misma
+### ✅ F5 · "Qué pido aquí" se contradice consigo misma — RESUELTO (el `when` de tres mensajes de `NearbyDishesScreen`)
 **Pantalla 10 · Qué pido aquí** — `17_locales_cercanos.png`
 
 El titular dice *"Nada puntuado por aquí todavía"* y justo debajo lista cuatro locales
@@ -202,7 +202,7 @@ orange = 7,41:1`. El token está bien; lo que estaba mal era poner blanco encima
 globalmente para arreglar una pantalla habría roto las demás, así que el tono oscuro vive
 solo en el `Brush` de `AuthScreen`.
 
-### F9 · El blanco sobre naranja claro se repite en TRES pantallas más
+### ✅ F9 · El blanco sobre naranja claro se repite en TRES pantallas más — RESUELTO (pantallas 9, 13 y 17; el último resto vivo se fue con `TrendingScreen`)
 **Pantallas 9, 13 y 17** — encontrado al comprobar que el arreglo de la 1 no rompía nada
 
 Al revisar los diez ficheros con `verticalGradient` apareció que **el fallo de la pantalla
@@ -1831,6 +1831,73 @@ Todos a `orangeStrong`: **4,91** en claro, **7,29** en oscuro.
 
 Barra a una línea con los iconos bien alineados, "Ver en mapa", la flecha de enviar y la
 nota de la valoración en el naranja oscuro. Comprobado en claro **y en oscuro**.
+
+## Revisión del diff como código — 2026-12-15
+
+Las 24 pantallas se revisaron **mirándolas**: *¿se ve bien?*. Esta pasada lee los mismos
+cambios como código: *¿está bien escrito?*. Alcance `a79cb11^..f10fae0`: 38 commits,
+47 ficheros, ~2.400 líneas de código (las otras 2.916 son este documento).
+
+### Lo que salió limpio
+
+Verificado uno a uno, no por encima: los 9 ViewModels con cambios, `MainActivity`,
+`Theme.kt`/`Color.kt`, `firestore.rules`, `proguard-rules.pro`, los dos relojes
+`while (true)`, el `BackHandler` de Publicar plato, el contador `darkStatusBarRequests`,
+y los dos comprobadores.
+
+Cuatro barridos de riesgo, los cuatro en cero:
+
+| barrido | resultado |
+|---|---|
+| `!!` introducidos | **0** |
+| strings borrados con referencias vivas | **0 de 8** — y no hay `getIdentifier` en toda la app, así que el compilador valida cada `R.string` |
+| hex a pelo nuevos | los 7 son paradas de degradado, van marcados `// tema-fijo:`, o **están dentro de comentarios** que explican lo que se quitó |
+| `remember` sin clave, efectos mal keyeados | ninguno |
+
+### Lo que se arregló
+
+**1 · `fichaDeRespaldo` nacía sin `nameLower`** (`TerminosViewModel`). El default del
+modelo es `""`, y la regla `allow create` de `users` **no** valida ese campo contra
+`name.lower()`, así que la ficha se habría creado tan campante y habría quedado
+invisible para la búsqueda de personas, que consulta `orderBy("nameLower")` y no `name`.
+Comprobado que el camino de verdad sí lo escribe (`AuthRepository.syncUserDocument`,
+`nameLower = displayName.lowercase()`). **No era un fallo vivo**: hoy no se puede llegar
+a esa ficha. Arreglo de una línea, con el nombre extraído a variable para no calcularlo
+dos veces.
+
+**2 · El KDoc de ese mismo ayudante afirmaba lo contrario que el código.** Decía *"solo
+se ejecuta tras un `NOT_FOUND`"* cuando doce líneas más arriba, en la llamada, está
+escrito que desde el cliente ese caso llega como **`PERMISSION_DENIED`** y que fiarse del
+`NOT_FOUND` habría dejado el seguro muerto. Era exactamente la creencia que ya costó una
+iteración, dejada escrita en el sitio donde alguien la lee primero.
+
+**3 · `NearbyDishesViewModel` no tenía `clearError()`**, y su pantalla era la única de
+cinco con snackbar de error que no lo llamaba:
+
+| pantalla | `clearError()` antes |
+|---|---|
+| Liga, Detalle de plato, Perfil, Invita amigos | ✔ |
+| **Platos cerca de ti** | ✘ |
+
+El modo de fallo sería *el mismo mensaje dos veces seguidas no vuelve a avisar*, porque
+`LaunchedEffect(uiState.error)` se dispara por CAMBIO de valor. **Se comprobó que hoy no
+hay camino que lo provoque**: el `onFailure` pone `searchedPlaces = true` y eso retira el
+botón de reintentar. Y se comprobó antes de tocarlo que `uiState.error` **no lo lee nada
+más** en esa pantalla, así que limpiarlo no puede borrar ningún bloque de error. Es
+cerrar la trampa, no arreglar un defecto.
+
+### ⚠️ Pendiente de revisar: un fallo de red deja muerta "¿Qué pido aquí?" para toda la visita
+
+Encontrado de paso y **anterior a esta revisión**: viene de `11d8fe1`, del 29 de agosto
+de 2026. El `onFailure` de `searchNearbyViaPlaces()` pone `searchedPlaces = true`
+**también al fallar**, así que el botón "Buscar cerca" desaparece y la única salida es
+salir de la pantalla y volver a entrar.
+
+Tiene su lógica —cada toque es una llamada **facturada** a Places, y de ahí el guardia de
+reentrada que se le puso el 14 de diciembre—, pero una cosa es no dejar insistir y otra
+es no dejar reintentar nunca. **No se toca: cambiarlo es decisión de producto y cuesta
+dinero real si se elige mal.**
+
 
 ## Lote de verificación en el banco de pruebas — 2026-12-08
 

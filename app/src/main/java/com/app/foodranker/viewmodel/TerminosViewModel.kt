@@ -149,19 +149,29 @@ class TerminosViewModel @Inject constructor(
 
     /**
      * Ficha mínima para quien llegase aquí sin ella. **No duplica el alta**: no toca Auth,
-     * no refresca nada y solo se ejecuta tras un `NOT_FOUND`. La de verdad la escribe
+     * no refresca nada y solo se ejecuta cuando se ha comprobado que la ficha NO existe.
+     * ⚠️ NO se dispara por un `NOT_FOUND`: desde el cliente ese caso llega como
+     * `PERMISSION_DENIED`. Está explicado en la llamada, en `aceptar()`. La de verdad la escribe
      * `AuthRepository.syncUserDocument`, que es quien tiene los datos crudos del proveedor.
      *
      * Va con los términos **vacíos** a propósito: la regla `allow create` de `users` los
      * exige así, y la aceptación se escribe después con un `update`. Por eso son dos
      * escrituras y no una.
      */
-    private fun fichaDeRespaldo(uid: String) = User(
-        id = uid,
-        name = (auth.currentUser?.displayName?.takeIf { it.isNotBlank() }
+    private fun fichaDeRespaldo(uid: String): User {
+        val nombre = (auth.currentUser?.displayName?.takeIf { it.isNotBlank() }
             ?: appContext.getString(R.string.user_fallback_name))
-            .sanitized(InputLimits.USER_NAME),
-        photoUrl = auth.currentUser?.photoUrl?.toString().orEmpty(),
-        createdAt = System.currentTimeMillis()
-    )
+            .sanitized(InputLimits.USER_NAME)
+        return User(
+            id = uid,
+            name = nombre,
+            // F13: `nameLower` va SIEMPRE pegado a `name`, aqui tambien. El default del
+            // modelo es "" y la regla `allow create` no lo valida contra `name.lower()`,
+            // asi que una ficha escrita sin el se crea tan campante y queda invisible
+            // para la busqueda de personas, que consulta por este campo y no por `name`.
+            nameLower = nombre.lowercase(),
+            photoUrl = auth.currentUser?.photoUrl?.toString().orEmpty(),
+            createdAt = System.currentTimeMillis()
+        )
+    }
 }

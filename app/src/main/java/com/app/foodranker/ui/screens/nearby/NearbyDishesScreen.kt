@@ -81,6 +81,7 @@ fun NearbyDishesScreen(
     LaunchedEffect(uiState.error) {
         val msg = uiState.error ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(msg)
+        viewModel.clearError()
     }
 
     Scaffold(

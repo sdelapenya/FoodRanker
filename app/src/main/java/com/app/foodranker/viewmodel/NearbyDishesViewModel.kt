@@ -237,4 +237,17 @@ class NearbyDishesViewModel @Inject constructor(
                 }
         }
     }
+
+    /**
+     * El snackbar se dispara con `LaunchedEffect(uiState.error)`, o sea por CAMBIO de
+     * valor. Si el error se queda puesto, el mismo mensaje dos veces seguidas no vuelve
+     * a avisar: la clave no cambia y el efecto no relanza. Hoy no hay camino que lo
+     * provoque (el `onFailure` de arriba pone `searchedPlaces = true`, y eso retira el
+     * boton de reintentar), asi que esto no arregla un fallo vivo: cierra la trampa
+     * para quien anada ese reintento. Las otras cuatro pantallas con snackbar de error
+     * ya lo hacen asi.
+     */
+    fun clearError() {
+        _uiState.value = _uiState.value.copy(error = null)
+    }
 }
