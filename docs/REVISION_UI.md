@@ -1832,6 +1832,49 @@ Todos a `orangeStrong`: **4,91** en claro, **7,29** en oscuro.
 Barra a una línea con los iconos bien alineados, "Ver en mapa", la flecha de enviar y la
 nota de la valoración en el naranja oscuro. Comprobado en claro **y en oscuro**.
 
+## Versión 1.14 (`versionCode 31`) — AAB construido 2026-12-16
+
+El AAB firmado está en `app/build/outputs/bundle/release/app-release.aab`, **13,0 MB**.
+Comprobado leyendo el manifest del propio bundle, no fiándose del build: `versionCode`
+`31`, `versionName` `1.14`, firmado (`META-INF/KEY0.RSA`). Las notas de versión en los dos
+idiomas están en `docs/NOTAS_VERSION_1.14.md`.
+
+### ⚠️ Lo que NO se pudo hacer, y por qué
+
+**No se puede instalar el build de release en el banco sin perder la cuenta del revisor.**
+`debug` va firmado con la clave de depuración y `release` con el keystore, y los dos
+comparten `applicationId` (no hay `applicationIdSuffix`). Instalar el release exige
+**desinstalar** primero, y eso borra la sesión; la contraseña del revisor no está en el
+repo a propósito. Así que las 24 pantallas **no** se han recorrido sobre código minificado.
+
+Lo que sí se hizo es verificar R8 **estáticamente**, que cubre el riesgo concreto:
+
+| comprobación | resultado |
+|---|---|
+| campos de los `data class` del modelo presentes en el DEX | **114 de 114** |
+| strings nuevos de diciembre en el APK de release | **15 de 15** |
+| strings borrados que aún aparezcan | **0 de 8** |
+| traducciones al castellano | presentes |
+| clases de `data.model` renombradas por R8 | **0** (identidad en el mapping) |
+
+Eso importa porque **Firestore serializa por reflexión**: si R8 renombrase `nameLower` a
+`a`, la búsqueda de personas funcionaría en debug y estaría rota sólo en release. El
+`-keep` de `proguard-rules.pro:31` lo impide, y ahora está medido, no supuesto.
+
+### El DEX da por contestado uno de los dos plazos de Play
+
+**9,72 MB en un solo fichero DEX.** La exigencia de cobertura DEX de los *Product
+Requirements* (plazo 15 de febrero de 2027) se aplica a apps con **más de 10 MB** de DEX,
+así que por ahora **no nos aplica** — aunque por poco, conviene volver a medirlo en cada
+versión. De referencia: el build de debug sin minificar son 87 MB en 19 ficheros DEX.
+
+### Un falso positivo que hubo que perseguir
+
+El barrido del DEX dio `isPremium` y `getPremium` como **ausentes**. No es que R8 los
+quitara: **`User` no tiene ningún campo premium**. El modelo sólo guarda un comentario
+explicando por qué `banned` se llama así y no `isBanned` (ver [[project_kotlin_firestore_is_prefix]]).
+La ausencia era correcta.
+
 ## Paridad repo ↔ producción — 2026-12-16
 
 Sondas de **solo lectura** contra producción, con el Admin SDK y la API de Rules. No se
