@@ -1832,6 +1832,39 @@ Todos a `orangeStrong`: **4,91** en claro, **7,29** en oscuro.
 Barra a una línea con los iconos bien alineados, "Ver en mapa", la flecha de enviar y la
 nota de la valoración en el naranja oscuro. Comprobado en claro **y en oscuro**.
 
+## Paridad repo ↔ producción — 2026-12-16
+
+Sondas de **solo lectura** contra producción, con el Admin SDK y la API de Rules. No se
+desplegó ni se escribió nada. Las cuatro cuadran:
+
+| qué | repo | producción | |
+|---|---|---|---|
+| índices de Firestore | 20 | 20 | **idénticos uno a uno** |
+| `firestore.rules` | 37.263 B | 37.263 B | **mismo sha256**, `99564573f451` |
+| `nameLower` en `users` | — | 15 de 15 | correctos, y `orderBy("nameLower")` los ve a los 15 |
+| Cloud Functions | 20 en `src/` | 20 en europe-west1 | **mismos nombres**; `awardAdXp` no está en ninguno de los dos |
+
+El ruleset vivo se actualizó por última vez el **2026-12-13 a las 11:35 UTC**, que es el
+despliegue de la búsqueda de personas.
+
+### ⚠️ La comparación de índices da 40 falsos si se hace a lo tonto
+
+Firestore **añade siempre un `__name__` implícito** al final de cada índice, y el fichero
+del repo no lo escribe. Comparar las dos listas tal cual dice que **sobran 20 y faltan 20**
+—o sea, que un `deploy` borraría todo— cuando en realidad son los mismos 20 índices. Hay
+que quitar ese campo antes de comparar. Esto importa porque
+`firebase deploy --only firestore:indexes` **sí borra** lo que no esté en el fichero: creerse
+ese falso desfase lleva a "arreglar" algo que no está roto.
+
+### Dos cosas que la libreta tenía mal
+
+- **Las funciones desplegadas son 20, no 18.** La nota venía de antes de que se añadieran
+  `paginaInicio` y `paginaPlato`, que son las que sirven el hosting de los enlaces.
+- **`functions/lib/` local estaba desfasado** (le faltaban esas dos). No es un problema:
+  `lib/` está en `.gitignore` y `firebase.json` tiene un `predeploy` que corre
+  `npm run build`, así que cada despliegue reconstruye desde `src/`. Lo que vale para
+  comparar con producción es **`src/*.ts`**, no `lib/index.js`.
+
 ## Re-medición de las pantallas 1–8 contra el tema de hoy — 2026-12-16
 
 Las pantallas 1 a 8 se midieron el 8 y el 9 de diciembre, y `Theme.kt`/`Color.kt`
