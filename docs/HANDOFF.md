@@ -1,6 +1,6 @@
 # HANDOFF — FoodRanker (Play Store + producto)
 
-**Actualizado:** 2026-12-12
+**Actualizado:** 2026-12-16
 **Código (PC):** `e:\FoodRanker` · **Código (servidor):** `/home/sergio/lab/apps/FoodRanker`
 **GitHub:** https://github.com/sdelapenya/FoodRanker (público)
 **Gitea:** ssh://git@192.168.1.19:222/sdelapenya/foodranker.git — **por SSH puerto 222**, el HTTP 3000 solo escucha en loopback
@@ -74,6 +74,78 @@ El 2026-08-04 se mergeó una rama del servidor que divergía 13 commits (10 conf
 ---
 
 ## LO SIGUIENTE (retomar aquí)
+
+### 📦 LA 1.14 ESTÁ CONSTRUIDA Y SIN SUBIR — ESO ES LO SIGUIENTE (2026-12-16)
+
+**El AAB firmado está en `app/build/outputs/bundle/release/app-release.aab`**, 13,0 MB,
+`versionCode 31`, `versionName 1.14`. Comprobado leyendo el manifest del propio bundle,
+no fiándose del build. **Subirlo a Play es cosa tuya**: desde aquí no se sube nada.
+
+Las notas de versión, en los dos idiomas y ya recortadas al límite de 500 caracteres de
+Play, están en **`docs/NOTAS_VERSION_1.14.md`**.
+
+⚠️ **En producción sigue la 1.13**, que no lleva **nada** de la revisión de diciembre: ni
+las 24 pantallas, ni los arreglos de los días 15 y 16. Lo único de diciembre que sí les
+llegó es lo de servidor —el índice de Firestore y las reglas—, porque eso no necesita AAB.
+
+⚠️ **Las 24 pantallas NO se han recorrido sobre código minificado, y no se pueden
+recorrer.** `debug` va firmado con la clave de depuración y `release` con el keystore, y
+los dos comparten `applicationId`, así que instalar el release exige **desinstalar**, y
+eso borra la sesión del revisor, cuya contraseña no está en el repo a propósito. A cambio
+R8 se verificó estáticamente: **114 de 114** campos de los `data class` presentes en el
+DEX, **15 de 15** strings nuevos en el APK de release, **0 de 8** strings borrados que
+sigan apareciendo, **0** clases de `data.model` renombradas. Eso cubre el riesgo real, que
+es que Firestore serializa por reflexión.
+
+✅ **Un plazo de Play queda contestado con un número**: el DEX de release son **9,72 MB en
+un solo fichero**, y la cobertura DEX de los *Product Requirements* (15 de febrero de 2027)
+se aplica **a partir de 10 MB**. No nos aplica — pero por poco, así que re-medirlo en cada
+versión. El otro plazo sigue abierto: la declaración de `ACCESS_FINE_LOCATION` antes del
+**27 de enero de 2027**, que es un formulario en Play Console y conserva el distintivo
+"📍 en el local" (migrar a ubicación aproximada lo mataría: `GeoUtils.visitaFiable` rechaza
+lecturas peores de 100 m).
+
+#### Lo que se hizo los días 15 y 16, y lo que quedó anotado
+
+Cuatro pasadas sobre la revisión ya cerrada, todas documentadas en `docs/REVISION_UI.md`:
+
+1. **El diff leído como código** (47 ficheros). Tres incoherencias arregladas, ninguna un
+   fallo vivo: `fichaDeRespaldo` nacía sin `nameLower`; su KDoc afirmaba lo contrario que
+   el código sobre el `NOT_FOUND`; y `NearbyDishesViewModel` no tenía `clearError()`.
+2. **Las pantallas 1–8 re-medidas** contra el tema de hoy: **36 comprobaciones, las 36
+   pasan**. El tema no cambió ni un valor de token; lo que cambió son ranuras de Material
+   que ningún componente de esas pantallas usa, porque todos fijan sus colores a mano.
+3. **Paridad repo ↔ producción**: índices 20/20 idénticos, `firestore.rules` con el mismo
+   sha256, `nameLower` 15/15, y **20 funciones** desplegadas = 20 en `src/`.
+4. **La 1.14 construida.**
+
+**Pendiente, anotado y sin tocar** (el detalle y el porqué, en `docs/REVISION_UI.md`):
+
+- Un fallo de red deja muerta "¿Qué pido aquí?" para toda la visita (`11d8fe1`, agosto).
+  Cambiarlo es decisión de producto: cada toque es una llamada **facturada** a Places.
+- El campo de comentario no tiene borde visible (~1,2 en los dos temas). Es igual en claro
+  y en oscuro, así que parece decisión de diseño; anterior a la revisión (`1c43ebe`).
+- **AGP 8.12 + Gradle 8.13**: deliberadamente **fuera** de la 1.14. Serían dos variables en
+  la misma versión. Va solo, en la 1.15, y `android.r8.optimizedResourceShrinking` en la
+  1.16. Una variable cada vez.
+- **`fcmToken`** sigue bloqueado y **medido**: 10 de 15 usuarios no tienen documento de
+  dispositivo, así que borrarlo los deja sin avisos.
+- **La regla muerta de `challenges`** necesita un dato tuyo: el reparto de versiones en
+  Play Console. Si ya no queda nadie en la v29, es una línea; si queda alguien, borrarla
+  le convierte una lectura vacía en un error reportado a Crashlytics.
+
+#### Tres trampas de método que costaron tiempo y quedan escritas
+
+- **Firestore añade un `__name__` implícito** al final de cada índice y el fichero del repo
+  no lo escribe: comparar las listas tal cual dice que sobran 20 y faltan 20 —o sea, que un
+  `deploy` lo borraría todo— cuando son los mismos 20. Importa porque
+  `deploy --only firestore:indexes` **sí borra** lo que no esté en el fichero.
+- **En tema oscuro la tinta de un texto es el píxel más CLARO**, no el más oscuro. La
+  primera tanda de medidas dio nueve fallos de 1,00 que eran el fondo contra sí mismo.
+  Excepción: sobre naranja la tinta sigue siendo negra en los dos temas.
+- **Un solapamiento visto en una captura puede ser transitorio.** El FAB de la pantalla 8
+  parecía tapar la última valoración; abajo del todo no la tapa.
+
 
 ### 🚨 EL LÍMITE DIARIO DE PLATOS NUNCA SE HA APLICADO, Y DOS PLAZOS DE PLAY (2026-12-12)
 
