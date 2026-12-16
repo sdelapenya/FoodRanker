@@ -124,21 +124,46 @@ class LeagueViewModel @Inject constructor(
     }
 
     companion object {
-        fun currentWeekKey(): String {
-            // Solo para mostrar la semana en la pantalla "añade tu ciudad" (sin liga
-            // todavía que consultar). El leagueId real siempre lo calcula el servidor
-            // vía la CF getLeagueId — ver LeagueViewModel.load().
+        /**
+         * Solo para mostrar la semana en la pantalla "añade tu ciudad" (sin liga
+         * todavía que consultar). El leagueId real siempre lo calcula el servidor
+         * vía la CF getLeagueId — ver [load].
+         *
+         * ⚠️ Tiene que dar **exactamente lo mismo** que `currentWeekKey()` de
+         * `functions/`, que calcula la semana ISO con el truco del jueves sobre la hora
+         * del proceso (UTC en Cloud Functions). Si los dos se separan aunque sea un día,
+         * la pantalla dice una semana y el servidor reparte el XP en otra.
+         *
+         * El parámetro existe **solo para poder probarlo**: sin él habría que creerse el
+         * cálculo, porque `Calendar.getInstance()` siempre es "ahora".
+         */
+        @JvmOverloads
+        fun currentWeekKey(ahora: Long = System.currentTimeMillis()): String {
             val cal = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"), java.util.Locale.GERMANY)
+            cal.timeInMillis = ahora
             val year = cal.getWeekYear()
             val week = cal.get(Calendar.WEEK_OF_YEAR)
             return "$year-W${week.toString().padStart(2, '0')}"
         }
 
-        fun millisUntilNextMonday(): Long {
+        /**
+         * Lo que falta para el lunes a las 00:00 UTC, que es cuando se cierra la liga.
+         *
+         * Nunca devuelve 0 con un reloj sano: `daysUntil` es como mínimo 1, así que el
+         * objetivo siempre es una medianoche futura. El `maxOf` es un seguro por si el
+         * reloj del móvil da un salto hacia delante. Aun devolviendo 0 el reloj de la
+         * pantalla no se dispararía: su bucle **espera antes** de recalcular, mínimo un
+         * segundo.
+         *
+         * El parámetro existe solo para poder probarlo, igual que en [currentWeekKey].
+         */
+        @JvmOverloads
+        fun millisUntilNextMonday(ahora: Long = System.currentTimeMillis()): Long {
             // UTC obligatorio: debe ser coherente con currentWeekKey(), que también usa UTC.
             val utc = java.util.TimeZone.getTimeZone("UTC")
-            val now = Calendar.getInstance(utc)
+            val now = Calendar.getInstance(utc).apply { timeInMillis = ahora }
             val next = Calendar.getInstance(utc).apply {
+                timeInMillis = ahora
                 val today = get(Calendar.DAY_OF_WEEK)
                 val daysUntil = ((Calendar.MONDAY - today + 7) % 7).let { if (it == 0) 7 else it }
                 add(Calendar.DAY_OF_YEAR, daysUntil)

@@ -126,6 +126,11 @@ class ProfileViewModel @Inject constructor(
                                 // en bruto del propio doc sigue siendo mejor dato que
                                 // displayName, que puede venir vacío del login por navegador.
                                 // bloqueo-ok: es MI perfil.
+                                // namelower-ok: NO se escribe en Firestore. El documento ya
+                                // existe (estamos dentro de `userDoc.exists()`); esto solo
+                                // arma un objeto en memoria para pintar cuando toObject()
+                                // no ha sabido leerlo. El nameLower de verdad lo escribio
+                                // AuthRepository.syncUserDocument al dar de alta la cuenta.
                                 (userDoc.toObject(User::class.java) ?: User(
                                     id = firebaseUser.uid,
                                     name = userDoc.getString("name") ?: firebaseUser.displayName ?: "Usuario",
