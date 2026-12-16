@@ -1832,6 +1832,74 @@ Todos a `orangeStrong`: **4,91** en claro, **7,29** en oscuro.
 Barra a una línea con los iconos bien alineados, "Ver en mapa", la flecha de enviar y la
 nota de la valoración en el naranja oscuro. Comprobado en claro **y en oscuro**.
 
+## Re-medición de las pantallas 1–8 contra el tema de hoy — 2026-12-16
+
+Las pantallas 1 a 8 se midieron el 8 y el 9 de diciembre, y `Theme.kt`/`Color.kt`
+cambiaron **cuatro veces después** (12-09, 12-10, 12-11 y 12-13). La sospecha era que
+hubieran quedado medidas contra un tema que ya no existe.
+
+### Lo primero: el diff del tema acota el problema
+
+**Ningún token cambió de valor.** El diff de `Color.kt` son 22 líneas y las 22 son
+constantes **nuevas** (`ErrorSoft*`, `ErrorStrong*`, `Notif*Soft*`, `Rank*`). Lo que sí
+cambió son las ranuras de Material en `Theme.kt`:
+
+| ranura | antes | ahora |
+|---|---|---|
+| `error` | `ErrorRed` | `ErrorStrongLight` / `ErrorStrongDark` |
+| `surfaceVariant`, `onSurfaceVariant` | defecto de Material (lila) | `SurfaceMuted` / `TextSecondary` |
+| `outline`, `outlineVariant` | `DividerColor` / defecto | `TextSecondary` / `DividerColor` |
+| `surfaceContainer` ×6 | defecto de Material (lila) | superficies de la app |
+
+Eso reduce la pregunta a: *¿qué componente de las pantallas 1–8 se apoya en esas
+ranuras?* Contados en el código: `DiscoverScreen` (pantallas 2, 3 y 4) **ninguno**;
+`AuthScreen` (1) ninguno; `ExploreScreen` (5, 6, 7) un campo de texto, dos menús y ocho
+chips; `PlateDetailScreen` (8) un campo, siete menús, un diálogo y ocho hojas.
+
+### El resultado: nada se movió, y la razón importa
+
+Medido en el píxel, en claro **y** en oscuro: **36 comprobaciones, las 36 pasan.**
+
+La razón de que nada se moviera es que **cada componente fija sus colores a mano** desde
+`FoodTheme.colors`, en vez de dejárselos a Material. Verificado en el código, no deducido
+de la captura: los dos únicos campos de texto de esas pantallas (`PlateDetailScreen:524`
+y `ExploreScreen:136`) traen su propio bloque `OutlinedTextFieldDefaults.colors(...)`, y
+los chips salen blancos (claro) o `SurfaceDark` (oscuro), no `surfaceVariant`.
+
+O sea que **el remapeo de ranuras es una red de seguridad**, no un cambio de aspecto. En
+las pantallas 1–8 el único que se apoya en esa red es `EmailAuthSheet.kt:230`, y la red
+lo **mejoró**: `colorScheme.error` como letra pasó de **3,76 (fallaba)** a **5,62**.
+
+⚠️ **Lo que NO se pudo ver**: la pantalla 1 (`AuthScreen`) y su `EmailAuthSheet` exigen
+cerrar sesión, y la contraseña del revisor no está en el repo a propósito. Esos dos van
+verificados **contra el código y el cálculo, no contra el banco**.
+
+### Dos trampas de medición que casi producen hallazgos falsos
+
+**1. En tema oscuro la tinta es el píxel más CLARO del rectángulo, no el más oscuro.**
+La primera tanda en oscuro dio **nueve fallos de 1,00**: eran el fondo midiéndose contra
+sí mismo. Con la regla invertida, los nueve pasan entre 5,86 y 17,42. ⚠️ Y hay una
+excepción dentro de la excepción: en un chip o un botón **naranja** la tinta es negra
+también en oscuro, así que ahí vuelve a valer la regla del píxel más oscuro.
+
+**2. Un solapamiento visto en una captura puede ser transitorio.** En la pantalla 8 el
+FAB de valorar aparecía encima de la última valoración, tapándole la bandera de denuncia.
+Antes de anotarlo se bajó hasta el final de verdad: **abajo del todo no hay solapamiento**,
+la lista tiene hueco de sobra. Era el FAB flotando sobre el contenido a media pasada, que
+es lo que hace un FAB.
+
+### ⚠️ Pendiente de revisar: el campo de comentario no tiene borde visible
+
+El `OutlinedTextField` de comentarios usa `FoodTheme.colors.divider` como borde en reposo,
+y eso da **~1,2 en los dos temas** (`#E5E7EB` sobre blanco, `#2C2C2E` sobre `#1C1C1E`).
+Lo único que identifica el campo es su texto de pista, a 4,83 en claro y 5,86 en oscuro.
+
+Dos matices antes de tratarlo como fallo: **es igual en los dos temas**, así que parece
+una decisión de diseño y no un descuido del modo oscuro; y es **anterior** a esta revisión
+(`1c43ebe`, 17 de noviembre de 2026). Pero conviene saber que el commit `077ba1e`, que
+subió `outline` a `TextSecondaryDark` para que los campos tuvieran borde en oscuro, **no
+alcanza a este campo**, porque este se lo fija a mano.
+
 ## Revisión del diff como código — 2026-12-15
 
 Las 24 pantallas se revisaron **mirándolas**: *¿se ve bien?*. Esta pasada lee los mismos
