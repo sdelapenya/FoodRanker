@@ -1832,6 +1832,151 @@ Todos a `orangeStrong`: **4,91** en claro, **7,29** en oscuro.
 Barra a una línea con los iconos bien alineados, "Ver en mapa", la flecha de enviar y la
 nota de la valoración en el naranja oscuro. Comprobado en claro **y en oscuro**.
 
+## Recorrido funcional sobre el build final — 2026-12-17
+
+El hueco que justifica esta pasada, medido antes de hacerla: de los **35 ficheros Kotlin
+que cambiaron en la ronda, 32 no los nombra ninguna prueba**, y cada pantalla se verificó
+en su día contra un build que **no contenía los commits posteriores**. Nadie había
+recorrido la app entera contra el build final.
+
+Banco: emulador arrancado con `-no-snapshot-load`, 720x1640, densidad 320, tres botones,
+tema claro, letra al 100%. **md5 de la APK construida e instalada iguales (`b12cbce8`)**,
+del commit `fbea157`. La sesión del revisor se mantuvo viva en todo momento: no se
+desinstaló ni se hizo `pm clear`.
+
+A diferencia de las pasadas anteriores, esta **no mide colores**: ejercita los caminos de
+lógica que cambiaron. Un color se ve en una captura; un `BackHandler` o un guardia de
+scroll, no.
+
+### El reloj de la liga, tres veces y contra el reloj de verdad
+
+| | dispositivo (GMT) | la app | correcto |
+|---|---|---|---|
+| mié 16 dic 08:31 | faltan 4d 15h 29m | **4d 15h** | ✔ |
+| jue 17 dic 05:06 | faltan 3d 18h 53m | **3d 18h** | ✔ |
+| semana ISO de hoy | `2026-W51` (Python) | **Semana 51** | ✔ |
+
+Esto vale **encima** de las 8.760 comprobaciones unitarias de `RelojDeLigaTest`, no en su
+lugar: las pruebas comparan dos algoritmos, esto compara contra el reloj del aparato en
+dos días distintos. Importa porque el servidor reparte el XP por esa misma clave.
+
+### `BackHandler` de Publicar plato — las dos ramas
+
+Era el fallo más destructivo de la ronda: en el paso 2 el atrás se llevaba foto, local,
+notas, precio y comentario **sin preguntar**.
+
+| | esperado | medido |
+|---|---|---|
+| paso 1 con datos → atrás | pregunta | **"¿Descartar plato?"** con sus dos botones ✔ |
+| "Seguir editando" | conserva | nombre intacto en el campo ✔ |
+| **paso 2 → atrás** | vuelve al paso 1 | **paso 1, nombre Y foto intactos** ✔ |
+
+Para llegar al paso 2 hace falta foto, y ahí salió algo que no buscaba: **el detector de
+comida de la app rechazó la captura de pantalla** que empujé a la galería ("No hemos
+detectado comida en esta foto"). Hubo que usar una foto real que ya estaba en el
+emulador. El detector funciona.
+
+El borrador se cerró con **"Descartar"**, que no publica nada.
+
+### Guardia de scroll del perfil (`yaCompuesto`) — las dos mitades
+
+Es el arreglo más sutil de la ronda y tenía que cumplir dos cosas contrarias:
+
+| | esperado | medido |
+|---|---|---|
+| girar a horizontal y volver | **conservar** la posición | seguía en "Tu galería está vacía" ✔ |
+| cambiar de pestaña | **subir** al inicio | saltó a "Play reviewer" ✔ |
+
+Sin el guardia, el `LaunchedEffect(activeTab)` dispara también en la primera composición y
+tira la posición que `rememberLazyListState` acaba de restaurar.
+
+### Diálogo de idioma al girar
+
+Abierto en vertical, girado a horizontal: **sobrevive con las tres opciones**. Y el scroll
+que se le añadió hace su trabajo: en horizontal (720 de alto) "English" sale recortado a
+**12 px**, y desplazando dentro del diálogo pasa a sus **40 px completos**. Sin scroll era
+inalcanzable. Cerrado con "Cancelar": el idioma no se tocó.
+
+### Barra de estado al navegar (`darkStatusBarRequests`)
+
+El traspaso completo, que es para lo que existe el contador:
+
+| | reloj / fondo | contraste |
+|---|---|---|
+| A. Perfil (pide iconos claros) | `#FFFFFF` / `#190901` | **19,43** ✔ |
+| B. Ranking tras soltar | `#666666` / `#FFFFFF` | **5,74** ✔ |
+| C. Liga **después** del Perfil | `#636464` / `#F8F9FA` | **5,63** ✔ |
+
+El 5,63 de la Liga es exactamente el valor que dio al arreglarla. No se queda en blanco.
+
+⚠️ **Casi reporto un fallo que no existía.** Mi primera tanda dio "la Liga sale oscura al
+llegar y blanca al volver". Era mentira: el toque en la barra inferior no había navegado,
+porque **ni Liga ni Perfil llevan barra inferior** — las dos se abren desde Ranking como
+pantalla propia. Lo que medí como "Liga" era el Perfil. Lo cacé mirando la captura.
+**Leer el nombre de una pantalla en un volcado no prueba que estés en ella.**
+
+### Permiso de avisos tras el onboarding
+
+Reiniciado el onboarding (borrando `shared_prefs/foodranker_prefs.xml`, que solo contenía
+ese booleano) y limpiada la marca `USER_FIXED`, sin la cual Android no vuelve a enseñar el
+diálogo y la prueba da un falso acierto.
+
+| | medido |
+|---|---|
+| página 1 | limpia, **sin diálogo encima**; reloj 19,27 ✔ |
+| página 2 | limpia; reloj 17,65 ✔ |
+| página 3 | limpia; reloj 19,27 ✔ |
+| botón "¡Empezar a descubrir!" | acaba en y=1356, barra en 1544 ✔ |
+| **al pulsarlo** | **sale el permiso**, en el momento correcto ✔ |
+
+Denegado, y la app aterriza en Ranking con `onboarding_done` de vuelta a `true` **escrito
+por ella misma**. El permiso quedó en `granted=false, flags=[USER_SET|USER_FIXED|…]`,
+idéntico al original, comprobado antes y después.
+
+### Lo demás, confirmado en el build final
+
+- **Búsqueda de personas (F13):** `rosa` → Rosa Jimenez ✔ · `PATRI` → Patricia Nuñez ✔ ·
+  `zzz` → estado vacío partido en título y mensaje ✔. Contra datos reales, en solo lectura.
+- **Invita amigos:** el scroll llega al final; *"Tú ganas 100 XP y tu amigo 50 XP de
+  bienvenida"* queda en y=1360-1456, dentro de pantalla. Antes era inalcanzable.
+- **Términos:** la fecha dice **"noviembre 2026"**, y la pulsación larga sobre
+  `foodranker.app@gmail.com` **lo selecciona**, con los dos tiradores visibles en la
+  captura. (La barra flotante va en ventana aparte y no sale en el volcado.)
+- **Hoja de valorar (F12):** "Publicar valoración" acaba en y=1356 con la barra en 1544.
+  Abierta y cerrada con atrás, **sin publicar**.
+- **Cabecera del perfil:** con la bio vacía del revisor, el avatar queda entero dentro del
+  degradado y no pisa el icono de compartir.
+
+### Producción, antes y después: intacta
+
+Sonda de solo lectura con el Admin SDK al terminar:
+
+```
+platos del revisor       : 0 OK      seguimientos : 0 OK
+valoraciones del revisor : 0 OK      bloqueados   : 0 OK
+invitaciones del revisor : 0 OK      listas       : 0
+usuarios: 15 | nameLower descuadrados: 0 OK
+platos en total: 65
+```
+
+`adc_tmp.json` y el script borrados; `git status --untracked-files=all` vacío.
+
+### Fase 4 (reglas contra el emulador local): no hace falta repetirla
+
+El último commit que toca `firestore.rules` es `cb80693`, que es **exactamente** el que se
+verificó contra el emulador local antes de desplegar —incluido que los clientes de la 1.13,
+que no envían `nameLower`, siguen pudiendo registrarse y cambiar de nombre—. Y la paridad
+repo ↔ producción ya está confirmada por sha256. Nada se ha movido desde entonces.
+
+### Lo que esta pasada NO cubre
+
+- **La app minificada en un móvil.** La verificación de R8 es estática (114/114 campos,
+  15/15 strings nuevos, 0/8 borrados). Instalar el release exige desinstalar, y eso se
+  lleva la sesión del revisor, cuya contraseña no está en el repo.
+- **Entrar con Google desde una instalación de Play**, que sigue sin comprobarse desde la
+  v29: Play re-firma con su clave y eso cambia el SHA-1 que ve Google Sign-In.
+- Los caminos que escriben en datos de otra persona: seguir, bloquear, denunciar, publicar.
+
 ## Versión 1.14 (`versionCode 31`) — AAB construido 2026-12-16
 
 El AAB firmado está en `app/build/outputs/bundle/release/app-release.aab`, **13,0 MB**.
