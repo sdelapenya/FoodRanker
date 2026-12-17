@@ -38,7 +38,7 @@ Estado: `⬜ pendiente` · `🔍 en revisión` · `✅ cerrada`
 | 21 | Política de Privacidad (`PrivacyPolicyScreen`) | recapturada 2026-12-12 | ✅ **revisada, sin fallos de UI** |
 | 22 | Onboarding (`OnboardingScreen`) | recapturada 2026-12-12 | ✅ **arreglada** |
 | 23 | Splash (`SplashScreen`) | `23b_splash_marca_130.png` | ✅ **capturada y arreglada** |
-| 24 | Aceptar términos (`AceptarTerminosScreen`) | capturada 2026-12-12 | ✅ **arreglada** (queda F19) |
+| 24 | Aceptar términos (`AceptarTerminosScreen`) | capturada 2026-12-12 | ✅ **arreglada** |
 
 ⚠️ **Las tres últimas solo salen en un arranque limpio**, y para verlas hay que borrar los
 datos de la app, lo que cierra la sesión. Se dejan para el final, cuando ya no haga falta
@@ -1831,6 +1831,133 @@ Todos a `orangeStrong`: **4,91** en claro, **7,29** en oscuro.
 
 Barra a una línea con los iconos bien alineados, "Ver en mapa", la flecha de enviar y la
 nota de la valoración en el naranja oscuro. Comprobado en claro **y en oscuro**.
+
+## R8 en el aparato, muerte de proceso, sin red y 130% — 2026-12-17
+
+### El truco que hace posible probar R8 sin perder la sesión
+
+El release no se podía instalar en el banco: mismo `applicationId` que el debug y firma
+distinta, así que `adb install -r` exige desinstalar, y eso se lleva la sesión del
+revisor, cuya contraseña no está en el repo (y no debe estarlo).
+
+Pero **lo que hay que probar de R8 es el código minificado, no la firma**. Construyendo el
+release con la clave de depuración, la firma coincide con lo instalado y entra encima:
+
+```
+./gradlew assembleRelease \
+  -Pandroid.injected.signing.store.file=C:/Users/User/.android/debug.keystore \
+  -Pandroid.injected.signing.store.password=android \
+  -Pandroid.injected.signing.key.alias=androiddebugkey \
+  -Pandroid.injected.signing.key.password=android
+```
+
+No toca ningún fichero del repo. Comprobado antes de fiarse:
+
+| | |
+|---|---|
+| firma del APK | `CN=Android Debug`, sha256 `7f3c39d4…`, **idéntica** a `~/.android/debug.keystore` |
+| minificado | **1 dex de 9,72 MB**, el mismo que el del AAB · `mapping.txt` generado |
+| el AAB bueno | md5 `5405fab1dcfd` **antes y después**: no se tocó |
+| instalación | `adb install -r` **sin desinstalar**, sesión del revisor viva |
+
+Al terminar se devolvió el debug al banco, y la sesión sobrevivió a los **dos** cambios.
+
+### R8: nada roto
+
+Recorrido entero sobre el minificado. Lo que R8 puede romper es justo lo que se miró:
+
+| | medido |
+|---|---|
+| deserialización de Firestore | **65 platos**, rankings, comentarios y valoraciones ✔ |
+| búsqueda `nameLower` | `rosa` → Rosa Jimenez ✔ |
+| reloj ISO de la liga | "Semana 51 · Termina en 3d 18h" ✔ |
+| cadenas (`shrinkResources`) | la sección "Tu cuenta" completa, Términos con su fecha ✔ |
+| barra de estado | Perfil 19,43 · Liga 5,63 ✔ |
+| diálogo de idioma al girar | sobrevive ✔ |
+| registro | **0 FATAL, 0 ClassNotFound, 0 NoSuchMethod, 0 errores de nivel E** |
+
+Los únicos avisos son `Missing inline cache for void M2.t.r()`, del JIT de ART — y esos
+nombres ofuscados son la prueba de que R8 está activo.
+
+### Muerte de proceso: el diagnóstico importa más que el resultado
+
+`am kill` con la app al fondo, y vuelta con el intent del lanzador (`monkey -c LAUNCHER`;
+`MainActivity` es `singleTop`, así que la tarea no se descarta).
+
+| | restaura |
+|---|---|
+| ruta (se volvió al Perfil) | **sí** |
+| scroll del Perfil | **no** |
+| diálogo de idioma abierto | **no** |
+| **scroll de Términos** | **sí, exacto** ("12. Eliminación de cuenta" antes y después) |
+
+Esa última fila es la que explica las otras dos y evita acusar al código de la ronda: el
+estado guardado **sí se restaura** en esta app. Lo que no se restaura es el scroll de una
+lista cuyo contenido llega **asíncrono**: al restaurar, la lista está vacía y el índice
+guardado se recorta a 0. Y el diálogo de idioma vive en un `item { }` que queda muy abajo
+en esa lista, así que ni se compone.
+
+**No es una regresión, y el guardia nuevo no puede causarlo**: tras morir el proceso
+`yaCompuesto` arranca en `false`, de modo que el efecto **no** desplaza. El arreglo que
+hicimos cubre el giro —verificado dos veces— y la muerte de proceso es un caso más duro
+que no alcanza, por una razón que es de carga asíncrona, no suya.
+
+### Sin red: no se pueden reproducir los caminos de error
+
+Modo avión (`Active default network: none`), app reiniciada para vaciar la memoria. Y sigue
+funcionando entera: **65 platos**, el ranking, la búsqueda de personas por `nameLower`, e
+incluso "¿Qué pido aquí?" con su local a 146 m. Todo de la caché de Firestore.
+
+O sea que **cortar la red no sirve para probar los `catch` que cambiamos**. Es un dato útil
+por partida doble: dice que la app aguanta bien sin cobertura, y dice que esos caminos
+siguen sin poder ejercitarse sin un segundo usuario o un emulador de Firestore.
+
+### 130% y oscuro sobre el minificado
+
+| | medido |
+|---|---|
+| cabecera del perfil al 130% | avatar entero dentro del degradado; **"Seguidores"/"Siguiendo" a una línea** ✔ |
+| Invita amigos al 130% | "Compartir mi código" nace **recortado a 24 px** y al desplazar se ve entero (y=790-853) ✔ |
+| el texto de los 100 XP al 130% | y=1330-1456, dentro de pantalla ✔ |
+| diálogo de idioma al 130% | las tres opciones y Cancelar, sin recortes ✔ |
+| hoja de valorar, **oscuro + 130%** | "Publicar valoración" en y=1300-1365, barra en 1544 ✔ |
+| reloj, oscuro al 130% | 17,01 ✔ |
+
+La fila de Invita amigos es la mejor prueba de que el scroll que le añadimos no era
+cosmético: **al 130% el botón principal nace inalcanzable sin él.**
+
+### Una nota mía que estaba mal: F19 ya estaba cerrado
+
+Llevaba varios resúmenes diciendo que F19 seguía pendiente "en cinco sitios". **Falso.** Se
+cerró el **13 de diciembre** en `c1723b9`, y el documento ya lo decía; lo que arrastraba el
+error eran mis recapitulaciones. Comprobado sitio por sitio: los **siete** botones naranjas
+que pueden deshabilitarse usan ya `botonNaranjaColors(ocupado)`, el ayudante de
+`ui/theme/BotonNaranja.kt` que resuelve los dos casos —ocupado se queda naranja, inactivo
+usa el apagado de Material—. Las líneas que citaba mi nota ni siquiera existían ya.
+
+De paso quedó medido el caso inactivo en vivo: **3,14** en oscuro. No es un fallo —WCAG
+exime a los controles deshabilitados y es el gris estándar de Material, no un color
+nuestro pisando nada—, pero ahora está el número.
+
+### Producción, al cerrar: intacta
+
+```
+platos 0 · valoraciones 0 · seguimientos 0 · invitaciones 0 · bloqueados 0
+usuarios: 15 | nameLower mal: 0 | platos en total: 65
+```
+
+Banco devuelto: tema claro, letra al 100%, auto-giro encendido, red restaurada y el build
+de depuración (`b12cbce8`) reinstalado.
+
+### Lo que sigue sin poder probarse aquí
+
+- **Entrar con Google desde una instalación de Play.** Play re-firma con su clave y eso
+  cambia el SHA-1 que ve Google Sign-In. Ya mató el login una vez. Exige subir a un canal
+  de pruebas internas.
+- Los caminos que escriben en datos de otra persona: seguir, bloquear, denunciar, publicar.
+- **La actualización 1.13 → 1.14 se descartó tras comprobarla**: no hay base de datos local
+  (ni Room ni SQLite) y **ninguna clave de preferencias cambió** en la ronda, así que no hay
+  superficie persistente que pueda romperse al actualizar.
 
 ## Recorrido funcional sobre el build final — 2026-12-17
 
