@@ -1832,6 +1832,64 @@ Todos a `orangeStrong`: **4,91** en claro, **7,29** en oscuro.
 Barra a una línea con los iconos bien alineados, "Ver en mapa", la flecha de enviar y la
 nota de la valoración en el naranja oscuro. Comprobado en claro **y en oscuro**.
 
+## Tres avisos de Crashlytics: lo comprobado y lo que falta — 2026-12-17
+
+Llegaron por correo tres alertas de "Nuevo error". Esto es lo que se pudo determinar
+**sin** acceso a la consola, que no lo resuelve del todo.
+
+### Lo verificado en el banco
+
+**Los builds de depuración NO reportan a Crashlytics.** `FoodRankerApp.onCreate` llama
+a `setCrashlyticsCollectionEnabled(!BuildConfig.DEBUG)` **desde el commit inicial**
+(`bf50adb`, 16 de mayo). Comprobado que surte efecto, leyendo el estado persistido en
+el propio aparato:
+
+```
+run-as com.app.foodranker cat shared_prefs/com.google.firebase.crashlytics.xml
+  <boolean name="firebase_crashlytics_collection_enabled" value="false" />
+```
+
+Esto importa porque **el tercer aviso es `RuntimeException: PRUEBA DE BANCO -- quitar`**,
+que es literalmente el `throw` inyectado a mano el 11 de diciembre para ver el estado de
+error de `BloqueadosScreen`. Ese `throw` nunca se commiteó y solo existió en una build de
+depuración local. Con la recogida apagada en depuración, **no debería haber llegado**.
+La contradicción queda abierta.
+
+**En uso normal la app no provoca denegaciones de permisos.** Recorrido completo con el
+registro vigilando: cero `PERMISSION_DENIED`. Y ninguna colección cerrada en
+`firestore.rules` (`saves`, `bloqueadoPor`, `moderacion`, `reports`,
+`borradosIncompletos`, `venues`, `challenges`) recibe escrituras desde el cliente —
+comprobado por grep, 0 en las siete.
+
+⚠️ Se descartó la hipótesis obvia: la regla muerta de `challenges` **permite leer**
+(`allow read: if isSignedIn()`), así que no puede ser la fuente del `PERMISSION_DENIED`.
+
+### Un hueco real encontrado de paso: el filtro de ruido no mira las causas
+
+`Fallos.reportar` descarta los errores del entorno para no llenar Crashlytics de ruido:
+
+```kotlin
+if (e is Exception && ErrorMapper.esDelEntorno(e)) return
+```
+
+Pero `isNetworkError`, `isTimeoutError` y `isCancelledError` solo miran **`e.message`**,
+nunca `e.cause`. Un error de red **envuelto** en otra excepción cuyo propio mensaje no
+lleve esas palabras **se cuela**. Es una explicación plausible del primer aviso
+(`okhttp3.Dns…GaiException: EAI_NODATA`), aunque no está demostrada.
+
+⚠️ Y una asimetría que **está bien y no hay que tocar**: `esDelEntorno` NO incluye
+`isPermissionError`, aunque la función existe. Es deliberado — una denegación de
+permisos **sí** es un fallo que hay que reportar. Así que el segundo aviso no es ruido
+filtrable: la app lo reportó a propósito.
+
+### Lo que falta, y solo se ve en la consola
+
+Para cerrar los tres hace falta, por cada uno: **versión de la app, fecha y la pestaña
+"Registros"** (el breadcrumb que escribe `Fallos.reportar` con `log(donde)`, una frase
+corta en castellano que dice qué se estaba intentando).
+
+---
+
 ## Places sin tope de tiempo, y el botón que mentía — 2026-12-17
 
 Salió al querer **ver reproducido** el último punto abierto de la lista ("¿Qué pido

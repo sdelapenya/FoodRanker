@@ -55,8 +55,14 @@ import kotlinx.coroutines.CancellationException
  *    arriba ya se ha ejecutado y el relanzado no arregla nada.
  *  - **Nada de `withTimeout`.** `TimeoutCancellationException` **es** una
  *    [CancellationException], así que un `catch` que pretenda enseñar "se ha agotado el
- *    tiempo" dejaría de funcionar. Hoy no hay ni uno en la app (comprobado); si se añade,
- *    ese `catch` tiene que capturar el timeout antes de llamar aquí.
+ *    tiempo" dejaría de funcionar, y peor: el `throw` de [reportar] la relanzaría como si
+ *    el usuario se hubiera ido de la pantalla. Si se añade uno, ese `catch` tiene que
+ *    capturar el timeout **antes** de llamar aquí.
+ *
+ *    Los dos topes que hay en la app (`VenueRepository.nearbyVenues` y `searchVenues`)
+ *    usan **`withTimeoutOrNull`** justamente por esto: devuelve `null` en vez de lanzar,
+ *    así que el agotamiento se convierte en un fallo normal y no se disfraza de
+ *    cancelación. Es la variante que hay que usar mientras esta regla siga en pie.
  */
 object Fallos {
 
