@@ -1832,6 +1832,79 @@ Todos a `orangeStrong`: **4,91** en claro, **7,29** en oscuro.
 Barra a una línea con los iconos bien alineados, "Ver en mapa", la flecha de enviar y la
 nota de la valoración en el naranja oscuro. Comprobado en claro **y en oscuro**.
 
+## R8 sobre los arreglos de Places, y el AAB rehecho — 2026-12-18
+
+Cierra el hueco que quedaba: la ronda de R8 en el aparato se hizo sobre `682a7c7`, y
+los dos commits del 17 son posteriores.
+
+### Lo mejor de la ronda: el tope de 15 s visto actuando bajo R8
+
+El banco entró por el **modo de cuelgue** (la app estaba caliente cuando se puso el
+modo avión), que es justo el que no se pudo ver en la verificación del 17. Sobre el
+**APK minificado**:
+
+| | |
+|---|---|
+| t+8 s | indicador girando, botón retirado |
+| **t+22 s** | **indicador fuera, botón "Buscar locales cercanos" de vuelta** |
+| registro | `W VenueRepository: nearbyVenues falló: Places no respondió en 15 s` |
+
+Antes del arreglo esto giraba **más de 200 s** sin rendirse. Es la prueba de las dos
+piezas a la vez: el tope corta, y el botón vuelve porque `searchedPlaces` se queda en
+`false`.
+
+### Lo demás de la ronda
+
+- **118 pruebas unitarias** y **los 13 comprobadores** en verde sobre el código de hoy.
+- Release compila y minifica: **1 dex de 9,72 MiB**, y `VenueRepository`,
+  `NearbyDishesViewModel` y `Fallos` aparecen en `mapping.txt`.
+- Recorrido minificado: Entrada con sus 65 platos, Ranking, Liga ("Semana 51 ·
+  Termina en 3d 0h"), Perfil. **0 FATAL, 0 ClassNotFound, 0 NoSuchMethod,
+  0 NoClassDefFound.**
+
+⚠️ **`check_apk.py` llevaba vueltas en rojo y se había dado por "ambiental". No lo
+era.** Solo le faltaba su entrada: audita el **APK ya construido** y espera un volcado
+en `$TEMP/res.txt`. Se genera con
+`aapt2 dump resources app/build/outputs/apk/debug/app-debug.apk > "$TEMP/res.txt"`.
+Con eso pasa: **856 textos con los dos idiomas, 0 solo en castellano**, y los 9 que
+salen en un idioma son todos de librería. **Lección: "falla por el entorno" es una
+conclusión, no una excusa — hay que generarle la entrada y verlo.**
+
+### AAB rehecho
+
+El AAB que estaba listo para subir (`5405fab1dcfd`, del 16 de diciembre) **no llevaba
+los arreglos del 17**. Rehecho: **`5262516a4f7b`**, 13.648.704 bytes, `versionCode 31`,
+`versionName 1.14`.
+
+**Firma comprobada**, porque la prueba de R8 usa la clave de depuración y no valía
+confiarse:
+```
+jarsigner -verify -certs app-release.aab
+  Signed by "ST=Madrid, L=Fuenlabrada, O=sdelapenya.dev, CN=Sergio de la Peña"
+```
+No es `CN=Android Debug`. Y `assembleRelease` **no** toca el AAB (comprobado por md5
+antes y después), así que las dos cosas conviven.
+
+### Hallazgo: una build de RELEASE en el banco enciende Crashlytics
+
+`setCrashlyticsCollectionEnabled(!BuildConfig.DEBUG)` escribe un valor **persistido**.
+Con el debug queda en `false`; con un release instalado en el banco pasa a `true`, y
+**lo que ocurra durante esa prueba se reporta a la Crashlytics de producción**. Es un
+mecanismo concreto por el que el trabajo de banco puede ensuciar los avisos reales, y
+encaja con que las tres alertas llegaran el mismo día que la primera ronda de R8.
+
+Comprobado en el aparato, leyendo `shared_prefs/com.google.firebase.crashlytics.xml`
+antes y después de cambiar de build.
+
+⚠️ **Se comprobó, y NO es el caso, que el tope nuevo genere ruido**: el mensaje
+"Places no respondió en 15 s" no contiene "timeout" ni "DEADLINE_EXCEEDED", así que
+`isTimeoutError` no lo filtraría… pero **ninguno de los dos `onFailure` que reciben ese
+fallo llama a `Fallos.reportar`** (ni `NearbyDishesViewModel.searchNearbyViaPlaces` ni
+`AddPlateViewModel.loadNearbyVenues`): solo ponen el mensaje en pantalla. Verificado
+antes de reportarlo como problema.
+
+---
+
 ## Tres avisos de Crashlytics: lo comprobado y lo que falta — 2026-12-17
 
 Llegaron por correo tres alertas de "Nuevo error". Esto es lo que se pudo determinar
