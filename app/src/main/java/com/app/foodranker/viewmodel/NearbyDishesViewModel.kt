@@ -229,9 +229,31 @@ class NearbyDishesViewModel @Inject constructor(
                     )
                 }
                 .onFailure {
+                    // ⚠️ Aquí NO se toca `searchedPlaces`, y es lo que arregla el fallo.
+                    //
+                    // Antes se ponía a `true` también al fallar, y eso retiraba el botón:
+                    // un corte de red de un segundo dejaba "¿Qué pido aquí?" MUERTO para
+                    // el resto de la visita, sin más salida que salir de la pantalla y
+                    // volver a entrar. Y el mensaje que quedaba era el equivocado --
+                    // "tampoco hemos encontrado locales cerca" -- afirmando que se buscó
+                    // y no había nada, cuando lo cierto es que no se llegó a buscar.
+                    //
+                    // El campo significa "se buscó y este es el resultado". Un fallo no
+                    // es un resultado, así que se queda en `false`: vuelve el botón y se
+                    // puede reintentar.
+                    //
+                    // Esto no abre la puerta a un gasto desbocado: el guardia de
+                    // reentrada de arriba sigue bloqueando los toques impacientes
+                    // mientras la llamada viaja, y reintentar exige un toque deliberado
+                    // DESPUÉS de haber visto el error. Lo que se facturaba de más eran
+                    // los toques repetidos durante el viaje, no un reintento consciente.
+                    //
+                    // Y aquí es donde `clearError()` deja de ser una red por si acaso y
+                    // pasa a hacer falta de verdad: con el reintento disponible, el mismo
+                    // error dos veces seguidas tiene que volver a avisar, y el
+                    // `LaunchedEffect(uiState.error)` solo salta si el valor CAMBIA.
                     _uiState.value = _uiState.value.copy(
                         isSearchingPlaces = false,
-                        searchedPlaces = true,
                         error = appContext.getString(R.string.vm_venues_nearby_fail)
                     )
                 }
@@ -241,11 +263,15 @@ class NearbyDishesViewModel @Inject constructor(
     /**
      * El snackbar se dispara con `LaunchedEffect(uiState.error)`, o sea por CAMBIO de
      * valor. Si el error se queda puesto, el mismo mensaje dos veces seguidas no vuelve
-     * a avisar: la clave no cambia y el efecto no relanza. Hoy no hay camino que lo
-     * provoque (el `onFailure` de arriba pone `searchedPlaces = true`, y eso retira el
-     * boton de reintentar), asi que esto no arregla un fallo vivo: cierra la trampa
-     * para quien anada ese reintento. Las otras cuatro pantallas con snackbar de error
-     * ya lo hacen asi.
+     * a avisar: la clave no cambia y el efecto no relanza.
+     *
+     * Cuando se escribio esto, el `onFailure` de arriba ponia `searchedPlaces = true` y
+     * retiraba el boton, asi que no habia manera de fallar dos veces y esto solo cerraba
+     * una trampa para el futuro. **Ese futuro ya llego**: desde que el fallo deja el
+     * boton puesto, reintentar sin cobertura da el mismo error otra vez, y sin este
+     * `clearError()` el segundo intento fallaria en silencio. Ya no es una red por si
+     * acaso: hace falta. Las otras cuatro pantallas con snackbar de error ya lo hacen
+     * asi.
      */
     fun clearError() {
         _uiState.value = _uiState.value.copy(error = null)

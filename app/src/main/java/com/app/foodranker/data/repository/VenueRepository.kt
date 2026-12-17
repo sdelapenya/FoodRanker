@@ -22,6 +22,7 @@ import com.google.android.libraries.places.api.net.SearchNearbyRequest
 import com.google.firebase.functions.FirebaseFunctions
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -62,18 +63,27 @@ class VenueRepository @Inject constructor(
      */
     @SuppressLint("MissingPermission")
     suspend fun nearbyVenues(radiusMeters: Double = SEARCH_RADIUS_METERS): Result<List<VenueSuggestion>> = runCatching {
-        val location = currentLocation() ?: error("sin ubicación disponible")
-        val circle = CircularBounds.newInstance(
-            LatLng(location.latitude, location.longitude),
-            radiusMeters
-        )
-        val response = placesClient.searchNearby(
-            SearchNearbyRequest.builder(circle, fields)
-                .setIncludedPrimaryTypes(RESTAURANT_TYPES)
-                .setMaxResultCount(10)
-                .build()
-        ).await()
-        response.places.mapNotNull { it.toSuggestion() }
+        // ⚠️ El tope de tiempo NO es una precaución teórica: sin red el `Task` de Places
+        // nunca completa. Reproducido en el banco con el modo avión puesto — a los 200
+        // segundos la llamada seguía viva, sin error y sin resultado, así que quien
+        // llamaba se quedaba esperando para siempre: el indicador girando y ninguna
+        // forma de reintentar salvo salir de la pantalla. El SDK reintenta la resolución
+        // de DNS por su cuenta y no se rinde. Sin este tope, el `onFailure` de abajo
+        // —y el arreglo de `searchedPlaces` que depende de él— no llegan a ejecutarse.
+        withTimeoutOrNull(BUSQUEDA_TIMEOUT_MS) {
+            val location = currentLocation() ?: error("sin ubicación disponible")
+            val circle = CircularBounds.newInstance(
+                LatLng(location.latitude, location.longitude),
+                radiusMeters
+            )
+            val response = placesClient.searchNearby(
+                SearchNearbyRequest.builder(circle, fields)
+                    .setIncludedPrimaryTypes(RESTAURANT_TYPES)
+                    .setMaxResultCount(10)
+                    .build()
+            ).await()
+            response.places.mapNotNull { it.toSuggestion() }
+        } ?: error("Places no respondió en ${BUSQUEDA_TIMEOUT_MS / 1000} s")
     }.onFailure { Log.w(TAG, "nearbyVenues falló: ${it.message}") }
 
     /** Ubicación GPS actual, o null si no hay permiso/señal. Pública: la reutiliza
@@ -140,10 +150,14 @@ class VenueRepository @Inject constructor(
     suspend fun searchVenues(query: String): Result<List<VenueSuggestion>> {
         if (query.isBlank()) return Result.success(emptyList())
         return runCatching {
-            val response = placesClient
-                .searchByText(SearchByTextRequest.builder(query, fields).setMaxResultCount(10).build())
-                .await()
-            response.places.mapNotNull { it.toSuggestion() }
+            // Mismo tope y mismo motivo que en `nearbyVenues`: es la misma llamada al
+            // mismo SDK, y sin red se queda colgada igual.
+            withTimeoutOrNull(BUSQUEDA_TIMEOUT_MS) {
+                val response = placesClient
+                    .searchByText(SearchByTextRequest.builder(query, fields).setMaxResultCount(10).build())
+                    .await()
+                response.places.mapNotNull { it.toSuggestion() }
+            } ?: error("Places no respondió en ${BUSQUEDA_TIMEOUT_MS / 1000} s")
         }.onFailure { Log.w(TAG, "searchVenues falló: ${it.message}") }
     }
 
@@ -197,6 +211,15 @@ class VenueRepository @Inject constructor(
         const val TAG = "VenueRepository"
         /** 150 m: quien fotografía un plato está dentro del local, no a un barrio. */
         const val SEARCH_RADIUS_METERS = 150.0
+        /**
+         * 15 s de tope para toda la búsqueda (ubicación + Places). Una respuesta buena
+         * tarda 1-3 s; 15 da margen de sobra a una red lenta y aun así corta mucho antes
+         * de que nadie siga mirando el indicador. Vale `withTimeoutOrNull` y no
+         * `withTimeout` a propósito: este último lanza `TimeoutCancellationException`,
+         * que es una `CancellationException`, y el `runCatching` de fuera la confundiría
+         * con que el usuario se ha ido de la pantalla.
+         */
+        const val BUSQUEDA_TIMEOUT_MS = 15_000L
         /** Solo sitios donde se come, para no ofrecer farmacias ni cajeros. */
         val RESTAURANT_TYPES = listOf("restaurant", "cafe", "bar", "bakery", "meal_takeaway")
     }

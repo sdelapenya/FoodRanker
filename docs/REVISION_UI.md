@@ -1832,6 +1832,95 @@ Todos a `orangeStrong`: **4,91** en claro, **7,29** en oscuro.
 Barra a una línea con los iconos bien alineados, "Ver en mapa", la flecha de enviar y la
 nota de la valoración en el naranja oscuro. Comprobado en claro **y en oscuro**.
 
+## Places sin tope de tiempo, y el botón que mentía — 2026-12-17
+
+Salió al querer **ver reproducido** el último punto abierto de la lista ("¿Qué pido
+aquí?" muerta tras un fallo de red). Al montar el banco apareció un fallo mayor y
+distinto del que se iba a arreglar, así que van los dos juntos.
+
+### 1 · `nearbyVenues()` y `searchVenues()` no tenían tope de tiempo
+
+`placesClient.searchNearby(...).await()` y `searchByText(...).await()` esperaban
+indefinidamente. **Sin red el `Task` no completa**: el SDK reintenta la resolución de
+DNS por su cuenta y no se rinde. Reproducido en el banco con el modo avión puesto —
+**a los 200 segundos la llamada seguía viva**, sin error y sin resultado.
+
+Consecuencia en pantalla: el indicador girando para siempre y ninguna forma de salir
+salvo abandonar la pantalla. Afecta a **dos pantallas**, no a una: "¿Qué pido aquí?"
+y el buscador de locales de Publicar plato, que llama a las mismas dos funciones.
+
+Arreglo: `withTimeoutOrNull(BUSQUEDA_TIMEOUT_MS)` con **15 s**. Una respuesta buena
+tarda 1-3 s.
+
+⚠️ **`withTimeoutOrNull` y no `withTimeout`, a propósito.** El segundo lanza
+`TimeoutCancellationException`, que **es** una `CancellationException`, y el
+`runCatching` de fuera la confundiría con que el usuario se ha ido de la pantalla.
+
+**Verificado que la rama del tope se ejecuta**, no deducido: bajado a 1 ms en una
+build de banco, el registro dio `nearbyVenues falló: Places no respondió en 0 s`.
+Devuelto a `15_000L` después, y comprobado que no queda rastro de la marca
+`PRUEBA DE BANCO` en el fichero.
+
+### 2 · Un fallo de red retiraba el botón y además mentía
+
+`searchNearbyViaPlaces()` ponía `searchedPlaces = true` **también en el `onFailure`**.
+El campo significa "se buscó y este es el resultado", así que un fallo lo dejaba
+afirmando algo que no había pasado.
+
+Viene de `11d8fe1` (29 de agosto), no de la ronda de diciembre.
+
+**A/B en el banco, mismo fallo (`Unable to resolve host places.googleapis.com`),
+mismo instante:**
+
+| | antes | después |
+|---|---|---|
+| botón "Buscar locales cercanos" | **desaparece** | **sigue ahí** |
+| mensaje | "Tampoco hemos encontrado locales cerca." | "Puedes buscar qué locales hay cerca…" |
+| reintentar | imposible desde la pantalla | **segundo toque = segunda búsqueda** (20:19:07 → 20:19:51) |
+
+El mensaje de "antes" es lo peor de los dos: afirma que se buscó y no había nada,
+cuando no se llegó a buscar.
+
+⚠️ **Corrección a lo que se dijo en su momento:** se afirmó que salir de la pantalla
+y volver **tampoco** devolvía el botón. **Es falso, comprobado**: el ViewModel está
+atado a la entrada de navegación, así que al volver nace limpio y el botón vuelve. El
+fallo real es que no había forma de reintentar **sin salir**, más el mensaje falso.
+
+### 3 · Lo que NO se rompió, y era lo que había que demostrar
+
+La distinción entre "falló" y "se buscó y no había nada" es el objeto del cambio, así
+que se gastó **una llamada deliberada a Places** para verla:
+
+| camino | `searchedPlaces` | botón | mensaje |
+|---|---|---|---|
+| falla (DNS o tope) | `false` | sigue | "Puedes buscar…" + aviso de error |
+| responde, 0 locales | `true` | se retira | "Tampoco hemos encontrado locales cerca." |
+
+Con la ubicación en medio del Atlántico la búsqueda **respondió vacía**, el botón se
+retiró y el mensaje pasó a ser el de "no hay nada" — que ahí **es verdad**. El mismo
+texto que era mentira al fallar es cierto aquí.
+
+### 4 · Una trampa del banco, anotada
+
+El fallo sin red tiene **dos modos distintos**, y cuál sale depende del estado previo
+de la red:
+
+- **Cuelgue indefinido** (>200 s) si se activa el modo avión con la app ya caliente.
+- **Fallo en menos de 1 s** (`Unable to resolve host`) desde un arranque en frío ya
+  sin red.
+
+La primera tanda de medidas salió por el segundo camino y **el tope de 1 s ni siquiera
+llegó a saltar**: perdió la carrera contra el DNS. Hizo falta bajarlo a 1 ms para
+ejercitar esa rama. Si solo se prueba un modo, media solución se queda sin verificar.
+
+### Lo que no cubre
+
+El tope **no** se puso en `resolveVenue()`, que va por Firebase Functions y ya tiene
+el suyo propio (el del SDK de callables), ni en `currentLocation()`, que es pública y
+la usan otras pantallas.
+
+---
+
 ## R8 en el aparato, muerte de proceso, sin red y 130% — 2026-12-17
 
 ### El truco que hace posible probar R8 sin perder la sesión
