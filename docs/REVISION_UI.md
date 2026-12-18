@@ -1832,6 +1832,83 @@ Todos a `orangeStrong`: **4,91** en claro, **7,29** en oscuro.
 Barra a una línea con los iconos bien alineados, "Ver en mapa", la flecha de enviar y la
 nota de la valoración en el naranja oscuro. Comprobado en claro **y en oscuro**.
 
+## El ANR era mío, y el interruptor para que no vuelva a pasar — 2026-12-18
+
+### Los cuatro avisos de Crashlytics: resueltos
+
+El cuarto aviso (**ANR en `FirestoreCache.aplicar`**) trae en la cabecera del evento
+tres pruebas independientes de que **no es de un usuario**:
+
+| | |
+|---|---|
+| versión | **1.14 (31)** — nunca publicada en Play |
+| dispositivo | **`Sdk_gphone64_x86_64`** — el emulador |
+| fecha | **17 dic 2026, 21:27** — durante las pruebas de R8 |
+| alcance | 1 evento · 1 usuario · **100% en segundo plano** |
+
+Y confirma el mecanismo que el día anterior era solo hipótesis: **un build de release
+en el banco enciende la recogida y manda a producción lo que se provoca a propósito.**
+Explica además por qué llegaron cuatro "nuevas incidencias" casi a la vez teniendo
+edades distintas: Crashlytics **encola en disco** los informes y los envía en el primer
+arranque con la recogida activa.
+
+⚠️ **El análisis de IA de Crashlytics sobre este ANR es incorrecto y peligroso
+seguirlo.** Especula con `Tasks.await()`, `.getResult()`, `Thread.sleep()`, bloques
+`synchronized` y "parseo pesado de JSON" dentro de `aplicar()`: **no hay ni uno**, la
+función solo asigna unos ajustes. Y su recomendación principal —hacerla `suspend` en
+`Dispatchers.IO`— **reintroduciría un fallo conocido**: `setFirestoreSettings` solo vale
+**antes** de la primera operación contra Firestore, así que en segundo plano perdería la
+carrera y dejaría a todo el mundo **sin caché offline**. Eso ya pasó y se arregló el
+23 de noviembre poniendo la llamada la primera de `onCreate`. La pila real muestra el
+hilo principal **dentro del SDK** (`FirebaseFirestore.getInstance` → `firebase-auth`),
+en estado `runnable`, no bloqueado por código nuestro.
+
+### El interruptor: `-PfoodrankerBench=true`
+
+Tres piezas, y la segunda es la que de verdad importa:
+
+1. `val esBanco = providers.gradleProperty("foodrankerBench")` → `buildConfigField
+   ("boolean", "BANCO", ...)`, y la app usa
+   `setCrashlyticsCollectionEnabled(!BuildConfig.DEBUG && !BuildConfig.BANCO)`.
+2. **Red de seguridad**: construir el **AAB** con la propiedad puesta **falla**. El
+   peligro de un interruptor así no es olvidarse de encenderlo, es olvidarse de
+   apagarlo — un AAB publicado sin Crashlytics no avisa de nada y nadie lo notaría en
+   meses.
+3. `tools/rules/check_crashlytics.py`, el comprobador 14, para que nadie quite ninguna
+   de las piezas sin enterarse.
+
+**Verificado, pieza por pieza:**
+
+| | |
+|---|---|
+| `bundleRelease -PfoodrankerBench=true` | **falla** con el mensaje explicativo |
+| `assembleRelease -PfoodrankerBench=true` | compila, `BuildConfig.BANCO = true` |
+| `assembleRelease` normal | compila, `BuildConfig.BANCO = false` |
+| el comprobador contra código roto | caza las **4** roturas probadas |
+
+⚠️ **Lo que NO se pudo comprobar en el aparato, y por qué:** leer
+`shared_prefs/com.google.firebase.crashlytics.xml` de un build de release es imposible
+—no es depurable, y la imagen del emulador no admite `adb root`—. Y **la ausencia de
+líneas de Crashlytics en el registro no prueba nada**: el build de depuración, con la
+recogida ya apagada, sí las escribía. Así que esta pieza va por la cadena
+`BANCO=true` (verificado en el `BuildConfig.java` generado) → expresión `false`
+(aritmética) → `setCrashlyticsCollectionEnabled(false)` (verificado hoy en el aparato
+sobre el build de depuración).
+
+### Un tropiezo propio, anotado para no repetirlo
+
+Al probar que el comprobador caza el código roto, se usó `git checkout -- <fichero>`
+para deshacer cada rotura. **Eso revierte el fichero al último commit, y los cambios
+del interruptor todavía no estaban commiteados**: se perdieron los dos ficheros enteros
+y hubo que rehacerlos. La tercera prueba, además, dio un "lo caza" falso, porque falló
+por el fichero ya revertido y no por la rotura.
+
+**Regla: para deshacer una rotura de prueba sobre trabajo sin commitear, copia de
+seguridad del fichero y `cp` de vuelta — nunca `git checkout`.** Repetido así, las
+cuatro roturas se cazan de verdad.
+
+---
+
 ## R8 sobre los arreglos de Places, y el AAB rehecho — 2026-12-18
 
 Cierra el hueco que quedaba: la ronda de R8 en el aparato se hizo sobre `682a7c7`, y

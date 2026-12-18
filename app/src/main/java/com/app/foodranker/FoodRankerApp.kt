@@ -26,7 +26,13 @@ class FoodRankerApp : Application() {
         // Antes que cualquier otro uso de Firebase: las llamadas que salgan antes de
         // instalar el proveedor viajan sin token de App Check.
         AppCheckInstaller.install()
-        FirebaseCrashlytics.getInstance().setCrashlyticsCollectionEnabled(!BuildConfig.DEBUG)
+        // Las builds de depuración nunca reportan, y las de banco tampoco: una build de
+        // RELEASE instalada en el emulador enciende la recogida y manda a producción lo
+        // que se provoca a propósito en las pruebas. Ver el comentario de `esBanco` en
+        // `app/build.gradle.kts`. `BANCO` vale `false` en todo lo que se compila para
+        // Play, así que R8 pliega esto a `true` y no cuesta nada.
+        FirebaseCrashlytics.getInstance()
+            .setCrashlyticsCollectionEnabled(!BuildConfig.DEBUG && !BuildConfig.BANCO)
         ErrorMapper.initialize(this)
         CloudinaryManager.initialize(this)
         AnalyticsManager.initialize(this)

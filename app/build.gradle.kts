@@ -19,6 +19,33 @@ fun localProp(key: String): String {
     return props.getProperty(key, "")
 }
 
+// ── Banco de pruebas ──────────────────────────────────────────────────────────
+// Una build de RELEASE instalada en el emulador ENCIENDE la recogida de Crashlytics:
+// `setCrashlyticsCollectionEnabled` persiste su valor, y en release vale `true`. Así
+// que todo lo que se provoca a propósito durante una prueba de banco —errores de red,
+// estados de error forzados, un ANR del emulador— acaba en la Crashlytics de
+// PRODUCCIÓN, mezclado con los fallos de los usuarios de verdad.
+//
+// No es hipotético: el ANR de `FirestoreCache.aplicar` del 17 de diciembre de 2026
+// venía de `Sdk_gphone64_x86_64` y de la **1.14 (31)**, una versión que nunca se ha
+// publicado. O sea, del banco.
+//
+// Con `-PfoodrankerBench=true` esa build no reporta nada. Es **opt-in**: sin la
+// propiedad el comportamiento es exactamente el de siempre, así que lo que se compila
+// para Play no cambia.
+val esBanco = providers.gradleProperty("foodrankerBench").orNull == "true"
+
+// ⚠️ Red de seguridad, y es la mitad importante de esto. El peligro de un interruptor
+// así no es olvidarse de encenderlo, es olvidarse de APAGARLO: un AAB publicado sin
+// Crashlytics no avisa de nada, y nadie lo notaría durante meses. Así que el AAB
+// directamente no se deja construir con la propiedad puesta.
+if (esBanco && gradle.startParameter.taskNames.any { it.contains("bundle", ignoreCase = true) }) {
+    throw GradleException(
+        "-PfoodrankerBench=true apaga Crashlytics y NO puede usarse para construir el " +
+        "AAB de Play. Quita la propiedad y vuelve a lanzarlo."
+    )
+}
+
 android {
     namespace = "com.app.foodranker"
     compileSdk = 36
@@ -106,6 +133,10 @@ android {
         versionName = "1.14"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
+        // `true` solo con -PfoodrankerBench=true. Lo lee FoodRankerApp para no reportar
+        // a Crashlytics desde una build de pruebas. En una build normal vale `false`,
+        // así que R8 pliega la condición a constante y no cuesta nada en ejecución.
+        buildConfigField("boolean", "BANCO", esBanco.toString())
         buildConfigField("String", "CLOUDINARY_CLOUD_NAME", "\"${localProp("CLOUDINARY_CLOUD_NAME")}\"")
         // Subida sin secret en el APK: crea un upload preset "Unsigned" en Cloudinary y pon su nombre aquí.
         buildConfigField("String", "CLOUDINARY_UPLOAD_PRESET", "\"${localProp("CLOUDINARY_UPLOAD_PRESET")}\"")
