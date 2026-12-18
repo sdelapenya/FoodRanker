@@ -133,13 +133,41 @@ y `bundleRelease` con esa propiedad **falla a propósito** para que no se cuele 
 Play. Lo vigila `tools/rules/check_crashlytics.py` (comprobador 14), verificado contra las
 cuatro roturas posibles.
 
-#### Lo que sí se puede arreglar sin ningún dato de Play
+#### ✅ RESUELTO el 2026-12-18: el filtro antirruido ya mira la cadena de causas
 
-**El filtro antirruido de `ErrorMapper` solo mira `e.message`, nunca `e.cause`.**
-`isNetworkError`, `isTimeoutError` e `isCancelledError` hacen `e.message?.contains(...)`, así
-que un error de red **envuelto** en otra excepción no se reconoce como del entorno y acaba en
-Crashlytics. Es la explicación plausible del aviso de DNS, y es un hueco real con
-independencia de quién lo disparó.
+**El filtro de `ErrorMapper` solo miraba `e.message`, nunca `e.cause`**, así que un error de
+red **envuelto** en otra excepción no se reconocía como del entorno y acababa en Crashlytics
+como si fuera un bug. Explicación plausible del aviso de DNS, y un hueco real lo disparara
+quien lo disparara.
+
+⚠️ **Lo que importa de este arreglo no es lo que hace, es lo que NO hace.** La idea obvia
+—"que los tres predicados del entorno recorran la cadena"— **mete un fallo peor del que
+quita**: `isTimeoutError` busca `contains("timeout")` e `isCancelledError` busca
+`contains("CANCELLED")`, y gRPC cancela flujos cada vez que algo falla, sea lo que sea. Un
+`PERMISSION_DENIED` —o sea, una regla de Firestore mal puesta, justo lo que hay que ver— con
+un socket roto por debajo pasaría a contar como "del entorno" y **no se reportaría jamás**.
+
+Lo que se hizo en su lugar:
+
+| | |
+|---|---|
+| `isNetworkError` | cadena entera, **por tipo** (`UnknownHostException`, `SocketException`) y por los 6 marcadores de siempre. El tipo no depende del idioma ni de cómo redacte cada SDK |
+| `isTimeoutError` | el **tipo** `SocketTimeoutException` en la cadena; el texto `"timeout"`, solo en el mensaje de fuera |
+| `isCancelledError` | **sin tocar** — demasiado ambiguo para la cadena |
+| `isPermissionError` | cadena entera: ampliarlo solo puede reportar **más**, nunca menos |
+| `esDelEntorno` | **guarda nueva**: `if (isPermissionError(e)) return false` **lo primero** |
+
+`cadena()` tiene tope de 8 y salta los ciclos: `initCause` permite montar una cadena circular
+y un recorrido a pelo colgaría el hilo justo cuando ya ha fallado otra cosa.
+
+**7 pruebas nuevas (125 en total), y comprobado que cazan de verdad**, no solo que pasan:
+con el comportamiento viejo restituido a mano fallan 4; quitando **solo** la guarda y dejando
+el recorrido de la cadena, falla exactamente `un permiso denegado con un socket roto debajo
+SIGUE reportandose`. O sea que el riesgo de arriba no era teórico.
+
+⚠️ Para restituir el comportamiento viejo **no se usa `git checkout`** sobre trabajo sin
+commitear: eso ya revirtió dos ficheros enteros el día 18. Copia con `cp` a la carpeta
+temporal y `cp` de vuelta, comprobando el md5.
 
 ### 📦 LA 1.14 ESTÁ CONSTRUIDA Y SIN SUBIR (2026-12-16 · AAB rehecho el 12-18)
 

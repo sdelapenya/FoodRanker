@@ -131,4 +131,65 @@ class ErrorMapperTest {
         assertFalse(ErrorMapper.esDelEntorno(Exception("algo rarísimo")))
         assertFalse(ErrorMapper.esDelEntorno(Exception()))
     }
+
+    // ── La cadena de causas ───────────────────────────────────────────────────
+    //
+    // El filtro miraba solo `e.message`, así que un fallo de red ENVUELTO en otra
+    // excepción no se reconocía y acababa en Crashlytics como si fuera un bug.
+
+    @Test
+    fun `un fallo de red envuelto en otra excepcion no se reporta`() {
+        val dentro = java.net.UnknownHostException("Unable to resolve host \"places.googleapis.com\"")
+        val fuera = Exception("No se pudieron cargar los locales", dentro)
+        assertTrue(ErrorMapper.esDelEntorno(fuera))
+        assertEquals(R.string.err_no_internet, ErrorMapper.toUserMessageRes(fuera))
+    }
+
+    @Test
+    fun `la red se reconoce por el TIPO aunque el mensaje no diga nada`() {
+        // Lo que de verdad aporta mirar el tipo: ni un solo marcador de texto en toda la
+        // cadena, y aun así es un socket roto.
+        val fuera = Exception("fallo al guardar", java.net.SocketException("broken pipe"))
+        assertTrue(ErrorMapper.esDelEntorno(fuera))
+    }
+
+    @Test
+    fun `un SocketTimeoutException envuelto cuenta como timeout`() {
+        val fuera = Exception("fallo al subir", java.net.SocketTimeoutException())
+        assertTrue(ErrorMapper.esDelEntorno(fuera))
+    }
+
+    @Test
+    fun `un permiso denegado envuelto tambien se reporta`() {
+        val dentro = Exception("PERMISSION_DENIED: Missing or insufficient permissions")
+        assertFalse(ErrorMapper.esDelEntorno(Exception("no se pudo escribir", dentro)))
+    }
+
+    @Test
+    fun `un permiso denegado con un socket roto debajo SIGUE reportandose`() {
+        // ⚠️ La prueba que vigila la guarda de esDelEntorno, y el motivo de que exista.
+        // Sin ella, ampliar el filtro de red a la cadena se vuelve en contra: este caso
+        // pasaría por "del entorno" y una regla de Firestore mal puesta no se vería jamás.
+        val dentro = java.net.SocketException("Connection reset")
+        val fuera = Exception("PERMISSION_DENIED: Missing or insufficient permissions", dentro)
+        assertFalse(ErrorMapper.esDelEntorno(fuera))
+    }
+
+    @Test(timeout = 2000)
+    fun `una cadena de causas circular no cuelga`() {
+        // `initCause` permite montar un ciclo, y algún SDK lo monta. Un recorrido a pelo se
+        // quedaría dando vueltas justo cuando ya ha fallado otra cosa.
+        val a = Exception("a")
+        val b = Exception("b", a)
+        a.initCause(b)
+        assertFalse(ErrorMapper.esDelEntorno(a))
+        assertEquals(R.string.err_generic2, ErrorMapper.toUserMessageRes(a))
+    }
+
+    @Test
+    fun `una cadena larga pero realista se recorre entera`() {
+        var e = Exception("java.net.UnknownHostException: Unable to resolve host") as Throwable
+        repeat(4) { e = Exception("capa $it", e) }
+        assertTrue(ErrorMapper.esDelEntorno(e as Exception))
+    }
 }
