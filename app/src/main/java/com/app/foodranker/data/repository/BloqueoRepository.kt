@@ -68,7 +68,85 @@ import javax.inject.Singleton
  * mal puesta, no la carrera del login— reintentar sin tope sería un bucle de
  * suscripción-rechazo contra Firestore, que cuesta dinero y llena Crashlytics. Agotado el
  * presupuesto se reporta y se para, que es exactamente el comportamiento de antes.
+ *
+ * Y el tope no se cumple solo: la primera versión lo tenía escrito y aun así giraba sin fin,
+ * porque devolvía el presupuesto con cualquier snapshot y el de la caché llega siempre antes
+ * del rechazo. El porqué, y los tests que lo fijan, en [PresupuestoDeReenganche].
  */
+/**
+ * El presupuesto de reenganches de las escuchas de bloqueo.
+ *
+ * Está fuera de [BloqueoRepository] a propósito, igual que `GuardiaDeAvisos` lo está de
+ * `NotificationRepository`: así se puede probar **sin montar un Firestore**. Y hacía falta,
+ * porque la primera versión de esta lógica repitió el mismo fallo que aquella arregló.
+ *
+ * **El fallo que arregla.** El presupuesto se devolvía en cuanto llegaba un snapshot, con el
+ * razonamiento de que "un snapshot que llega es la única prueba de que esto funciona". Es
+ * falso: la caché persistente está encendida (50 MB, ver `FirestoreCache`), así que al
+ * engancharse el listener dispara **dos veces**, primero con la caché y después con el
+ * servidor. El de la caché devolvía el presupuesto entero y el rechazo del servidor llegaba
+ * después, así que la cuenta **nunca se agotaba**: reenganche, caché, rechazo, reenganche…
+ * un bucle de suscripción-rechazo contra Firestore sin fin, que es justo lo que el tope
+ * existía para impedir. `GuardiaDeAvisos` cuenta el mismo tropiezo con otras palabras: "el
+ * flag se lo comía la llamada de la caché".
+ *
+ * **La regla correcta.** Solo un snapshot **del servidor** prueba que la suscripción está
+ * viva, así que solo ese devuelve el presupuesto.
+ */
+internal class PresupuestoDeReenganche(
+    private val esperasMs: LongArray = longArrayOf(500, 1_000, 2_000)
+) {
+
+    private var intentos = 0
+    private var reintentoProgramado = false
+
+    /** Cuántos reenganches caben. El tamaño de [esperasMs] **es** el tope. */
+    val tope: Int get() = esperasMs.size
+
+    /**
+     * Se acaba de enganchar.
+     *
+     * @param esReintento `true` conserva lo ya gastado; `false` (sesión nueva) lo reinicia.
+     */
+    fun enganche(esReintento: Boolean) {
+        if (!esReintento) intentos = 0
+        reintentoProgramado = false
+    }
+
+    /** Ha llegado un snapshot. **Solo los del servidor** devuelven el presupuesto. */
+    fun snapshot(vieneDeLaCache: Boolean) {
+        if (!vieneDeLaCache) intentos = 0
+    }
+
+    /** Qué hacer ante el error de una escucha. */
+    fun anteUnFallo(): Reaccion {
+        // La escucha hermana ya programó el reintento que vale para las dos: fallan casi
+        // siempre a la vez, porque comparten la causa.
+        if (reintentoProgramado) return Reaccion.Nada
+        if (intentos >= esperasMs.size) return Reaccion.Rendirse
+        val ms = esperasMs[intentos]
+        intentos++
+        reintentoProgramado = true
+        return Reaccion.Esperar(ms)
+    }
+
+    /** La espera terminó y se va a reenganchar de verdad. */
+    fun esperaCumplida() {
+        reintentoProgramado = false
+    }
+
+    sealed interface Reaccion {
+        /** Nada que hacer: ya hay un reintento en camino. */
+        data object Nada : Reaccion
+
+        /** Reenganchar dentro de [ms]. */
+        data class Esperar(val ms: Long) : Reaccion
+
+        /** Presupuesto agotado: reportar y parar. */
+        data object Rendirse : Reaccion
+    }
+}
+
 @Singleton
 class BloqueoRepository @Inject constructor(
     private val auth: FirebaseAuth,
@@ -90,23 +168,19 @@ class BloqueoRepository @Inject constructor(
     private var escuchas = mutableListOf<ListenerRegistration>()
 
     /**
-     * Esperas entre reintentos, en milisegundos. Su tamaño **es** el presupuesto: así no
-     * pueden descuadrarse una constante de tope y una lista de esperas.
-     *
-     * Son cortas porque lo que se espera es que propague un token, no que vuelva la red:
-     * medio segundo basta casi siempre y el total no llega a cuatro.
+     * Las esperas por defecto son cortas porque lo que se espera es que propague un token,
+     * no que vuelva la red: medio segundo basta casi siempre y el total no llega a cuatro.
      */
-    private val esperasMs = longArrayOf(500, 1_000, 2_000)
+    private val presupuesto = PresupuestoDeReenganche()
 
     /**
-     * Todo lo de aquí abajo se toca **solo desde el hilo principal**, y eso es lo que hace
-     * que no haga falta sincronizar nada: `addAuthStateListener` entrega ahí, los callbacks
-     * de `addSnapshotListener` sin executor también, y [ambito] es `Dispatchers.Main`. Si
-     * algún día alguno se mueve a otro hilo, estos cuatro campos pasan a ser una carrera.
+     * Todo lo de aquí abajo —y el estado de [presupuesto]— se toca **solo desde el hilo
+     * principal**, y eso es lo que hace que no haga falta sincronizar nada:
+     * `addAuthStateListener` entrega ahí, los callbacks de `addSnapshotListener` sin executor
+     * también, y [ambito] es `Dispatchers.Main`. Si algún día alguno se mueve a otro hilo,
+     * esto pasa a ser una carrera.
      */
     private var generacion = 0
-    private var intentos = 0
-    private var reintentoProgramado = false
     private val ambito = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     init {
@@ -120,32 +194,37 @@ class BloqueoRepository @Inject constructor(
 
     /** @param reintento si viene de [falloDeEscucha]; si no, el presupuesto se reinicia. */
     private fun enganchar(reintento: Boolean = false) {
-        if (!reintento) intentos = 0
-        reintentoProgramado = false
+        presupuesto.enganche(esReintento = reintento)
         generacion++
         val miGeneracion = generacion
 
         escuchas.forEach { it.remove() }
         escuchas = mutableListOf()
-        porMi.value = emptySet()
-        contraMi.value = emptySet()
-        recomputar()
+        // ⚠️ En un reintento NO se vacían los conjuntos. Es el mismo usuario —la guarda de
+        // generación lo garantiza: cualquier cambio de sesión invalida el reintento
+        // pendiente— y tirar lo que ya se sabe reabriría el parpadeo sin filtro en CADA
+        // intento. Vaciarlo también aquí convertía un parpadeo en cuatro.
+        if (!reintento) {
+            porMi.value = emptySet()
+            contraMi.value = emptySet()
+            recomputar()
+        }
 
         val uid = auth.currentUser?.uid ?: return
         escuchas += firestore.collection("users").document(uid).collection("bloqueados")
             .addSnapshotListener { snap, e ->
                 if (e != null) { falloDeEscucha(e, "bloqueo: escuchar bloqueados", miGeneracion); return@addSnapshotListener }
-                // Un snapshot que llega es la única prueba de que esto funciona: ahí se
-                // devuelve el presupuesto, y no al enganchar, que es solo intentarlo.
-                intentos = 0
-                porMi.value = snap?.documents?.map { it.id }?.toSet() ?: emptySet()
+                if (snap == null) return@addSnapshotListener
+                presupuesto.snapshot(snap.metadata.isFromCache)
+                porMi.value = snap.documents.map { it.id }.toSet()
                 recomputar()
             }
         escuchas += firestore.collection("users").document(uid).collection("bloqueadoPor")
             .addSnapshotListener { snap, e ->
                 if (e != null) { falloDeEscucha(e, "bloqueo: escuchar bloqueadoPor", miGeneracion); return@addSnapshotListener }
-                intentos = 0
-                contraMi.value = snap?.documents?.map { it.id }?.toSet() ?: emptySet()
+                if (snap == null) return@addSnapshotListener
+                presupuesto.snapshot(snap.metadata.isFromCache)
+                contraMi.value = snap.documents.map { it.id }.toSet()
                 recomputar()
             }
     }
@@ -161,26 +240,23 @@ class BloqueoRepository @Inject constructor(
     private fun falloDeEscucha(e: Exception, donde: String, miGeneracion: Int) {
         // De un enganche ya sustituido (cambió la sesión, o ya hubo reintento). No interesa.
         if (miGeneracion != generacion) return
-        // La escucha hermana ya programó el reintento que nos vale a las dos.
-        if (reintentoProgramado) return
 
-        if (intentos >= esperasMs.size) {
+        when (val reaccion = presupuesto.anteUnFallo()) {
+            PresupuestoDeReenganche.Reaccion.Nada -> return
+
             // Agotado el presupuesto. Ahora sí es un fallo de verdad y no la carrera del
             // login, así que se reporta: la etiqueta lo dice para poder distinguirlo en los
             // Registros del informe, porque Crashlytics agrupa por traza y la traza es la
             // misma. A partir de aquí el comportamiento es el de antes: la escucha queda
             // muerta hasta el siguiente cambio de sesión.
-            Fallos.reportar(e, "$donde (tras ${esperasMs.size} reintentos)")
-            return
-        }
+            PresupuestoDeReenganche.Reaccion.Rendirse ->
+                Fallos.reportar(e, "$donde (tras ${presupuesto.tope} reintentos)")
 
-        val espera = esperasMs[intentos]
-        intentos++
-        reintentoProgramado = true
-        ambito.launch {
-            delay(espera)
-            reintentoProgramado = false
-            if (miGeneracion == generacion) enganchar(reintento = true)
+            is PresupuestoDeReenganche.Reaccion.Esperar -> ambito.launch {
+                delay(reaccion.ms)
+                presupuesto.esperaCumplida()
+                if (miGeneracion == generacion) enganchar(reintento = true)
+            }
         }
     }
 
