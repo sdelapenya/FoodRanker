@@ -156,11 +156,76 @@ Registros. Si la denegación fuera permanente (una regla mal puesta, no la carre
 comportamiento final es el de antes: reportar y parar. Reintentar sin tope sería un bucle
 de suscripción-rechazo que cuesta dinero.
 
-⚠️ Los cuatro campos del reintento se tocan **solo desde el hilo principal**, y por eso no
-hay sincronización: `addAuthStateListener`, los callbacks sin executor y el ámbito
-(`Dispatchers.Main`) entregan todos ahí. Mover alguno de hilo convierte esto en una
-carrera. **No hay pruebas unitarias**: exigiría simular `FirebaseAuth` y `FirebaseFirestore`
-y no hay ninguna prueba de repositorio así en el proyecto.
+⚠️ El estado del reintento se toca **solo desde el hilo principal**, y por eso no hay
+sincronización: `addAuthStateListener`, los callbacks sin executor y el ámbito
+(`Dispatchers.Main`) entregan todos ahí. Mover alguno de hilo convierte esto en una carrera.
+
+##### 🔴 Y ese arreglo tenía el tope escrito pero NO se cumplía nunca (visto el 2026-12-18)
+
+Al releerlo al día siguiente, buscándole el fallo a propósito. **El mismo error que
+`GuardiaDeAvisos` arregló en noviembre**, repetido en el mismo proyecto por otro camino.
+
+El presupuesto se devolvía con **cualquier** snapshot, razonando que *"un snapshot que llega
+es la única prueba de que esto funciona"*. Es falso: la caché persistente está encendida
+(50 MB), así que al engancharse el listener dispara **dos veces** — caché primero, servidor
+después. El de la caché devolvía el presupuesto entero y el rechazo llegaba detrás, así que
+la cuenta **no se agotaba jamás**. El KDoc de `GuardiaDeAvisos` ya lo contaba con otras
+palabras: *"el flag se lo comía la llamada de la caché"*.
+
+**Reproducido en el aparato**, no deducido. Con el fallo puesto:
+
+```
+ENGANCHAR reintento=true gen=6     ← y 7, 8, 9, 10, 11...
+snapshot cache=true intentos(antes)=1   ← el contador NUNCA pasa de 1
+fallo -> Esperar 500ms             ← nunca llega a 1000 ni a 2000
+```
+
+**28 reenganches en 26 s (~64/min, ~128 suscripciones a Firestore por minuto), cero
+`RENDIRSE`**, y así mientras la app siguiera abierta. Justo el bucle de suscripción-rechazo
+que el tope existía para impedir.
+
+Con el arreglo, la misma prueba en el mismo aparato:
+
+```
+ENGANCHAR gen=1 → snapshot cache=true intentos(antes)=0 → Esperar 500ms
+ENGANCHAR gen=2 → snapshot cache=true intentos(antes)=1 → Esperar 1000ms
+ENGANCHAR gen=3 → snapshot cache=true intentos(antes)=2 → Esperar 2000ms
+ENGANCHAR gen=4 → snapshot cache=true intentos(antes)=3 → RENDIRSE
+REPORTA: bloqueo: escuchar bloqueadoPor (tras 3 reintentos)
+```
+
+El `snapshot cache=true` delante de cada rechazo **es** la prueba empírica de que la caché
+llega antes: ya no es una hipótesis.
+
+**Cómo se forzó el rechazo sin tocar producción:** apuntando temporalmente la escucha de
+`bloqueadoPor` a `users/UID_FALSO_DE_PRUEBA/...`, que las reglas deniegan siempre. Build de
+depuración, solo lectura, cero escrituras. **Nada de desplegar reglas que denieguen**: eso
+habría roto el filtro de bloqueo de los 15 usuarios reales durante la prueba.
+
+**Segundo arreglo de la misma pasada:** `enganchar()` ya no vacía los conjuntos en un
+reintento. Es el mismo usuario (la generación lo garantiza) y tirar lo que ya se sabe
+convertía **un** parpadeo sin filtro en **cuatro**.
+
+✅ **Y ahora SÍ hay pruebas unitarias.** La lógica salió a `PresupuestoDeReenganche`, una
+clase sin Firestore, en el mismo fichero y con el mismo patrón que `GuardiaDeAvisos` —
+que documenta el porqué: *"así se puede probar sin montar un Firestore. La regla cabe en
+cuatro líneas pero se equivocó durante meses"*. Son **10 pruebas**, y se comprobó que
+**cazan**, restituyendo cada fallo a mano:
+
+| rotura restituida | prueba que se pone roja |
+|---|---|
+| la caché vuelve a devolver el presupuesto | `el ciclo cache-rechazo se agota en vez de girar para siempre` |
+| fuera la guarda de la escucha hermana | `la escucha hermana no programa un segundo reintento` |
+
+R8 **integra** la clase dentro del repositorio (visto en `mapping.txt`), así que extraerla no
+cuesta nada en el binario; el release minificado se recorrió en el aparato sin un `FATAL`,
+`ClassNotFound`, `NoSuchMethod` ni `NoClassDefFound`.
+
+⚠️ **La lección de método, que es la que vale:** el arreglo del día anterior iba verificado
+*"por lectura y compilación"* y estaba mal. **Una revisión por lectura no sustituye a
+ejecutar el camino**, y menos cuando el comportamiento depende de algo que el código no
+dice (que la caché entrega antes que el servidor). Lo que lo destapó fue releer el propio
+arreglo al día siguiente buscándole el fallo, no una prueba nueva.
 
 #### Para diagnosticar un no-fatal: la pestaña Registros, y por qué siempre tiene algo
 
