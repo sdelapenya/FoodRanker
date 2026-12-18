@@ -4,9 +4,14 @@ import com.app.foodranker.utils.Fallos
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -41,6 +46,28 @@ import javax.inject.Singleton
  * Se asume a propósito: la alternativa es bloquear el arranque de todas las pantallas
  * contra una lectura de red, y el servidor ya impide cualquier interacción. Es un
  * parpadeo, no un agujero.
+ *
+ * ## Por qué hay reintento, y por qué el parpadeo era un agujero sin él
+ *
+ * Firestore **termina** la suscripción cuando entrega un error. Antes, el `onError` solo
+ * reportaba y hacía `return`: la escucha quedaba muerta y **nada** la revivía, porque a
+ * [enganchar] solo lo llama el cambio de sesión, que ya había ocurrido. Y como [enganchar]
+ * vacía los conjuntos ANTES de suscribirse, el resultado era que `ocultos` se quedaba vacío
+ * **el resto de la sesión**: `sinBloqueados()` dejaba de filtrar y el contenido de la gente
+ * bloqueada volvía a verse. Eso ya no es un parpadeo.
+ *
+ * Y no es hipotético. El rechazo pasa **en el instante del login**, porque la escucha se
+ * suscribe antes de que el token de Firestore haya propagado y las reglas de estas dos
+ * rutas son `allow read: if isOwner(userId)`. `NotificationRepository` documenta el mismo
+ * caso, visto el 20 de noviembre de 2026 sobre `notifications/{uid}/items`, y allí se
+ * arregló; aquí no se había arreglado. Lo delató un `PERMISSION_DENIED` de Crashlytics cuya
+ * pila pasaba por `SyncEngine.handleRejectedListen`, que es una ESCUCHA rechazada y no una
+ * lectura suelta.
+ *
+ * ⚠️ El reintento está **acotado** a propósito. Si la denegación fuera permanente —una regla
+ * mal puesta, no la carrera del login— reintentar sin tope sería un bucle de
+ * suscripción-rechazo contra Firestore, que cuesta dinero y llena Crashlytics. Agotado el
+ * presupuesto se reporta y se para, que es exactamente el comportamiento de antes.
  */
 @Singleton
 class BloqueoRepository @Inject constructor(
@@ -62,6 +89,26 @@ class BloqueoRepository @Inject constructor(
 
     private var escuchas = mutableListOf<ListenerRegistration>()
 
+    /**
+     * Esperas entre reintentos, en milisegundos. Su tamaño **es** el presupuesto: así no
+     * pueden descuadrarse una constante de tope y una lista de esperas.
+     *
+     * Son cortas porque lo que se espera es que propague un token, no que vuelva la red:
+     * medio segundo basta casi siempre y el total no llega a cuatro.
+     */
+    private val esperasMs = longArrayOf(500, 1_000, 2_000)
+
+    /**
+     * Todo lo de aquí abajo se toca **solo desde el hilo principal**, y eso es lo que hace
+     * que no haga falta sincronizar nada: `addAuthStateListener` entrega ahí, los callbacks
+     * de `addSnapshotListener` sin executor también, y [ambito] es `Dispatchers.Main`. Si
+     * algún día alguno se mueve a otro hilo, estos cuatro campos pasan a ser una carrera.
+     */
+    private var generacion = 0
+    private var intentos = 0
+    private var reintentoProgramado = false
+    private val ambito = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
     init {
         // Al cambiar de cuenta hay que volver a empezar: las listas son de quien entra.
         // Sin esto, cerrar sesión dejaría los bloqueos del anterior aplicados al
@@ -71,7 +118,13 @@ class BloqueoRepository @Inject constructor(
         auth.addAuthStateListener { enganchar() }
     }
 
-    private fun enganchar() {
+    /** @param reintento si viene de [falloDeEscucha]; si no, el presupuesto se reinicia. */
+    private fun enganchar(reintento: Boolean = false) {
+        if (!reintento) intentos = 0
+        reintentoProgramado = false
+        generacion++
+        val miGeneracion = generacion
+
         escuchas.forEach { it.remove() }
         escuchas = mutableListOf()
         porMi.value = emptySet()
@@ -81,16 +134,54 @@ class BloqueoRepository @Inject constructor(
         val uid = auth.currentUser?.uid ?: return
         escuchas += firestore.collection("users").document(uid).collection("bloqueados")
             .addSnapshotListener { snap, e ->
-                if (e != null) { Fallos.reportar(e, "bloqueo: escuchar bloqueados"); return@addSnapshotListener }
+                if (e != null) { falloDeEscucha(e, "bloqueo: escuchar bloqueados", miGeneracion); return@addSnapshotListener }
+                // Un snapshot que llega es la única prueba de que esto funciona: ahí se
+                // devuelve el presupuesto, y no al enganchar, que es solo intentarlo.
+                intentos = 0
                 porMi.value = snap?.documents?.map { it.id }?.toSet() ?: emptySet()
                 recomputar()
             }
         escuchas += firestore.collection("users").document(uid).collection("bloqueadoPor")
             .addSnapshotListener { snap, e ->
-                if (e != null) { Fallos.reportar(e, "bloqueo: escuchar bloqueadoPor"); return@addSnapshotListener }
+                if (e != null) { falloDeEscucha(e, "bloqueo: escuchar bloqueadoPor", miGeneracion); return@addSnapshotListener }
+                intentos = 0
                 contraMi.value = snap?.documents?.map { it.id }?.toSet() ?: emptySet()
                 recomputar()
             }
+    }
+
+    /**
+     * Una escucha ha muerto: volver a engancharla, o rendirse y reportar.
+     *
+     * Las dos guardas del principio no son celo: **las dos escuchas fallan casi siempre a
+     * la vez**, porque comparten la causa. Sin ellas, cada una programaría su propio
+     * reintento y se gastaría el presupuesto al doble de velocidad, reenganchando dos veces
+     * lo mismo.
+     */
+    private fun falloDeEscucha(e: Exception, donde: String, miGeneracion: Int) {
+        // De un enganche ya sustituido (cambió la sesión, o ya hubo reintento). No interesa.
+        if (miGeneracion != generacion) return
+        // La escucha hermana ya programó el reintento que nos vale a las dos.
+        if (reintentoProgramado) return
+
+        if (intentos >= esperasMs.size) {
+            // Agotado el presupuesto. Ahora sí es un fallo de verdad y no la carrera del
+            // login, así que se reporta: la etiqueta lo dice para poder distinguirlo en los
+            // Registros del informe, porque Crashlytics agrupa por traza y la traza es la
+            // misma. A partir de aquí el comportamiento es el de antes: la escucha queda
+            // muerta hasta el siguiente cambio de sesión.
+            Fallos.reportar(e, "$donde (tras ${esperasMs.size} reintentos)")
+            return
+        }
+
+        val espera = esperasMs[intentos]
+        intentos++
+        reintentoProgramado = true
+        ambito.launch {
+            delay(espera)
+            reintentoProgramado = false
+            if (miGeneracion == generacion) enganchar(reintento = true)
+        }
     }
 
     private fun recomputar() {

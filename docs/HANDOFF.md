@@ -78,7 +78,7 @@ El 2026-08-04 se mergeó una rama del servidor que divergía 13 commits (10 conf
 ### 🚦 EL ORDEN IMPORTA: CERRAR LOS AVISOS DE CRASHLYTICS VA **ANTES** DE SUBIR (2026-12-18)
 
 Hay cuatro problemas abiertos en Crashlytics. **Tres son del banco y uno es de usuarios
-reales** (ese ya está arreglado; ver la tabla). Cerrarlos antes de subir el AAB no es limpieza. Son tres razones técnicas:
+reales**, y los cuatro están ya explicados y arreglados: lo que queda es **cerrarlos**. Cerrarlos antes de subir el AAB no es limpieza. Son tres razones técnicas:
 
 1. **La prueba de que son del banco caduca al publicar.** Lo que hoy los identifica es que
    dicen `1.14 (31)`, y esa versión **no existe en producción**: es exactamente la que se va
@@ -107,7 +107,7 @@ reales** (ese ya está arreglado; ver la tabla). Cerrarlos antes de subir el AAB
 |---|---|---|---|---|
 | `Status.asException` · `FAILED_PRECONDITION` | 1.13 | **10** | **4** | **Usuarios REALES**, y ya arreglado: faltaba el índice. La tendencia cae a plano, que es la prueba de que el despliegue funcionó. Cerrar |
 | `BloqueadosViewModel.cargar` | 1.13 | 2 | 1 | Del banco: el texto es el `throw` de prueba. Cerrar |
-| `Status.asException` · `PERMISSION_DENIED` | 1.13 | 1 | 1 | 🔴 **El único sin explicar** |
+| `Status.asException` · `PERMISSION_DENIED` | 1.13 | 1 | 1 | ✅ **Resuelto**: del banco (`Sdk_gphone64_x86_64`), y destapó un fallo real. Ver abajo. Cerrar |
 | ANR `FirestoreCache.aplicar` | 1.14 | 1 | 1 | Del banco. Cerrar |
 
 El del DNS (`okhttp3.Dns…lookup`) **no aparece en la lista de abiertos**. Y el del índice,
@@ -118,6 +118,49 @@ segunda fila: `PRUEBA DE BANCO -- quitar` es un `throw` inyectado a mano y repor
 El motivo es que `versionCode 31` no entró hasta el **16 de diciembre** (`1bfcbe8`), así que
 toda build de banco anterior a esa fecha dice 1.13 igual que producción. **El único
 discriminador fiable es el modelo de aparato** (`Sdk_gphone64_x86_64`).
+
+#### El `PERMISSION_DENIED` era una escucha de bloqueo que moría y no volvía
+
+Resuelto el 2026-12-19 **sin la pestaña Registros**: bastó la pila. Pasaba por
+`SyncEngine.handleRejectedListen` → `RemoteStore.handleWatchChange` → `WatchStream.onNext`,
+o sea **una escucha rechazada**, no una lectura suelta. En toda la app hay **tres**
+`addSnapshotListener`, y solo dos pueden llegar a Crashlytics: las de `BloqueoRepository`
+(la de `NotificationRepository` no llama a `Fallos` en su `onError`). Así que era una de
+esas dos, por eliminación.
+
+**La causa la tenía escrita el propio código**, en `NotificationRepository`: *"el 20 nov
+salió un `PERMISSION_DENIED` sobre `notifications/{uid}/items` **en el instante del
+login**, porque el listener se suscribe antes de que el token de Firestore haya
+propagado"*. Las dos rutas de bloqueo son `allow read: if isOwner(userId)`, así que sin
+token propagado el servidor rechaza.
+
+⚠️ **Lo grave no era el aviso.** Firestore **termina** la suscripción al entregar un error.
+El `onError` solo reportaba y hacía `return`, y a `enganchar()` solo lo llama el cambio de
+sesión, que ya había ocurrido: la escucha quedaba muerta para siempre. Y como `enganchar()`
+**vacía los conjuntos antes de suscribirse**, `ocultos` se quedaba vacío el resto de la
+sesión → `sinBloqueados()` dejaba de filtrar y **el contenido de la gente bloqueada volvía
+a verse**. `NotificationRepository` tenía este mismo fallo arreglado; `BloqueoRepository`
+no.
+
+Arreglado con reintento **acotado** (500 ms, 1 s, 2 s — el tamaño del array *es* el
+presupuesto, para que no se descuadre con una constante de tope), más dos guardas que
+hacían falta y no estaban en la propuesta inicial:
+
+- **Generación**: un `onError` de un enganche ya sustituido se ignora.
+- **`reintentoProgramado`**: las dos escuchas fallan a la vez porque comparten causa; sin
+  esto cada una programaría su reintento y gastaría el presupuesto al doble.
+
+Se reporta **solo al agotar el presupuesto**, con la etiqueta `(tras N reintentos)` —
+Crashlytics agrupa por traza y la traza es idéntica, así que la distinción vive en los
+Registros. Si la denegación fuera permanente (una regla mal puesta, no la carrera), el
+comportamiento final es el de antes: reportar y parar. Reintentar sin tope sería un bucle
+de suscripción-rechazo que cuesta dinero.
+
+⚠️ Los cuatro campos del reintento se tocan **solo desde el hilo principal**, y por eso no
+hay sincronización: `addAuthStateListener`, los callbacks sin executor y el ámbito
+(`Dispatchers.Main`) entregan todos ahí. Mover alguno de hilo convierte esto en una
+carrera. **No hay pruebas unitarias**: exigiría simular `FirebaseAuth` y `FirebaseFirestore`
+y no hay ninguna prueba de repositorio así en el proyecto.
 
 #### Para diagnosticar un no-fatal: la pestaña Registros, y por qué siempre tiene algo
 
