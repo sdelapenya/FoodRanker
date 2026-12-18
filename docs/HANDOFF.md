@@ -97,9 +97,42 @@ reales**, y los cuatro están ya explicados y arreglados: lo que queda es **cerr
 
 1. **Cerrar los cuatro avisos** (con la comprobación de abajo) — dos minutos.
 2. **Subir el AAB** a Play (cuenta `sdelapenya1991@`, notas en `docs/NOTAS_VERSION_1.14.md`).
-3. **Entrar con Google** desde esa instalación — lo único que no se puede simular desde aquí.
-4. La declaración de `ACCESS_FINE_LOCATION`, antes del **27 de enero de 2027**.
-5. El reparto de versiones en *Estadísticas*, para poder decidir sobre `challenges`.
+3. La declaración de `ACCESS_FINE_LOCATION`, antes del **27 de enero de 2027**.
+4. El reparto de versiones en *Estadísticas*, para poder decidir sobre `challenges`.
+
+🔴 **CORREGIDO el 2026-12-18: este punto 3 decía "Entrar con Google desde esa instalación —
+lo único que no se puede simular desde aquí", y era falso por partida doble.** Lo escribí yo
+el 16 de diciembre y lo repetí en varios resúmenes al usuario como el riesgo que seguía
+vivo, mientras **este mismo fichero lo daba por cerrado en tres sitios distintos**:
+
+| dónde | qué dice |
+|---|---|
+| "ENTRAR CON GOOGLE, PROBADO CON LA FIRMA DE PLAY (2026-11-28)" | v29 instalada **desde la prueba interna**, `lastSignInTime` 12:16:49 GMT, certificado `CN=Android, O=Google Inc.`, SHA-1 `9e6dcb79…` |
+| la tabla de la v30 | "Entrar con Google ✅ funciona", **firmada por Google y pasada por R8** |
+| la lista previa al envío de la v29 | "entrar con Google **con la firma de Play** ✅ el único riesgo que dependía de la re-firma" |
+
+Y la parte de "no se puede simular" también era mentira: **lo que decide si el login va a
+funcionar es si la huella que verá el APK de Play está registrada, y eso es comprobable
+desde aquí sin tocar un móvil.** Comprobado contra el backend el 2026-12-18 —no contra el
+`google-services.json`, que está en `.gitignore` y se queda viejo—, las **cinco** huellas
+del proyecto están registradas, con las tres de Play entre ellas:
+
+| SHA-1 | qué es | comprobado |
+|---|---|---|
+| `b6d0bf6d…` | clave de firma de Play, **clásica** | ✅ en el backend |
+| `99935593…` | clave de Play **poscuántica** (ML-DSA, firma híbrida) | ✅ en el backend |
+| `9e6dcb79…` | con la que **Google re-firma** el canal interno (`O=Google Inc.`) | ✅ en el backend |
+| `2778234b…` | clave de **carga** (upload key), del keystore local | ✅ y verificada con `keytool` |
+| `00562c9f…` | clave de **depuración** | ✅ y verificada con `keytool` |
+
+Más: el proveedor `google.com` sigue **habilitado** en Firebase Auth y su `client_id`
+coincide con el `default_web_client_id` de `strings.xml` (comprobado por API el 12-18). Y en
+toda la ronda de las 24 pantallas **no se tocó el flujo de login**: en `AuthScreen.kt` solo
+colores y dos `Text`, y en `AuthRepository.kt` únicamente las dos líneas de `nameLower`.
+
+⚠️ **La lección de método:** la contradicción estaba **dentro de este fichero**, y aun así la
+repetí durante días. Antes de volver a anunciar un riesgo como abierto, buscarlo en este
+documento — que es justo lo que este documento existe para evitar.
 
 #### Lo que hay abierto de verdad, leído en el panel el 2026-12-19
 
