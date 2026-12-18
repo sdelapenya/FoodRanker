@@ -1,6 +1,6 @@
 # HANDOFF — FoodRanker (Play Store + producto)
 
-**Actualizado:** 2026-12-16
+**Actualizado:** 2026-12-18
 **Código (PC):** `e:\FoodRanker` · **Código (servidor):** `/home/sergio/lab/apps/FoodRanker`
 **GitHub:** https://github.com/sdelapenya/FoodRanker (público)
 **Gitea:** ssh://git@192.168.1.19:222/sdelapenya/foodranker.git — **por SSH puerto 222**, el HTTP 3000 solo escucha en loopback
@@ -75,11 +75,83 @@ El 2026-08-04 se mergeó una rama del servidor que divergía 13 commits (10 conf
 
 ## LO SIGUIENTE (retomar aquí)
 
-### 📦 LA 1.14 ESTÁ CONSTRUIDA Y SIN SUBIR — ESO ES LO SIGUIENTE (2026-12-16)
+### 🚦 EL ORDEN IMPORTA: CERRAR LOS AVISOS DE CRASHLYTICS VA **ANTES** DE SUBIR (2026-12-18)
 
-**El AAB firmado está en `app/build/outputs/bundle/release/app-release.aab`**, 13,0 MB,
+Hay cuatro no-fatales abiertos en Crashlytics y **todo apunta a que son del banco**, no de
+usuarios. Cerrarlos antes de subir el AAB no es limpieza. Son tres razones técnicas:
+
+1. **La prueba de que son del banco caduca al publicar.** Lo que hoy los identifica es que
+   dicen `1.14 (31)`, y esa versión **no existe en producción**: es exactamente la que se va
+   a subir. En cuanto el AAB esté vivo, `1.14 (31)` pasa a significar "todo el mundo". Queda
+   el modelo de aparato (`Sdk_gphone64_x86_64`) como pista, pero ya no de un vistazo — hay
+   que abrir evento por evento.
+2. **Crashlytics agrupa por firma, no por evento.** Si un usuario real tropieza con la misma
+   firma en la 1.14, su informe cae en el **mismo cubo**. A partir de ahí no se puede cerrar
+   el error sin enterrar un aviso de verdad.
+3. **Un error cerrado que vuelve a ocurrir se marca como regresión y avisa. Uno abierto que
+   vuelve a ocurrir no avisa de nada**, solo suma un evento a algo que ya estaba ahí. O sea
+   que dejarlos abiertos significa que una regresión real de la 1.14 en esas mismas firmas
+   llegaría **en silencio**, justo el día que se publica un mes de cambios en 24 pantallas.
+
+#### El orden
+
+1. **Cerrar los cuatro avisos** (con la comprobación de abajo) — dos minutos.
+2. **Subir el AAB** a Play (cuenta `sdelapenya1991@`, notas en `docs/NOTAS_VERSION_1.14.md`).
+3. **Entrar con Google** desde esa instalación — lo único que no se puede simular desde aquí.
+4. La declaración de `ACCESS_FINE_LOCATION`, antes del **27 de enero de 2027**.
+5. El reparto de versiones en *Estadísticas*, para poder decidir sobre `challenges`.
+
+#### ⚠️ Solo DOS de los cuatro están confirmados
+
+| aviso | |
+|---|---|
+| ANR en `FirestoreCache.aplicar` | ✅ del banco — `1.14 (31)` + `Sdk_gphone64_x86_64`, leído en la cabecera del evento |
+| `BloqueadosViewModel.cargar` | ✅ del banco — el texto es literalmente el `throw` de prueba (`PRUEBA DE BANCO -- quitar`) |
+| `okhttp3.Dns…lookup` | ❓ deducido por el mecanismo, **sin comprobar** |
+| `io.grpc.Status.asException` | ❓ igual, y es el que más escama |
+
+Para los dos sin confirmar, mirar la columna **Versiones** antes de cerrar:
+
+- `1.14 (31)` o un emulador → es del banco, cerrar.
+- **`1.13 (30)` → es un usuario REAL**, porque la 1.13 es lo que hay publicado. **No cerrar.**
+
+Importa sobre todo en `io.grpc.Status.asException`, porque **esa misma firma llevó el fallo
+real del índice de Firestore en la 1.13** (4 eventos, 3 usuarios, ver más abajo). El índice
+ya está desplegado, pero si en ese cubo quedan eventos de la 1.13 hay que leerlos antes de
+que desaparezcan.
+
+#### Por qué el banco contamina Crashlytics, y el interruptor que lo corta
+
+`setCrashlyticsCollectionEnabled` **persiste** su valor en
+`shared_prefs/com.google.firebase.crashlytics.xml`. Instalar una build de **release** en el
+banco lo pone a `true`, y Crashlytics **encola informes en disco** y los envía en el primer
+arranque con la recogida activa — por eso llegaron cuatro "incidencias nuevas" a la vez con
+edades distintas.
+
+Ya no puede repetirse: **`-PfoodrankerBench=true`** apaga la recogida vía `BuildConfig.BANCO`,
+y `bundleRelease` con esa propiedad **falla a propósito** para que no se cuele en un AAB de
+Play. Lo vigila `tools/rules/check_crashlytics.py` (comprobador 14), verificado contra las
+cuatro roturas posibles.
+
+#### Lo que sí se puede arreglar sin ningún dato de Play
+
+**El filtro antirruido de `ErrorMapper` solo mira `e.message`, nunca `e.cause`.**
+`isNetworkError`, `isTimeoutError` e `isCancelledError` hacen `e.message?.contains(...)`, así
+que un error de red **envuelto** en otra excepción no se reconoce como del entorno y acaba en
+Crashlytics. Es la explicación plausible del aviso de DNS, y es un hueco real con
+independencia de quién lo disparó.
+
+### 📦 LA 1.14 ESTÁ CONSTRUIDA Y SIN SUBIR (2026-12-16 · AAB rehecho el 12-18)
+
+**El AAB firmado está en `app/build/outputs/bundle/release/app-release.aab`**,
 `versionCode 31`, `versionName 1.14`. Comprobado leyendo el manifest del propio bundle,
 no fiándose del build. **Subirlo a Play es cosa tuya**: desde aquí no se sube nada.
+
+⚠️ **El AAB se ha rehecho DOS veces desde el día 16**, así que el fichero bueno es el
+último. El vigente es **md5 `02223b242854`, 13.648.681 bytes, del commit `a4b1411`**, con
+firma `CN=Sergio de la Peña, O=sdelapenya.dev` (`jar verified`) y `BANCO = false`. Los dos
+anteriores no llevan los arreglos de Places del día 17 ni el interruptor del 18. **Antes de
+subir, comprobar el md5**: el nombre del fichero es siempre el mismo y no distingue nada.
 
 Las notas de versión, en los dos idiomas y ya recortadas al límite de 500 caracteres de
 Play, están en **`docs/NOTAS_VERSION_1.14.md`**.
@@ -88,14 +160,31 @@ Play, están en **`docs/NOTAS_VERSION_1.14.md`**.
 las 24 pantallas, ni los arreglos de los días 15 y 16. Lo único de diciembre que sí les
 llegó es lo de servidor —el índice de Firestore y las reglas—, porque eso no necesita AAB.
 
-⚠️ **Las 24 pantallas NO se han recorrido sobre código minificado, y no se pueden
-recorrer.** `debug` va firmado con la clave de depuración y `release` con el keystore, y
-los dos comparten `applicationId`, así que instalar el release exige **desinstalar**, y
-eso borra la sesión del revisor, cuya contraseña no está en el repo a propósito. A cambio
-R8 se verificó estáticamente: **114 de 114** campos de los `data class` presentes en el
-DEX, **15 de 15** strings nuevos en el APK de release, **0 de 8** strings borrados que
-sigan apareciendo, **0** clases de `data.model` renombradas. Eso cubre el riesgo real, que
-es que Firestore serializa por reflexión.
+✅ **CORREGIDO el 2026-12-17: el código minificado SÍ se puede probar en el aparato, y se
+ha probado.** Esta nota decía lo contrario y era falso. El bloqueo aparente era que `debug`
+y `release` comparten `applicationId` con firmas distintas, así que `adb install -r` exige
+desinstalar y eso borra la sesión del revisor. **Pero lo que hay que probar de R8 es el
+código, no la firma**: basta construir el release con la clave de depuración por propiedad
+inyectada, sin tocar ni un fichero del repo.
+
+```bash
+./gradlew assembleRelease -q \
+  -Pandroid.injected.signing.store.file=C:/Users/User/.android/debug.keystore \
+  -Pandroid.injected.signing.store.password=android \
+  -Pandroid.injected.signing.key.alias=androiddebugkey \
+  -Pandroid.injected.signing.key.password=android
+```
+
+⚠️ Dos avisos: `assembleRelease` **no** reconstruye el AAB (comprobado por md5 antes y
+después), y una build de release en el banco **enciende Crashlytics** — usar siempre
+`-PfoodrankerBench=true` junto con lo de arriba.
+
+Recorrido minificado hecho: Entrada, Ranking, Liga y Perfil, **0 `FATAL`, 0
+`ClassNotFound`, 0 `NoSuchMethod`, 0 `NoClassDefFound`**. Sigue valiendo, además, la
+verificación estática: **114 de 114** campos de los `data class` presentes en el DEX,
+**15 de 15** strings nuevos en el APK de release, **0 de 8** strings borrados que sigan
+apareciendo, **0** clases de `data.model` renombradas. Eso cubre el riesgo real, que es que
+Firestore serializa por reflexión.
 
 ✅ **Un plazo de Play queda contestado con un número**: el DEX de release son **9,72 MB en
 un solo fichero**, y la cobertura DEX de los *Product Requirements* (15 de febrero de 2027)
