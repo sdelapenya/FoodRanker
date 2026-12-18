@@ -77,8 +77,8 @@ El 2026-08-04 se mergeó una rama del servidor que divergía 13 commits (10 conf
 
 ### 🚦 EL ORDEN IMPORTA: CERRAR LOS AVISOS DE CRASHLYTICS VA **ANTES** DE SUBIR (2026-12-18)
 
-Hay cuatro no-fatales abiertos en Crashlytics y **todo apunta a que son del banco**, no de
-usuarios. Cerrarlos antes de subir el AAB no es limpieza. Son tres razones técnicas:
+Hay cuatro problemas abiertos en Crashlytics. **Tres son del banco y uno es de usuarios
+reales** (ese ya está arreglado; ver la tabla). Cerrarlos antes de subir el AAB no es limpieza. Son tres razones técnicas:
 
 1. **La prueba de que son del banco caduca al publicar.** Lo que hoy los identifica es que
    dicen `1.14 (31)`, y esa versión **no existe en producción**: es exactamente la que se va
@@ -101,24 +101,48 @@ usuarios. Cerrarlos antes de subir el AAB no es limpieza. Son tres razones técn
 4. La declaración de `ACCESS_FINE_LOCATION`, antes del **27 de enero de 2027**.
 5. El reparto de versiones en *Estadísticas*, para poder decidir sobre `challenges`.
 
-#### ⚠️ Solo DOS de los cuatro están confirmados
+#### Lo que hay abierto de verdad, leído en el panel el 2026-12-19
 
-| aviso | |
-|---|---|
-| ANR en `FirestoreCache.aplicar` | ✅ del banco — `1.14 (31)` + `Sdk_gphone64_x86_64`, leído en la cabecera del evento |
-| `BloqueadosViewModel.cargar` | ✅ del banco — el texto es literalmente el `throw` de prueba (`PRUEBA DE BANCO -- quitar`) |
-| `okhttp3.Dns…lookup` | ❓ deducido por el mecanismo, **sin comprobar** |
-| `io.grpc.Status.asException` | ❓ igual, y es el que más escama |
+| problema | vers. | ev. | us. | qué es |
+|---|---|---|---|---|
+| `Status.asException` · `FAILED_PRECONDITION` | 1.13 | **10** | **4** | **Usuarios REALES**, y ya arreglado: faltaba el índice. La tendencia cae a plano, que es la prueba de que el despliegue funcionó. Cerrar |
+| `BloqueadosViewModel.cargar` | 1.13 | 2 | 1 | Del banco: el texto es el `throw` de prueba. Cerrar |
+| `Status.asException` · `PERMISSION_DENIED` | 1.13 | 1 | 1 | 🔴 **El único sin explicar** |
+| ANR `FirestoreCache.aplicar` | 1.14 | 1 | 1 | Del banco. Cerrar |
 
-Para los dos sin confirmar, mirar la columna **Versiones** antes de cerrar:
+El del DNS (`okhttp3.Dns…lookup`) **no aparece en la lista de abiertos**. Y el del índice,
+que esta nota daba por cerrado, **sigue abierto** — arreglado no es lo mismo que cerrado.
 
-- `1.14 (31)` o un emulador → es del banco, cerrar.
-- **`1.13 (30)` → es un usuario REAL**, porque la 1.13 es lo que hay publicado. **No cerrar.**
+⚠️ **LA REGLA "1.13 = usuario real" QUE ESTA NOTA TRAÍA ES FALSA**, y lo demuestra la
+segunda fila: `PRUEBA DE BANCO -- quitar` es un `throw` inyectado a mano y reporta **1.13**.
+El motivo es que `versionCode 31` no entró hasta el **16 de diciembre** (`1bfcbe8`), así que
+toda build de banco anterior a esa fecha dice 1.13 igual que producción. **El único
+discriminador fiable es el modelo de aparato** (`Sdk_gphone64_x86_64`).
 
-Importa sobre todo en `io.grpc.Status.asException`, porque **esa misma firma llevó el fallo
-real del índice de Firestore en la 1.13** (4 eventos, 3 usuarios, ver más abajo). El índice
-ya está desplegado, pero si en ese cubo quedan eventos de la 1.13 hay que leerlos antes de
-que desaparezcan.
+#### Para diagnosticar un no-fatal: la pestaña Registros, y por qué siempre tiene algo
+
+`recordException` aparece **solo** en `Fallos.kt`, y `Fallos.reportar` hace `log(donde)`
+**antes** de reportar. O sea que todo no-fatal del panel lleva garantizada una línea en
+**Registros** con la etiqueta de qué se estaba intentando. Si alguna vez sale vacía, el
+informe **no** vino de `Fallos.reportar`, y eso ya es media respuesta.
+
+La app **no** llama a `setUserId` ni a `setCustomKey` (comprobado), así que esa línea es lo
+único que hay para situar un fallo.
+
+#### App Check: en Supervisión, y el 68% de tokens no válidos es del banco
+
+Mirado el 2026-12-19: Cloud Firestore está en **Supervisión**, no forzado, así que App Check
+**no rechaza nada** y no puede ser la causa de ningún `PERMISSION_DENIED`.
+
+Pero el desglose de 7 días dice **32% verificadas / 68% no válidas** (5,3 K de 7,7 K), con
+**0** de clientes desactualizados y **0** de origen desconocido: o sea, tokens que se envían
+y no validan. Casi seguro el banco — el proveedor de debug exige dar de alta su token en la
+consola, **nunca se dio de alta**, y es **por instalación**, así que cada reinstalación del
+emulador genera uno nuevo; más las builds de release del 17 y 18 en un emulador, que no
+puede pasar Play Integrity.
+
+⚠️ **No activar el *enforcement*.** Y ese porcentaje **no sirve** para decidir cuándo
+activarlo mientras el banco lo contamine.
 
 #### Por qué el banco contamina Crashlytics, y el interruptor que lo corta
 
